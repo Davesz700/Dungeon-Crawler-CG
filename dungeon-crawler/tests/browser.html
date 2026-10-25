@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head><meta charset="UTF-8"><title>Verificação do Core no navegador</title></head>
+  <body>
+    <pre id="result">RUNNING</pre>
+    <div id="app"><div class="viewport"></div><aside></aside></div>
+    <script type="module">
+      import "../src/style.css";
+      import { Game } from "../src/core/game.ts";
+      import { composeDemo } from "../src/demo/composeDemo.ts";
+      import { Vector3 } from "three";
+
+      const result = document.querySelector("#result");
+      const viewport = document.querySelector(".viewport");
+      const controls = document.querySelector("aside");
+      const assert = (condition, message) => { if (!condition) throw new Error(message); };
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      const click = (action) => controls.querySelector(`[data-action="${action}"]`).click();
+      let game;
+      let modules;
+      let services;
+      let simulations = 0;
+      let presentations = 0;
+      let selectedClass;
+      let position = new Vector3();
+      try {
+        game = new Game(viewport, (context) => {
+          services = context;
+          modules = composeDemo(controls)(context);
+          // Stub somente para observar atualizações e preservação entre andares.
+          modules.player = {
+            id: "test-player", faction: "player", hp: 37, maxHp: 100, isAlive: true,
+            collider: { radius: 0.3, height: 1.8 },
+            initialize() {}, reset() {}, dispose() {},
+            update() { simulations++; },
+            setPlayerClass(value) { selectedClass = value; },
+            setPosition(value) { position.copy(value); },
+            getPosition() { return position.clone(); },
+            getHUDData() { return { hp: 37, maxHp: 100, resource: 0, maxResource: 0, equippedItem: "Teste" }; },
+            takeDamage(amount) { return { requested: amount, applied: 0, remainingHp: 37, killed: false }; },
+          };
+          const updateUI = modules.ui.update.bind(modules.ui);
+          modules.ui.update = (dt) => { presentations++; updateUI(dt); };
+          return modules;
+        });
+        game.start();
+        game.start();
+        await frame(); await frame();
+        assert(game.state === "menu", "estado inicial");
+        assert(viewport.querySelectorAll("canvas").length === 1, "canvas único");
+        controls.querySelector("select").value = "mage";
+        click("start");
+        await frame();
+        assert(game.state === "playing" && selectedClass === "mage", "início e classe");
+        assert(simulations > 0, "simulação ativa");
+
+        click("pause");
+        const frozen = simulations;
+        const presented = presentations;
+        await frame(); await frame();
+        assert(game.state === "paused" && simulations === frozen, "pausa da simulação");
+        assert(presentations > presented, "UI durante pausa");
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
+        window.dispatchEvent(new KeyboardEvent("keyup", { code: "Escape" }));
+        await frame();
+        assert(game.state === "playing", "Escape retoma");
+
+        let disposedGeometries = 0;
+        modules.world.getRoot().traverse((object) => {
+          object.geometry?.addEventListener("dispose", () => disposedGeometries++);
+        });
+        click("floor");
+        await frame();
+        assert(modules.progression.getCurrentFloor() === 2, "troca de andar");
+        assert(modules.player.hp === 37, "preserva HP no andar seguinte");
+        assert(disposedGeometries === 2, "libera cenário anterior");
+
+        click("defeat");
+        assert(game.state === "game-over", "derrota");
+        click("restart");
+        assert(game.state === "playing" && modules.progression.getCurrentFloor() === 1, "reinício");
+        assert(selectedClass === "mage", "preserva classe no reinício");
+        click("victory");
+        assert(game.state === "victory", "vitória");
+        click("restart");
+        window.dispatchEvent(new Event("blur"));
+        assert(game.state === "paused", "pausa ao perder foco");
+        click("resume");
+
+        viewport.style.width = "600px";
+        viewport.style.height = "300px";
+        await frame(); await frame();
+        assert(services.camera.aspect === 2, "aspecto após resize");
+        assert(services.renderer.domElement.width === 600 * Math.min(devicePixelRatio, 2), "tamanho do renderer");
+
+        game.dispose();
+        game.dispose();
+        const stopped = presentations;
+        await frame(); await frame();
+        assert(presentations === stopped, "cancela loop após dispose");
+        assert(!viewport.querySelector("canvas") && !controls.children.length, "limpa canvas e UI");
+        result.textContent = "PASS: início, classe, pausa, UI, Escape, andares, recursos, derrota, vitória, reinício, blur, resize e dispose";
+        result.dataset.status = "passed";
+      } catch (error) {
+        game?.dispose();
+        result.textContent = `FAIL: ${error.stack}`;
+        result.dataset.status = "failed";
+        console.error(error);
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,372 @@
+# Dungeon Crawler 3D — Arquitetura Técnica
+
+**Status:** decisões arquiteturais aprovadas para a primeira implementação (v1).  
+**Escopo:** jogo single-player em primeira pessoa, desenvolvido em equipe, com prazo aproximado de oito semanas.  
+**Stack:** TypeScript, Three.js, Vite, HTML5 e CSS3.
+
+> Este documento descreve a arquitetura acordada, não afirma que ela já está implementada. Mudanças incompatíveis em contratos compartilhados devem ser discutidas com os responsáveis pelos módulos.
+
+## 1. Objetivo e princípios
+
+O jogo terá dungeons geradas proceduralmente, exploração em primeira pessoa, classes Guerreiro e Mago, inimigos (incluindo slimes, zumbis e chefe), armas, poções, loot, progressão por andares, menus e HUD.
+
+- **Modularidade:** cada área implementa sua lógica sem conhecer detalhes internos das outras.
+- **Contratos compartilhados:** APIs e tipos entre módulos ficam em `src/contracts/`.
+- **Core como ponto de composição:** cria, conecta, atualiza e coordena módulos concretos.
+- **Um renderer e um loop principal:** módulos especializados não criam seus próprios loops ou renderers.
+- **Desenvolvimento paralelo:** implementações falsas (*mocks/stubs*) podem substituir módulos ainda não entregues.
+- **Simplicidade:** evitar engine de física ou infraestrutura excessiva para o prazo.
+- **Branch principal executável:** alterações devem preservar compilação e integração.
+
+## 2. Módulos e responsabilidades
+
+| Módulo | Responsabilidade | Limites |
+|---|---|---|
+| `core/` | Inicialização, composição, loop, estados, entrada central, EventBus, transição de andares e integração | Não implementa geração procedural, IA, itens ou gameplay especializado |
+| `world/` | Grade da dungeon, geração, geometria, consultas de ocupação, spawn/saída e colisão com cenário | Não controla Player, UI ou loop |
+| `player/` | Movimento em primeira pessoa, câmera/controlador, classe, HP e recursos, intenção de ataque | Não resolve colisões de ataques nem altera HUD diretamente |
+| `combat/` | Validação e resolução de ataques, detecção de acertos, dano, trajetória e colisões de projéteis | Não mantém a lógica interna de HP das entidades |
+| `entities/` | Inimigos, chefe, IA, estado e reação a dano | Não cria renderer ou loop próprio |
+| `items/` | Armas, poções, coleta e efeitos | Não modifica propriedades internas de Player nem manipula UI |
+| `progression/` ou parte de `items/` | Número do andar e regras de progressão | Não coordena sozinho a troca de todos os sistemas |
+| `ui/` | Menus, HUD, pausa, game over, vitória e apresentação de estado | Publica ações e observa eventos; não controla a lógica interna do jogo |
+| `contracts/` | Tipos, interfaces e payloads de eventos | Não importa implementações concretas |
+
+A divisão exata de pastas pode seguir a estrutura já existente no repositório; evitar renomeações desnecessárias.
+
+## 3. Dependências e comunicação
+
+- `core/Game` é o **composition root**: conhece as implementações concretas e injeta dependências.
+- Módulos especializados dependem de **interfaces**, não de classes concretas de outros módulos.
+- Chamadas síncronas com retorno (por exemplo, `world.canOccupy()` e `combat.attack()`) usam métodos tipados.
+- **UI comunica ações por eventos** (`ui:*`); o Core escuta e responde.
+- Mudanças de estado e impactos podem ser publicados pelo EventBus para consumidores interessados.
+- EventBus inicial será **síncrono e tipado**; `on()` retorna uma função de desinscrição.
+- Eventos não substituem chamadas diretas quando um resultado imediato é necessário.
+- `getPosition()` retorna **cópia** de `Vector3`, evitando alteração externa do estado da entidade.
+
+## 4. Espaço, grade e movimentação
+
+- Coordenadas 3D usam `THREE.Vector3`.
+- Plano do chão: **XZ**; altura: **Y**.
+- Dungeon representada por grade bidimensional de células quadradas no plano XZ; cada célula corresponde a um volume cúbico de aresta fixa `CELL_SIZE = s`, volume `s³`.
+- **Grade → mundo:** multiplicar índices por `s`; para o **centro** da célula, usar `(index + 0.5) * s` em X e Z.
+- **Mundo → grade:** `floor(worldX / s)` e `floor(worldZ / s)`; esta convenção pressupõe origem da grade em `(0,0)` no mundo e coordenadas sem deslocamento adicional.
+- A dimensão `s` será configurável/compartilhada, e as funções de conversão pertencem ao World ou a utilitários compartilhados do domínio de World.
+- Jogador move-se **livremente com WASD** em corredores construídos sobre a grade; não se desloca de célula em célula.
+- Para paredes/obstáculos da grade, World oferece consulta de ocupação, por exemplo `canOccupy(position: Vector3, radius: number): boolean`, considerando o raio do personagem.
+- **Personagens não bloqueiam fisicamente uns aos outros**: jogador e inimigos podem se atravessar. Seus volumes continuam válidos para detecção de acertos.
+- Começar com chão plano e colisão simples com paredes, sem motor de física completo.
+
+## 5. Colisores e entidades
+
+- Jogador e inimigos usam **volumes cilíndricos verticais** simples (`radius`, `height`) para hit detection.
+- Projéteis usam **esferas** com raio.
+- Colisões de movimento contra cenário são consultadas no World; colisões de ataques contra entidades são resolvidas no CombatSystem.
+- Uma entidade expõe `id` e `getPosition(): Vector3` (cópia).
+- Entidades que recebem dano expõem `hp`, `maxHp`, `isAlive`, `collider` e `takeDamage(amount)`; o retorno deve informar dano efetivo, HP restante e se morreu.
+- O CombatSystem determina o acerto e **invoca `takeDamage()`**; a entidade preserva as próprias regras de HP e morte.
+- Apenas um jogador humano; **não existem aliados** nem sistema de friendly fire. Ataques do jogador atingem inimigos; ataques de inimigos atingem o jogador. O atacante nunca atinge a si mesmo.
+
+## 6. Combate — regras definitivas de gameplay
+
+### 6.1 Ataques corpo a corpo (espada)
+
+1. Player (ou inimigo, se tiver ataque melee) solicita ataque com `attackerId`, origem, direção, dano, alcance e arco em radianos.
+2. CombatSystem valida e resolve imediatamente o ataque.
+3. **Todos os alvos adversários válidos dentro do alcance e do arco recebem dano**, uma vez por ataque. Não interromper no primeiro alvo.
+4. `attack()` retorna imediatamente os impactos e danos efetivamente aplicados.
+5. Publicar `combat:hit` por alvo atingido.
+
+### 6.2 Ataques de projétil (magia)
+
+1. Player/Enemy solicita ataque com origem, direção, dano, velocidade, raio e distância máxima.
+2. `attack()` valida e **retorna imediatamente confirmação de disparo e `projectileId`**, não confirmação de acerto.
+3. CombatSystem mantém e atualiza o projétil em `update(deltaTime)`.
+4. Verificar a **trajetória entre a posição anterior e a nova**, não só a posição final, para evitar atravessar paredes/inimigos em frames longos.
+5. **O projétil desaparece no primeiro impacto**: seja parede/cenário, seja primeiro alvo adversário atingido. Em colisões concorrentes, escolher o impacto mais próximo ao longo do segmento.
+6. Ao acertar entidade, aplicar dano, emitir `combat:hit` e `combat:projectile-ended` (`entity-hit`).
+7. Ao acertar cenário, emitir `combat:projectile-ended` (`world-hit`) sem dano a entidade.
+8. Ao alcançar a distância máxima sem impacto, emitir `combat:projectile-ended` (`max-distance`).
+9. Cada projétil aplica dano no máximo uma vez e é removido do estado ativo após terminar.
+10. Direções recebidas devem ser normalizadas pelo CombatSystem; entradas inválidas devem ser rejeitadas.
+
+### 6.3 Respostas e tipos recomendados
+
+Os contratos abaixo são **especificação da API-alvo**; o Codex deve ajustá-los à organização existente sem criar duplicações.
+
+```ts
+// contracts/entity.ts
+import type { Vector3 } from 'three';
+
+export interface Entity {
+  readonly id: string;
+  getPosition(): Vector3; // retorna cópia
+}
+export interface Collider {
+  readonly radius: number;
+  readonly height: number;
+}
+export interface DamageResult {
+  requested: number;
+  applied: number;
+  remainingHp: number;
+  killed: boolean;
+}
+export interface Damageable extends Entity {
+  readonly faction: 'player' | 'enemy';
+  readonly hp: number;
+  readonly maxHp: number;
+  readonly isAlive: boolean;
+  readonly collider: Collider;
+  takeDamage(amount: number): DamageResult;
+}
+```
+
+```ts
+// contracts/combat.ts
+import type { Vector3 } from 'three';
+import type { Damageable } from './entity';
+
+export interface AttackBase {
+  attackerId: string;
+  origin: Vector3;
+  direction: Vector3;
+  damage: number;
+}
+export interface MeleeAttack extends AttackBase {
+  kind: 'melee';
+  range: number;
+  arcRadians: number;
+}
+export interface ProjectileAttack extends AttackBase {
+  kind: 'projectile';
+  speed: number;
+  radius: number;
+  maxDistance: number;
+}
+export type AttackRequest = MeleeAttack | ProjectileAttack;
+export interface HitResult {
+  targetId: string;
+  damageDealt: number;
+  killed: boolean;
+}
+export type AttackResult =
+  | { accepted: false; reason: 'invalid-request' | 'attacker-unavailable' }
+  | { accepted: true; kind: 'melee'; hits: HitResult[] }
+  | { accepted: true; kind: 'projectile'; projectileId: string };
+export interface CombatSystem {
+  attack(request: AttackRequest): AttackResult;
+  registerTarget(target: Damageable): void;
+  unregisterTarget(id: string): void;
+  update(deltaTime: number): void;
+  reset(): void;
+  dispose(): void;
+}
+```
+
+**Validação de autoria:** decisão de integração confirmada: `Damageable` expõe `readonly faction: 'player' | 'enemy'`. Jogador e inimigos são registrados por `registerTarget()`, incluindo quem pode atacar. CombatSystem deve procurar o atacante no registro, validar que está vivo e consultar as facções dos objetos registrados. Rejeitar atacante desconhecido e excluir o próprio ID e alvos da mesma facção; não confiar apenas em IDs arbitrários fornecidos por chamadas externas. Não há registro separado de atacantes.
+
+## 7. Consultas de colisão ao World
+
+Combat não deve importar `DungeonMap` concreto. World fornece interface de consulta de colisão para projéteis:
+
+```ts
+// contracts/world.ts (trecho)
+import type { Vector3 } from 'three';
+export interface WorldHit {
+  position: Vector3;
+  distance: number;
+}
+export interface CombatWorldQuery {
+  sweepSphere(from: Vector3, to: Vector3, radius: number): WorldHit | null;
+}
+export interface WorldCollision {
+  canOccupy(position: Vector3, radius: number): boolean;
+}
+```
+
+`WorldHit.distance` é medida desde `from` ao longo do segmento; o CombatSystem compara com impactos contra entidades e escolhe o mais próximo. A implementação de sweep e da geometria fica com World; mocks simples podem ser usados até sua entrega.
+
+## 8. Eventos e EventBus
+
+Eventos têm nomes e payloads tipados. A UI **emite** `ui:*`; Core os consome. Core e sistemas **emitem** mudanças de estado; UI pode observá-las. Combat publica impactos e fim de projéteis.
+
+```ts
+// contracts/events.ts
+import type { Vector3 } from 'three';
+import type { HitResult } from './combat';
+import type { GameState, PlayerClass } from './game';
+export type ProjectileEndReason = 'entity-hit' | 'world-hit' | 'max-distance';
+export interface GameEvents {
+  'ui:start-game': { playerClass: PlayerClass };
+  'ui:pause': undefined;
+  'ui:resume': undefined;
+  'ui:restart': undefined;
+  'combat:hit': {
+    attackerId: string;
+    projectileId?: string;
+    hit: HitResult;
+    position: Vector3;
+  };
+  'combat:projectile-ended': {
+    projectileId: string;
+    reason: ProjectileEndReason;
+    position: Vector3;
+    targetId?: string;
+  };
+  'entity:died': { entityId: string };
+  'player:health-changed': { hp: number; maxHp: number };
+  'game:state-changed': { state: GameState };
+  'game:floor-changed': { floor: number };
+}
+```
+
+```ts
+// contracts/event-bus.ts
+import type { GameEvents } from './events';
+export type EventHandler<T> = (payload: T) => void;
+export interface EventBus {
+  emit<K extends keyof GameEvents>(event: K, payload: GameEvents[K]): void;
+  on<K extends keyof GameEvents>(
+    event: K,
+    handler: EventHandler<GameEvents[K]>
+  ): () => void;
+}
+```
+
+- O barramento inicial é síncrono, tipado, e preserva ordem de inscrição dos listeners.
+- Listeners devem ser removidos no `dispose()`; não deixar inscrições duplicadas após reiniciar/trocar andar.
+- Eventos de dano e morte devem ser emitidos apenas uma vez por ocorrência/transição.
+- Para evitar mutação de coleções durante iteração, o sistema pode enfileirar eventos para publicação ao final da etapa de combate, preservando a semântica síncrona da publicação.
+- `Vector3` em payloads deve ser copiado antes da emissão para não expor estado mutável interno.
+
+## 9. Loop, tempo e ciclo de vida
+
+Core mantém **um único loop**, mede `deltaTime` em segundos, limita saltos excessivos (por exemplo após retorno de aba inativa) e atualiza sistemas em ordem determinística:
+
+1. Ler entrada e atualizar intenção de movimento.
+2. Atualizar Player e movimentação contra World.
+3. Atualizar IA e movimentação de inimigos.
+4. Resolver combate, projéteis e colisões de ataques.
+5. Processar coletas e transições de andar.
+6. Atualizar HUD/câmera e renderizar.
+
+Interfaces pequenas, implementadas quando pertinentes:
+
+```ts
+export interface Initializable { initialize(): void; }
+export interface Updatable { update(deltaTime: number): void; }
+export interface Resettable { reset(): void; }
+export interface Disposable { dispose(): void; }
+```
+
+- `initialize`: preparar recursos.
+- `update`: lógica por frame.
+- `reset`: limpar estado transitório para recomeçar, conforme responsabilidade.
+- `dispose`: remover listeners, recursos e referências; para recursos Three.js, liberar geometrias/materiais/texturas quando forem propriedade do módulo.
+- Pausa deve interromper a simulação do gameplay, sem impedir UI/menu de funcionar.
+
+## 10. Troca de andares
+
+**Core coordena toda a transição.** A detecção de chegada à saída solicita a transição; World não chama diretamente Player, Combat, Items ou UI.
+
+Sequência lógica:
+1. Sinalizar/iniciar transição e impedir atualizações conflitantes.
+2. Limpar projéteis, inimigos, itens e recursos temporários do andar anterior.
+3. Atualizar contador de andar no sistema de Progression.
+4. Gerar dungeon do novo andar via World.
+5. Posicionar jogador no novo spawn.
+6. Criar inimigos e itens do novo andar.
+7. Publicar `game:floor-changed`, atualizar HUD e retomar jogo.
+
+O jogador pode preservar classe, HP, recursos e equipamentos conforme regras de gameplay; não persistir inimigos/projéteis/itens no chão do andar anterior.
+
+## 11. UI e estados do jogo
+
+- UI envia `ui:start-game`, `ui:pause`, `ui:resume`, `ui:restart` via EventBus.
+- Core controla estados `menu`, `playing`, `paused`, `game-over`, `victory` e publica `game:state-changed`.
+- UI observa eventos e exibe HUD/menus; não importa implementações concretas de Player/Combat.
+- O estado visual inicial pode usar UI de teste ou logs até a implementação real do módulo UI.
+
+## 12. Estrutura sugerida
+
+```text
+src/
+├── core/
+│   ├── Game.ts
+│   ├── GameLoop.ts
+│   ├── GameState.ts
+│   ├── InputManager.ts
+│   └── EventBus.ts
+├── contracts/
+│   ├── game.ts
+│   ├── world.ts
+│   ├── entity.ts
+│   ├── combat.ts
+│   ├── items.ts
+│   ├── ui.ts
+│   ├── events.ts
+│   └── event-bus.ts
+├── world/
+├── player/
+├── combat/
+├── entities/
+├── items/
+├── ui/
+└── main.ts
+```
+
+Não criar arquivos vazios ou estruturas redundantes apenas para espelhar esta árvore. Ajustar ao estado real do repositório.
+
+## 13. Integração e testes de aceitação
+
+**Core e contratos (responsabilidade inicial da liderança técnica):**
+- Aplicação inicia com Vite/Three.js, uma cena, uma câmera, um renderer e um loop.
+- Contratos compartilhados compilam e não importam implementações concretas.
+- EventBus tipado publica, escuta e desinscreve corretamente.
+- `Game` conecta implementações ou stubs por contratos; a cena de demonstração funciona sem os módulos finais.
+- `deltaTime` é expresso em segundos, limitado e distribuído em ordem explícita.
+- Estados e ações básicas de UI são recebidos via eventos.
+- Há pontos de extensão claros para troca de andar e limpeza, sem assumir módulos ainda não implementados.
+- Build e verificação de tipos passam.
+
+**Combate (entrega futura do módulo responsável):**
+- Melee acerta **todos** os inimigos válidos no arco e no alcance.
+- Personagens não bloqueiam deslocamento entre si.
+- Projétil recebe ID, percorre trajetória e acerta apenas o **primeiro** alvo/parede.
+- Detecção contínua impede atravessar objetos em frames longos.
+- Eventos de impacto/fim e danos efetivos são consistentes.
+- `reset()`/`dispose()` removem projéteis e inscrições temporárias.
+
+## 14. Pontos ainda abertos (não presumir decisões)
+
+- Valor numérico de `CELL_SIZE`, dimensões de corredores e altura do jogador.
+- Cooldowns, mana, custos de ataque, valores de dano e balanceamento.
+- Identificação de facção e registro de atacantes: **resolvidos na integração v1**, conforme seção 6.3.
+- Persistência exata de HP/inventário entre andares.
+- Formato de entrada/teclas e detalhes de Pointer Lock.
+- Detalhes de colisão com portas, obstáculos especiais e chefes.
+
+Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a decisão antes de torná-la contrato público.
+
+## 15. Fluxo de trabalho da equipe
+
+- Cada módulo tem responsável, API pública e critérios de aceitação.
+- Alterações nos contratos compartilhados exigem comunicação e revisão.
+- Preferir PRs pequenos, integração frequente e `main` executável.
+- O Core pode usar implementações falsas para demonstrar integração sem antecipar o trabalho de World, Player, Combat, Items ou UI.
+- `AGENTS.md` orienta agentes de IA; **este `ARCHITECTURE.md` é a fonte de verdade para decisões técnicas**.
+
+## 16. Detalhes de integração implementados na v1
+
+- `GameState`, `PlayerClass` e interfaces de ciclo de vida têm uma única definição em `contracts/game.ts`.
+- `WorldMap` reúne `WorldCollision` e `CombatWorldQuery`, além de expor `cellSize`. Não foi fixado um tamanho de célula para o jogo; o valor 2 da demonstração pertence somente ao stub.
+- Posições de personagens representam a base do cilindro; a altura do colisor cresce em +Y. `getPosition()` e os pontos de spawn/saída retornam cópias.
+- `WorldModule.getRoot()` mantém o mesmo grupo entre andares. `reset()` libera recursos do andar e permite nova geração; `dispose()` encerra o módulo. `CombatSystem.reset()` limpa projéteis **e registros**, que o Core refaz após os spawns.
+- `PlayerModule`, `EntitiesModule` e `ItemsModule` expõem somente os pontos necessários para integração. A primeira versão captura os inimigos iniciais por `getTargets()`; inimigos criados posteriormente devem ser registrados pelo módulo responsável usando o CombatSystem injetado.
+- `Game` recebe uma função `ComposeModules`, executada uma vez. Ela constrói os módulos e injeta interfaces e serviços; `GameSession` coordena a ordem das atualizações e as transições de andar. Módulos ausentes permitem demonstração incremental; gameplay requer World.
+- A solicitação de andar é consolidada e executada depois de coletas, somente em `playing`. A troca preserva o Player; o reinício chama `reset()` do Player e de Progression, reutilizando a classe selecionada.
+- O teclado central usa `KeyboardEvent.code`, com consulta de tecla mantida e pressão no frame. Escape controla pausa/retomada; perda de foco ou aba oculta pausa automaticamente. Pointer Lock, movimento e mouse ficam para o módulo Player.
+- O EventBus ignora, na emissão atual, listeners removidos antes de sua vez; novos listeners participam da próxima emissão. Cada inscrição tem desinscrição própria. Exceções dos listeners propagam ao emissor.
+- `src/demo/` é provisório: World fixo sem colisões, contador de andar e painel de verificação. Não representa a implementação dos módulos da equipe. A câmera externa da cena demonstra o renderer; a câmera em primeira pessoa será configurada pelo Player.

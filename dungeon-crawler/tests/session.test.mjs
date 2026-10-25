@@ -1,0 +1,102 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Vector3 } from "three";
+import { EventBus } from "../src/core/EventBus.ts";
+import { GameSession } from "../src/core/GameSession.ts";
+
+function fixture() {
+  const calls = [];
+  const events = new EventBus();
+  const lifecycle = (name) => ({
+    initialize: () => calls.push(`${name}:initialize`),
+    update: () => calls.push(`${name}:update`),
+    reset: () => calls.push(`${name}:reset`),
+    dispose: () => calls.push(`${name}:dispose`),
+  });
+  const map = { getSpawnPoint: () => new Vector3(1, 0, 2) };
+  let floor = 1;
+  const modules = {
+    world: { ...lifecycle("world"), generate: () => calls.push("world:generate"), getMap: () => map },
+    player: {
+      ...lifecycle("player"), id: "player", hp: 37,
+      setPlayerClass: (value) => calls.push(`class:${value}`),
+      setPosition: (value) => calls.push(`position:${value.toArray()}`),
+      getHUDData: () => ({ hp: 37 }),
+    },
+    enemies: { ...lifecycle("enemies"), spawn: () => calls.push("enemies:spawn"), getTargets: () => [{ id: "enemy" }] },
+    combat: { ...lifecycle("combat"), registerTarget: (target) => calls.push(`register:${target.id}`) },
+    items: { ...lifecycle("items"), populate: () => calls.push("items:populate") },
+    ui: { ...lifecycle("ui"), updateHUD: ({ hp }) => calls.push(`hud:${hp}`) },
+    progression: {
+      getCurrentFloor: () => floor,
+      reset: () => { floor = 1; calls.push("progression:reset"); },
+      advanceFloor: () => { floor++; calls.push("progression:advance"); },
+    },
+  };
+  events.on("game:floor-changed", ({ floor }) => calls.push(`floor:${floor}`));
+  const session = new GameSession(modules, events);
+  return { session, calls, modules };
+}
+
+test("inicializa uma vez e prepara a partida com spawn, registro e evento", () => {
+  const { session, calls } = fixture();
+  session.initialize();
+  session.initialize();
+  assert.deepEqual(calls, ["world:initialize", "player:initialize", "enemies:initialize", "items:initialize", "ui:initialize"]);
+  calls.length = 0;
+  session.start("mage");
+  assert.deepEqual(calls, [
+    "combat:reset", "enemies:reset", "items:reset", "world:reset", "progression:reset", "player:reset", "class:mage",
+    "world:generate", "position:1,0,2", "enemies:spawn", "register:player", "register:enemy", "items:populate", "floor:1",
+  ]);
+});
+
+test("atualiza na ordem determinística; pausa interrompe simulação e mantém UI", () => {
+  const { session, calls } = fixture();
+  session.update(0.016, () => true);
+  session.updatePresentation(0.016);
+  assert.deepEqual(calls, ["player:update", "enemies:update", "combat:update", "items:update", "hud:37", "ui:update"]);
+  calls.length = 0;
+  session.update(0.016, () => false);
+  session.updatePresentation(0.016);
+  assert.deepEqual(calls, ["hud:37", "ui:update"]);
+});
+
+test("transição solicitada durante coletas é adiada e preserva jogador", () => {
+  const { session, calls, modules } = fixture();
+  modules.items.update = () => {
+    calls.push("items:update");
+    session.requestNextFloor();
+    session.requestNextFloor();
+    calls.push("items:end");
+  };
+  session.update(0.016, () => true);
+  assert.deepEqual(calls, [
+    "player:update", "enemies:update", "combat:update", "items:update", "items:end",
+    "combat:reset", "enemies:reset", "items:reset", "world:reset", "progression:advance",
+    "world:generate", "position:1,0,2", "enemies:spawn", "register:player", "register:enemy", "items:populate", "floor:2",
+  ]);
+  assert.equal(modules.player.hp, 37);
+});
+
+test("mudança de estado durante combate interrompe etapas posteriores", () => {
+  const { session, calls, modules } = fixture();
+  let playing = true;
+  modules.combat.update = () => { calls.push("combat:update"); playing = false; };
+  session.requestNextFloor();
+  session.update(0.016, () => playing);
+  assert.deepEqual(calls, ["player:update", "enemies:update", "combat:update"]);
+});
+
+test("reinício volta ao andar 1; descarte é idempotente", () => {
+  const { session, calls, modules } = fixture();
+  session.requestNextFloor();
+  session.update(0.016, () => true);
+  assert.equal(modules.progression.getCurrentFloor(), 2);
+  session.start("warrior");
+  assert.equal(modules.progression.getCurrentFloor(), 1);
+  calls.length = 0;
+  session.dispose();
+  session.dispose();
+  assert.deepEqual(calls, ["ui:dispose", "items:dispose", "combat:dispose", "enemies:dispose", "player:dispose", "world:dispose"]);
+});

@@ -49,9 +49,9 @@ Os contratos antigos foram atualizados: `takeDamage()` retorna dano efetivo, `at
 
 ## Integrar um módulo
 
-`Game` recebe uma função `ComposeModules`, definida em `src/core/GameModules.ts`. Ela recebe cena, câmera, renderer, EventBus, entrada e os serviços `requestNextFloor()` e `finishRun(outcome)`; retorna os módulos disponíveis. O exemplo atual está em `src/demo/composeDemo.ts`.
+`Game` recebe uma função `ComposeModules`, definida em `src/core/GameModules.ts`. Ela recebe cena, câmera, renderer, EventBus, entrada e os serviços `requestNextFloor()` e `finishRun(outcome)`; retorna os módulos disponíveis. O exemplo isolado (sem UI real) está em `src/demo/composeDemo.ts`, usado só por `tests/browser.html`.
 
-Ao integrar os módulos reais, substitua a composição de demonstração em `main.ts`. Dentro da função de composição:
+**`src/main.ts` usa `src/ui/composeApp.ts`** (não mais `composeDemo.ts` direto) — é esse arquivo que precisa ser editado pra trocar `DemoWorld` pelo World real, e adicionar Player/Combat/Items conforme forem ficando prontos; não mexer em `src/main.ts`. Dentro da função de composição:
 
 1. Construa World.
 2. Injete suas consultas nos construtores de Player e Combat, sem importar `DungeonMap` concreto. Use adaptadores que consultam o mapa **atual** a cada chamada, pois o mapa muda entre andares:

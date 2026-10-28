@@ -40,6 +40,9 @@ export class Game {
         this.events.on("ui:restart", () => {
           if (this.states.state !== "menu") this.startRun(this.playerClass);
         }),
+        this.events.on("ui:main-menu", () => {
+          if (this.states.state !== "menu") this.states.transition("menu");
+        }),
         this.events.on("game:state-changed", () => { this.input.reset(); }),
         this.events.on("entity:died", ({ entityId }) => {
           if (entityId === this.modules.player?.id) this.finishRun("game-over");

@@ -12,7 +12,7 @@ npm run dev
 
 Abra o endereço exibido pelo Vite. O painel provisório permite selecionar classe, iniciar, pausar, retomar, reiniciar, solicitar outro andar e simular os estados de derrota e vitória. Escape pausa/retoma. Perder o foco ou ocultar a aba pausa a partida.
 
-A cena contém chão, cubo e iluminação. A câmera é externa para visualizar a cena; ainda não há movimento em primeira pessoa. Cada novo andar reconstrói a mesma demonstração, sem geração procedural.
+A cena contém uma sala fixa com chão, paredes, obstáculos, iluminação e os inimigos do módulo Combat & Entities (zumbis e slimes). A câmera orbital de inspeção permite girar (arrastar) e aproximar (roda do mouse); ainda não há movimento em primeira pessoa. A tecla K aplica dano de teste aos inimigos. Cada novo andar reconstrói a mesma sala com mais inimigos, sem geração procedural.
 
 ## Etapas entregues
 

@@ -12,6 +12,7 @@ npm run dev
 
 Abra o endereço exibido pelo Vite. O painel provisório permite selecionar classe, iniciar, pausar, retomar, reiniciar, solicitar outro andar e simular os estados de derrota e vitória. Escape pausa/retoma. Perder o foco ou ocultar a aba pausa a partida.
 
+A cena contém uma sala fixa com paredes, pilares e iluminação. No menu, a câmera é externa. Ao iniciar, o Player assume a câmera em primeira pessoa: clique na cena para travar o mouse, use WASD para mover e o botão esquerdo para atacar. Detalhes em [docs/PLAYER.md](docs/PLAYER.md). Cada novo andar reconstrói a mesma demonstração, sem geração procedural.
 A cena contém uma sala fixa com chão, paredes, obstáculos, iluminação e os inimigos do módulo Combat & Entities (zumbis e slimes). A câmera orbital de inspeção permite girar (arrastar) e aproximar (roda do mouse); ainda não há movimento em primeira pessoa. A tecla K aplica dano de teste aos inimigos. Cada novo andar reconstrói a mesma sala com mais inimigos, sem geração procedural.
 
 ## Etapas entregues
@@ -127,5 +128,6 @@ Dados que a UI ainda não tem de onde vir aparecem como "—" (vida/recurso ante
 
 ## Pendências dos módulos
 
+World procedural/colisões reais, IA/inimigos, combate/projéteis, coleta/inventário, regras de progressão e UI final continuam sob responsabilidade dos respectivos integrantes. Tamanho real de célula, balanceamento e persistência de atributos entre andares ainda exigem decisões da equipe.
 World procedural/colisões reais, Player em primeira pessoa e Pointer Lock, IA/inimigos, combate/projéteis e coleta/inventário continuam sob responsabilidade dos respectivos integrantes — a UI depende desses dados reais para HUD, poções e boss. Tamanho real de célula, balanceamento e persistência de atributos entre andares ainda exigem decisões da equipe.
 

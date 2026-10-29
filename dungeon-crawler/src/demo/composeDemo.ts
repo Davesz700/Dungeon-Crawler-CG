@@ -1,4 +1,7 @@
 import { Color } from "three";
+import type { WorldCollision } from "../contracts/world";
+import type { ComposeModules } from "../core/GameModules";
+import { Player } from "../player/Player.ts";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { UIModule } from "../contracts/ui";
 import type { ComposeModules } from "../core/GameModules";
@@ -30,7 +33,15 @@ export function composeDemo(panelHost: HTMLElement): ComposeModules {
       },
     };
     let floor = 1;
+    const world = new DemoWorld();
+    // Consulta o mapa atual a cada chamada, pois ele é recriado a cada andar.
+    const collision: WorldCollision = {
+      canOccupy: (position, radius) => world.getMap().canOccupy(position, radius),
+    };
     return {
+      world,
+      // Sem Combat ainda: o ataque do Player é apenas visual.
+      player: new Player({ camera, scene, input, collision, events, pointerElement: renderer.domElement }),
       world: new DemoWorld(),
       // Combat & Entities (Fase 1): modelos e ciclo de vida; KeyK aplica dano de teste.
       enemies: new EntitiesManager(scene, events, { debugInput: input }),

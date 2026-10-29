@@ -36,7 +36,8 @@ export class DemoUI implements UIModule {
     this.panel.innerHTML = `
       <p class="eyebrow">Dungeon Crawler 3D · Demonstração</p>
       <h1>Cena de teste</h1>
-      <p>Chão e cubo para validar a base do jogo. Os módulos de gameplay serão integrados pela equipe.</p>
+      <p>Sala fixa com paredes para validar o Player. Os demais módulos serão integrados pela equipe.</p>
+      <p class="hint">Clique na cena para travar o mouse. WASD move, Shift corre, mouse olha, botão esquerdo ataca e botão direito ergue o escudo (Guerreiro).</p>
       <p role="status">Estado: <strong data-state>Menu</strong> · Andar: <strong data-floor>1</strong></p>
       <label>Classe <select aria-label="Classe"><option value="warrior">Guerreiro</option><option value="mage">Mago</option></select></label>
       <div class="actions">

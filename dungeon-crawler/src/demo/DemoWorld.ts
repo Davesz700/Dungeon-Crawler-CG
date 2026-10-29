@@ -82,20 +82,26 @@ export class DemoWorld implements WorldModule {
     const size = LAYOUT.length;
     const extent = size * CELL_SIZE;
     const floor = new Mesh(
-      new PlaneGeometry(SIZE * CELL_SIZE, SIZE * CELL_SIZE),
+      new PlaneGeometry(20, 20),
       new MeshStandardMaterial({ color: new Color("#34433c"), roughness: 0.9 }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(10, 0, 10);
+    const cube = new Mesh(
+      new BoxGeometry(2, 2, 2),
+      new MeshStandardMaterial({ color: new Color("#e3ad63"), roughness: 0.55 }),
+    );
+    cube.position.set(10, 1, 10);
     const sun = new DirectionalLight(0xffffff, 3);
     sun.position.set(6, 12, 8);
-    this.root.add(floor, this.buildWalls(), new HemisphereLight(0xcadfff, 0x283327, 2), sun);
+    this.root.add(floor, cube, new HemisphereLight(0xcadfff, 0x283327, 2), sun);
     this.map = {
-      width: SIZE,
-      height: SIZE,
-      cellSize: CELL_SIZE,
-      isWalkable: (x, z) => Number.isInteger(x) && Number.isInteger(z) && !isWall(x, z),
-      canOccupy,
+      width: 10,
+      height: 10,
+      cellSize: 2,
+      isWalkable: (x, z) => Number.isInteger(x) && Number.isInteger(z)
+        && x >= 0 && x < 10 && z >= 0 && z < 10,
+      canOccupy: () => true,
       sweepSphere: () => null,
       getSpawnPoint: () => new Vector3(10, 0, 15),
       getExitPoint: () => new Vector3(10, 0, 5),
@@ -194,7 +200,6 @@ export class DemoWorld implements WorldModule {
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         for (const resource of [object.geometry, ...materials]) disposed.add(resource);
       }
-      if (object instanceof InstancedMesh) object.dispose();
     });
     for (const resource of disposed) resource.dispose();
     this.root.clear();
@@ -204,22 +209,5 @@ export class DemoWorld implements WorldModule {
   dispose(): void {
     this.reset();
     this.root.removeFromParent();
-  }
-
-  /** Uma única malha instanciada para todas as paredes (1 geometria, 1 material). */
-  private buildWalls(): InstancedMesh {
-    const cells: [number, number][] = [];
-    for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) if (isWall(x, z)) cells.push([x, z]);
-    const walls = new InstancedMesh(
-      new BoxGeometry(CELL_SIZE, WALL_HEIGHT, CELL_SIZE),
-      new MeshStandardMaterial({ color: new Color("#6d6458"), roughness: 0.85 }),
-      cells.length,
-    );
-    const matrix = new Matrix4();
-    cells.forEach(([x, z], index) => {
-      matrix.makeTranslation((x + 0.5) * CELL_SIZE, WALL_HEIGHT / 2, (z + 0.5) * CELL_SIZE);
-      walls.setMatrixAt(index, matrix);
-    });
-    return walls;
   }
 }

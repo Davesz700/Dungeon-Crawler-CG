@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Group, Mesh, Vector3 } from "three";
+import { EventBus } from "../src/core/EventBus.ts";
+import { EntitiesManager } from "../src/entities/EntitiesManager.ts";
+import { Slime } from "../src/entities/Slime.ts";
+import { Zombie } from "../src/entities/Zombie.ts";
+
+function openMap(size = 10, cellSize = 2) {
+  return {
+    width: size, height: size, cellSize,
+    isWalkable: (x, z) => x >= 0 && x < size && z >= 0 && z < size,
+    canOccupy: () => true,
+    sweepSphere: () => null,
+    getSpawnPoint: () => new Vector3(1, 0, 1),
+    getExitPoint: () => new Vector3(size * cellSize - 1, 0, size * cellSize - 1),
+  };
+}
+
+test("takeDamage aplica dano efetivo, limita ao HP e ignora valores inválidos", () => {
+  const slime = new Slime("s1");
+  assert.equal(slime.faction, "enemy");
+  assert.deepEqual(slime.takeDamage(-5), { requested: -5, applied: 0, remainingHp: 30, killed: false });
+  assert.deepEqual(slime.takeDamage(Number.NaN).applied, 0);
+  assert.deepEqual(slime.takeDamage(10), { requested: 10, applied: 10, remainingHp: 20, killed: false });
+  assert.deepEqual(slime.takeDamage(50), { requested: 50, applied: 20, remainingHp: 0, killed: true });
+  assert.equal(slime.isAlive, false);
+  assert.deepEqual(slime.takeDamage(10), { requested: 10, applied: 0, remainingHp: 0, killed: false });
+  slime.dispose();
+});
+
+test("getPosition retorna cópia na base do modelo", () => {
+  const zombie = new Zombie("z1");
+  zombie.setPosition(new Vector3(3, 0, 4));
+  const position = zombie.getPosition();
+  position.x = 99;
+  assert.equal(zombie.getPosition().x, 3);
+  assert.equal(zombie.object3D.position.x, 3);
+  zombie.dispose();
+});
+
+test("modelos são hierarquias de várias primitivas", () => {
+  for (const enemy of [new Slime("s"), new Zombie("z")]) {
+    let meshes = 0;
+    enemy.object3D.traverse((object) => { if (object instanceof Mesh) meshes++; });
+    assert.ok(meshes >= 10, `${enemy.id} tem só ${meshes} malhas`);
+    enemy.dispose();
+  }
+});
+
+test("spawn posiciona inimigos em centros de células livres, longe do spawn", () => {
+  const scene = new Group();
+  const manager = new EntitiesManager(scene, new EventBus());
+  manager.initialize();
+  const map = openMap();
+  manager.spawn(map, 1);
+  const targets = manager.getTargets();
+  assert.equal(targets.length, 5);
+  assert.equal(new Set(targets.map((t) => t.id)).size, 5);
+  for (const target of targets) {
+    const p = target.getPosition();
+    assert.equal(p.y, 0);
+    assert.equal((p.x / map.cellSize) % 1, 0.5);
+    assert.ok(Math.max(Math.floor(p.x / 2), Math.floor(p.z / 2)) > 2);
+  }
+  manager.dispose();
+  assert.equal(scene.children.length, 0);
+});
+
+test("morte emite entity:died uma vez e remove o inimigo após a animação", () => {
+  const events = new EventBus();
+  const died = [];
+  events.on("entity:died", ({ entityId }) => died.push(entityId));
+  const manager = new EntitiesManager(new Group(), events);
+  manager.spawn(openMap(), 1);
+  const [first] = manager.getTargets();
+  first.takeDamage(1000);
+  manager.update(0.1);
+  manager.update(0.1);
+  assert.deepEqual(died, [first.id]);
+  assert.equal(manager.getTargets().length, 4);
+  manager.update(1);
+  manager.update(0.1);
+  assert.deepEqual(died, [first.id]);
+  manager.dispose();
+});
+
+test("reset libera geometrias e materiais de todos os inimigos", () => {
+  const manager = new EntitiesManager(new Group(), new EventBus());
+  manager.spawn(openMap(), 1);
+  let geometries = 0;
+  for (const target of manager.getTargets()) {
+    target.object3D.traverse((object) => {
+      if (object instanceof Mesh) object.geometry.addEventListener("dispose", () => geometries++);
+    });
+  }
+  assert.ok(geometries === 0);
+  manager.reset();
+  assert.ok(geometries > 0);
+  assert.equal(manager.getTargets().length, 0);
+});

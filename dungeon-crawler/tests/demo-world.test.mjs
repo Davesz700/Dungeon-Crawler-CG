@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Mesh } from "three";
+import { Mesh, Vector3 } from "three";
 import { DemoWorld } from "../src/demo/DemoWorld.ts";
 
 test("demo mantém root estável, retorna cópias e libera geometrias e materiais", () => {
@@ -10,23 +10,54 @@ test("demo mantém root estável, retorna cópias e libera geometrias e materiai
   const map = world.getMap();
   const spawn = map.getSpawnPoint();
   spawn.x = 500;
-  assert.equal(map.getSpawnPoint().x, 10);
-  let geometries = 0;
-  let materials = 0;
+  assert.equal(map.getSpawnPoint().x, 11);
+  const resources = new Set();
+  const disposed = new Set();
   root.traverse((object) => {
     if (object instanceof Mesh) {
-      object.geometry.addEventListener("dispose", () => geometries++);
-      object.material.addEventListener("dispose", () => materials++);
+      for (const resource of [object.geometry, object.material]) {
+        if (resources.has(resource)) continue;
+        resources.add(resource);
+        resource.addEventListener("dispose", () => disposed.add(resource));
+      }
     }
   });
+  const children = root.children.length;
   world.reset();
-  assert.equal(geometries, 2);
-  assert.equal(materials, 2);
+  assert.ok(resources.size > 0);
+  assert.equal(disposed.size, resources.size);
   assert.equal(root.children.length, 0);
   assert.throws(() => world.getMap(), /generate/);
   world.generate();
   assert.equal(world.getRoot(), root);
-  assert.equal(root.children.length, 4);
+  assert.equal(root.children.length, children);
   world.dispose();
   assert.equal(root.children.length, 0);
+});
+
+test("demo bloqueia paredes e obstáculos e mantém spawn e saída caminháveis", () => {
+  const world = new DemoWorld();
+  world.initialize();
+  const map = world.getMap();
+  const cell = (point) => [Math.floor(point.x / map.cellSize), Math.floor(point.z / map.cellSize)];
+  assert.ok(map.isWalkable(...cell(map.getSpawnPoint())));
+  assert.ok(map.isWalkable(...cell(map.getExitPoint())));
+  assert.equal(map.isWalkable(0, 0), false);
+  assert.equal(map.isWalkable(2, 3), false);
+  assert.equal(map.isWalkable(-1, 4), false);
+  assert.equal(map.isWalkable(1.5, 1), false);
+  assert.ok(map.canOccupy(new Vector3(3, 0, 3), 0.4));
+  assert.equal(map.canOccupy(new Vector3(2.2, 0, 3), 0.4), false);
+  world.dispose();
+});
+
+test("sweepSphere do demo encontra a parede no segmento e ignora caminho livre", () => {
+  const world = new DemoWorld();
+  world.initialize();
+  const map = world.getMap();
+  const hit = map.sweepSphere(new Vector3(11, 1, 15), new Vector3(11, 1, -5), 0.2);
+  assert.ok(hit);
+  assert.ok(hit.distance > 12 && hit.distance < 13.5);
+  assert.equal(map.sweepSphere(new Vector3(9, 1, 15), new Vector3(9, 1, 13), 0.2), null);
+  world.dispose();
 });

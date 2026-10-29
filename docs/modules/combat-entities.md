@@ -1,0 +1,206 @@
+# Módulo Combat & Entities
+
+**Branch:** `feat/combat-entities`
+**Diretórios:** `dungeon-crawler/src/entities/` (implementado), `dungeon-crawler/src/combat/` (pendente)
+**Referências:** [ARCHITECTURE.md](../../ARCHITECTURE.md) §5, §6, §8 e §16; contratos em `src/contracts/entity.ts`, `entities.ts` e `combat.ts`.
+
+Este documento registra o que o módulo entrega, como ele é montado por dentro e como o Core deve integrá-lo. Ele é atualizado a cada etapa.
+
+## 1. Status
+
+| Item | Status |
+|---|---|
+| Modelo 3D do zumbi (hierarquia de primitivas + animação procedural) | ✅ Fase 1 |
+| Modelo 3D do slime (corpo translúcido + squash & stretch) | ✅ Fase 1 |
+| `Enemy` base implementando `Damageable` (HP, dano, morte) | ✅ Fase 1 |
+| `EntitiesManager` implementando `EntitiesModule` (spawn, update, reset, dispose) | ✅ Fase 1 |
+| Feedback visual de dano (flash vermelho) e animação de morte provisória | ✅ Fase 1 |
+| Integração na cena de demonstração (`src/demo/composeDemo.ts`) | ✅ Fase 1 |
+| Paredes, obstáculos e consultas de colisão no stub `DemoWorld` | ✅ Fase 1 (apoio ao Core) |
+| Câmera orbital de inspeção no demo | ✅ Fase 1 (apoio ao Core) |
+| Teste de navegador funcionando no Windows e cobrindo inimigos | ✅ Fase 1 (apoio ao Core) |
+| Capturas de tela e rascunho do relatório da Entrega 02 | ✅ [docs/entrega-02/](../entrega-02/relatorio.md) |
+| Vídeo curto da Entrega 02 | ⏳ gravação manual |
+| `CombatSystem` (melee, projéteis, sweep, eventos `combat:*`) | ⏳ Fase 2 |
+| IA (perseguir/atacar) e ataques dos inimigos via `combat.attack()` | ⏳ Fase 3 |
+| Chefe | ⏳ Fase 4 |
+
+Nenhum contrato compartilhado foi alterado.
+
+## 2. Integração com o Core
+
+`EntitiesManager` recebe pelo construtor as dependências que o contrato `EntitiesModule` não fornece:
+
+```ts
+import { EntitiesManager } from "../entities/EntitiesManager.ts";
+
+// dentro de ComposeModules
+enemies: new EntitiesManager(scene, events, { debugInput: input }),
+```
+
+| Parâmetro | Tipo | Uso |
+|---|---|---|
+| `scene` | `Object3D` | Onde o grupo `entities` é adicionado em `initialize()` e de onde é removido em `dispose()` |
+| `events` | `EventBus` (contrato) | Emissão de `entity:died` |
+| `options.debugInput` | `InputSource` (opcional) | **Temporário.** A tecla `K` aplica 20 de dano a todos os inimigos vivos. Remover quando o CombatSystem existir |
+
+Ciclo de vida, na ordem em que a `GameSession` chama:
+
+1. `initialize()`: adiciona o grupo raiz `entities` à cena, uma única vez.
+2. `spawn(map, floor)`: limpa o andar anterior e cria os inimigos do andar.
+3. `getTargets()`: inimigos **vivos**. O Core registra cada um no CombatSystem logo após o spawn.
+4. `update(dt)`: anima, detecta mortes, emite `entity:died` (uma vez por inimigo) e remove os que terminaram a animação de morte. Só roda no estado `playing`.
+5. `reset()`: descarta todos os inimigos e libera geometrias e materiais. Chamado na troca de andar, **depois** de `combat.reset()`.
+6. `dispose()`: `reset()` mais remoção do grupo da cena.
+
+Para o Combat (Fase 2), quando um inimigo morre o módulo ainda não chama `combat.unregisterTarget()`, porque ainda não há CombatSystem injetado. Isso não causa erro, porque o CombatSystem da Fase 2 deverá ignorar alvos com `isAlive === false`. A Fase 3 injetará o `CombatSystem` para desregistrar e para os spawns posteriores (ARCHITECTURE §16).
+
+## 3. Regras de spawn
+
+- Candidatos: centros das células com `map.isWalkable(x, z)`, convertidos por `((i + 0.5) * cellSize, 0, (j + 0.5) * cellSize)` (ARCHITECTURE §4).
+- Excluídas as células a até **2 células** (distância de Chebyshev) do spawn do jogador e a até 1 célula da saída.
+- Cada posição é confirmada com `map.canOccupy(posição, collider.radius)`.
+- A ordem é embaralhada com um PRNG determinístico (mulberry32) cuja semente depende do andar, então o mesmo andar gera sempre o mesmo layout, o que é útil para testes e capturas.
+- Quantidade provisória: `1 + floor` zumbis e `2 + floor` slimes.
+- Cada inimigo é girado para encarar o spawn do jogador.
+
+Com o layout atual do `DemoWorld`, os andares 1 a 3 foram conferidos: nenhum inimigo nasce em parede ou obstáculo, e todos ficam fora da área do spawn.
+
+## 4. Estrutura interna
+
+```text
+src/entities/
+├── EntitiesManager.ts      EntitiesModule: spawn, update, mortes, limpeza
+├── Enemy.ts                Base abstrata: Damageable + Updatable + Disposable
+├── Slime.ts                Stats do slime + modelo
+├── Zombie.ts               Stats do zumbi + modelo
+└── models/
+    ├── EnemyModel.ts       Interface do modelo, flash de dano, dispose recursivo
+    ├── createZombieModel.ts
+    └── createSlimeModel.ts
+```
+
+Separação de responsabilidades:
+
+- **Modelo** (`EnemyModel`): só aparência. Expõe `root`, `animate(time)` e `setHitFlash(k)` e não conhece HP.
+- **Enemy**: regras da entidade (HP, dano efetivo, morte, posição). Usa o modelo, mas não conhece o mapa nem o EventBus.
+- **EntitiesManager**: coleção do andar, ligação com mapa, cena e eventos.
+
+Assim, trocar um modelo procedural por um GLTF no futuro mexe só em `models/`.
+
+### Stats provisórios
+
+| Inimigo | HP | Collider (raio × altura) |
+|---|---|---|
+| Slime | 30 | 0,45 × 0,7 |
+| Zumbi | 60 | 0,35 × 1,9 |
+
+Os valores de dano e balanceamento seguem em aberto (ARCHITECTURE §14).
+
+### `takeDamage(amount)`
+
+- Valor não finito ou ≤ 0, ou entidade já morta: `applied: 0`, e nada muda.
+- Caso contrário: `applied = min(amount, hp)`, e `killed` é `true` apenas no golpe que zera o HP.
+- Cada golpe aceito dispara um flash vermelho de 0,18 s.
+
+## 5. Modelos 3D
+
+Convenções de todos os modelos:
+- A origem do `root` fica na base do cilindro de colisão, em **y = 0**, como no ARCHITECTURE §16.
+- A frente do modelo aponta para **+Z**.
+- A unidade é a mesma do mundo (`cellSize` do demo = 2).
+- Animações são procedurais (funções de seno sobre o tempo) e alteram apenas **grupos internos**, nunca `root.position`, que pertence à entidade.
+
+### Zumbi (~1,9 de altura, 34 malhas)
+
+```text
+root
+└── body (balanço vertical da caminhada)
+    ├── pelvis (Box)
+    ├── hip L/R (pivô) → thigh (Box) + knee (pivô) → shin (Box) + foot (Box)
+    └── torso (pivô na cintura, inclinado 0,22 rad para frente)
+        ├── peito (Box), camisa rasgada (2 Box), ferida (Box), pescoço (Cylinder)
+        ├── shoulder L/R (pivô, braço girado −1,35 rad para frente)
+        │   └── upperArm (Cylinder) + sleeve (Cylinder) + elbow (pivô)
+        │       └── forearm (Cylinder) + hand (Box) + 3 dedos (Box)
+        └── head (pivô) → crânio (Box), ferida (Box), olhos (Sphere emissiva),
+                         cabelo (3 Box), jaw (pivô) → mandíbula (Box)
+```
+
+- Primitivas: `BoxGeometry`, `CylinderGeometry`, `SphereGeometry`.
+- Materiais: `MeshStandardMaterial` (PBR). Os olhos usam `emissive`, o que os faz brilhar sem depender da luz.
+- Animação: pernas em oposição de fase (`sin(t·2,4)`), joelhos que só dobram para trás (`max(0, …)`), braços oscilando, cabeça pendendo e mandíbula abrindo.
+
+### Slime (~0,68 de altura em repouso, 12 malhas)
+
+```text
+root
+├── puddle (Circle deitado no chão, encolhe quando o slime pula)
+└── jelly (altura do pulo)
+    ├── squash (escala de deformação)
+    │   └── corpo (Sphere achatada), núcleo (Sphere), 3 bolhas, brilho
+    └── face (fora de squash para não deformar) → olhos, pupilas, boca (Torus em meio arco)
+```
+
+- Primitivas: `SphereGeometry`, `CircleGeometry`, `TorusGeometry`.
+- Materiais: `MeshPhysicalMaterial` translúcido no corpo, com `transparent`, `opacity` e `clearcoat`. Como objetos opacos são desenhados antes dos transparentes, o núcleo aparece através do gel.
+- Animação (squash & stretch): `escalaY = 1 + 0,15·ar − 0,22·chão` e `escalaXZ = 1/√escalaY`, o que preserva o volume aparente. O centro desce junto com a escala para a base continuar tocando o chão.
+
+### Liberação de recursos
+
+`disposeObject3D(root)` percorre a hierarquia e chama `dispose()` uma vez por geometria e por material. A GPU não libera esses buffers sozinha: remover da cena não basta.
+
+## 6. Eventos
+
+| Evento | Quando | Payload |
+|---|---|---|
+| `entity:died` | Primeiro `update` após o HP de um inimigo chegar a 0, uma única vez | `{ entityId }` |
+
+`combat:hit` e `combat:projectile-ended` serão emitidos pelo CombatSystem (Fase 2).
+
+## 7. Como testar
+
+```bash
+cd dungeon-crawler
+npm install
+npm run dev        # abre a cena
+npm test           # inclui tests/entities.test.mjs e tests/demo-world.test.mjs
+npm run typecheck
+npm run build
+npm run test:browser   # Chrome headless; no Windows encontra o Chrome sozinho (ou use CHROME_PATH)
+```
+
+Teste manual:
+1. Clique em **Iniciar**. Aparecem 2 zumbis e 3 slimes animados, virados para o ponto de spawn do jogador. Arraste para girar a câmera e use a roda do mouse para aproximar do ponto onde o mouse aponta.
+2. Pressione **K**. Todos piscam em vermelho (20 de dano). Slimes morrem no 2º toque e zumbis no 3º, encolhendo até sumir.
+3. **Próximo andar** gera outro layout com mais inimigos. **Reiniciar** volta ao andar 1.
+4. **Esc** pausa e a animação congela, porque `update` só roda em `playing`.
+
+Testes automatizados:
+- `tests/entities.test.mjs`: semântica de `takeDamage`, cópia em `getPosition`, quantidade de malhas por modelo, regras de spawn, `entity:died` único e liberação de recursos no `reset`.
+- `tests/demo-world.test.mjs`: liberação de recursos compartilhados, paredes e obstáculos bloqueados, spawn e saída caminháveis, e `sweepSphere` parando na parede.
+- `tests/browser.html` (via `npm run test:browser`): na cena real, os inimigos estão na cena, a troca de andar remove os antigos e cria mais, e três toques em `K` matam todos com um `entity:died` por inimigo, sem encerrar a partida.
+
+## 8. Alterações de apoio ao Core (`src/demo/`, `scripts/`, `tests/`)
+
+Ficam fora de `entities/`, precisam da revisão do responsável pelo Core e não alteram contratos nem `src/core/`.
+
+- **`DemoWorld`** (stub provisório, não é o módulo World):
+  - Layout fixo de 10 × 10 células com paredes de perímetro, dois pilares, quatro caixotes e marcador de saída.
+  - `isWalkable`, `canOccupy` (círculo contra quadrados das células bloqueadas) e `sweepSphere` (amostragem ao longo do segmento) passam a ser coerentes com o cenário, o que permite testar spawn e, na Fase 2, projéteis contra paredes.
+  - Spawn e saída foram movidos para centros de célula, (11, 15) e (11, 5).
+  - Geometrias e materiais são compartilhados entre células e liberados uma única vez.
+- **`composeDemo`**:
+  - Inclui `enemies`.
+  - Adiciona uma câmera orbital (`OrbitControls`, que já vem no pacote `three`, sem nova dependência), liberada junto com o painel do demo.
+  - Será substituída quando o Player assumir a câmera em primeira pessoa.
+- **`scripts/check-browser.mjs`**:
+  - Localiza o Chrome no Windows e no macOS (ou pela variável `CHROME_PATH`).
+  - Remove códigos de cor ANSI antes de ler a URL do Vite. Antes, o teste não iniciava neste ambiente.
+- **`tests/browser.html`**: a contagem de geometrias liberadas passou a considerar geometrias compartilhadas, e foram adicionadas as verificações de inimigos.
+
+## 9. Decisões locais e pendências
+
+- A tecla `K` é exclusivamente de depuração e deve sair na Fase 2.
+- Cada inimigo cria seus próprios materiais. Isso é necessário enquanto o flash de dano altera `emissive` por instância. Otimização possível na Fase 5: compartilhar geometrias.
+- O personagem do jogador (primeira pessoa) é da frente Player. Confirmar com o grupo se a entrega exige um modelo dele.

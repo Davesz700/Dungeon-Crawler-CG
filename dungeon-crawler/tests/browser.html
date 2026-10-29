@@ -65,15 +65,35 @@
         await frame();
         assert(game.state === "playing", "Escape retoma");
 
-        let disposedGeometries = 0;
+        // Geometrias podem ser compartilhadas entre malhas; conta cada uma uma vez.
+        const geometries = new Set();
+        const disposedGeometries = new Set();
         modules.world.getRoot().traverse((object) => {
-          object.geometry?.addEventListener("dispose", () => disposedGeometries++);
+          if (!object.geometry || geometries.has(object.geometry)) return;
+          geometries.add(object.geometry);
+          object.geometry.addEventListener("dispose", () => disposedGeometries.add(object.geometry));
         });
+        const enemiesBefore = modules.enemies.getTargets();
+        assert(enemiesBefore.length > 0 && services.scene.getObjectByName("entities").children.length === enemiesBefore.length, "inimigos na cena");
         click("floor");
         await frame();
         assert(modules.progression.getCurrentFloor() === 2, "troca de andar");
         assert(modules.player.hp === 37, "preserva HP no andar seguinte");
-        assert(disposedGeometries === 2, "libera cenário anterior");
+        assert(geometries.size > 0 && disposedGeometries.size === geometries.size, "libera cenário anterior");
+        const enemiesAfter = modules.enemies.getTargets();
+        assert(enemiesAfter.length > enemiesBefore.length, "novo andar com mais inimigos");
+        assert(enemiesAfter.every((enemy) => !enemiesBefore.includes(enemy)), "inimigos do andar anterior removidos");
+
+        const died = [];
+        const offDied = services.events.on("entity:died", ({ entityId }) => died.push(entityId));
+        for (let hit = 0; hit < 3; hit++) {
+          window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyK" }));
+          await frame();
+          window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyK" }));
+          await frame();
+        }
+        offDied();
+        assert(died.length === enemiesAfter.length && game.state === "playing", "dano de teste mata inimigos sem encerrar a partida");
 
         click("defeat");
         assert(game.state === "game-over", "derrota");
@@ -99,7 +119,7 @@
         await frame(); await frame();
         assert(presentations === stopped, "cancela loop após dispose");
         assert(!viewport.querySelector("canvas") && !controls.children.length, "limpa canvas e UI");
-        result.textContent = "PASS: início, classe, pausa, UI, Escape, andares, recursos, derrota, vitória, reinício, blur, resize e dispose";
+        result.textContent = "PASS: início, classe, pausa, UI, Escape, andares, recursos, inimigos, dano de teste, derrota, vitória, reinício, blur, resize e dispose";
         result.dataset.status = "passed";
       } catch (error) {
         game?.dispose();

@@ -50,7 +50,7 @@ export class DemoUI implements UIModule {
         <button type="button" data-action="defeat">Simular derrota</button>
         <button type="button" data-action="victory">Simular vitória</button>
       </div>
-      <p class="hint">Esc pausa e retoma. K aplica dano de teste aos inimigos. A troca de andar recarrega a mesma cena com mais inimigos.</p>
+      <p class="hint">Esc pausa e retoma. Arraste para girar a câmera e use a roda para zoom. K aplica dano de teste aos inimigos. A troca de andar recarrega a mesma cena com mais inimigos.</p>
       <p class="hint" data-loop>Loop aguardando primeiro frame.</p>
       <p data-health hidden></p>
     `;

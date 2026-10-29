@@ -12,7 +12,7 @@ npm run dev
 
 Abra o endereço exibido pelo Vite. O painel provisório permite selecionar classe, iniciar, pausar, retomar, reiniciar, solicitar outro andar e simular os estados de derrota e vitória. Escape pausa/retoma. Perder o foco ou ocultar a aba pausa a partida.
 
-A cena contém chão, cubo e iluminação. A câmera é externa para visualizar a cena; ainda não há movimento em primeira pessoa. Cada novo andar reconstrói a mesma demonstração, sem geração procedural.
+A cena contém uma sala fixa com paredes, pilares e iluminação. No menu, a câmera é externa. Ao iniciar, o Player assume a câmera em primeira pessoa: clique na cena para travar o mouse, use WASD para mover e o botão esquerdo para atacar. Detalhes em [docs/PLAYER.md](docs/PLAYER.md). Cada novo andar reconstrói a mesma demonstração, sem geração procedural.
 
 ## Etapas entregues
 
@@ -107,5 +107,5 @@ Esses testes comprovam a infraestrutura e os stubs. A aceitação do combate rea
 
 ## Pendências dos módulos
 
-World procedural/colisões reais, Player em primeira pessoa e Pointer Lock, IA/inimigos, combate/projéteis, coleta/inventário, regras de progressão e UI final continuam sob responsabilidade dos respectivos integrantes. Tamanho real de célula, balanceamento e persistência de atributos entre andares ainda exigem decisões da equipe.
+World procedural/colisões reais, IA/inimigos, combate/projéteis, coleta/inventário, regras de progressão e UI final continuam sob responsabilidade dos respectivos integrantes. Tamanho real de célula, balanceamento e persistência de atributos entre andares ainda exigem decisões da equipe.
 

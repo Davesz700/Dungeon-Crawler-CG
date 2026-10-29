@@ -1,0 +1,108 @@
+# Módulo Player
+
+Documento do que foi implementado em `dungeon-crawler/src/player/`. As decisões gerais continuam em [ARCHITECTURE.md](../ARCHITECTURE.md).
+
+## Resumo
+
+- Jogador em primeira pessoa com Pointer Lock e mouse para olhar.
+- Movimento WASD (ou setas), Shift para correr, com colisão contra as paredes via `WorldCollision.canOccupy`.
+- Classes Guerreiro e Mago com HP, recurso (stamina/mana), regeneração, ataque e cooldown próprios.
+- O ataque é só uma **solicitação** ao `CombatSystem` (`attack()`); acertos e dano são responsabilidade do Combat.
+- Escudo do Guerreiro: segurar o botão direito reduz o dano recebido.
+- Modelo simples em primeira pessoa: espada e escudo (Guerreiro) ou cajado com orbe (Mago), com animação de ataque, bloqueio e balanço ao andar.
+- Implementa o contrato `PlayerModule` (`contracts/player.ts`) sem alterar nenhum contrato.
+
+## Controles
+
+| Ação | Entrada |
+|---|---|
+| Travar o mouse | Clique na cena (também tenta travar ao iniciar/retomar) |
+| Olhar | Mouse |
+| Mover | W A S D ou setas |
+| Correr | Shift |
+| Atacar | Botão esquerdo |
+| Escudo (Guerreiro) | Segurar botão direito |
+| Pausar | Esc |
+
+## Arquivos
+
+| Arquivo | Responsabilidade |
+|---|---|
+| `Player.ts` | Classe `Player` (`PlayerModule`). Junta as peças abaixo, emite eventos e trata dano. |
+| `PlayerClass.ts` | Medidas do corpo (`PLAYER_BODY`) e atributos por classe (`CLASS_STATS`). Todo o balanceamento fica aqui. |
+| `PlayerVitals.ts` | HP e recurso: dano, morte, gasto e regeneração. Sem DOM nem Three.js. |
+| `PlayerController.ts` | Posição, yaw/pitch, movimento e colisão com deslizamento nas paredes; posiciona a câmera. |
+| `PointerInput.ts` | Pointer Lock e mouse (movimento, clique de ataque, botão direito). O teclado continua no `InputManager` do Core. |
+| `PlayerAttack.ts` | Monta o `AttackRequest` do contrato e controla o cooldown. |
+| `PlayerViewModel.ts` | Malhas da arma em primeira pessoa e animações. |
+
+## Valores atuais
+
+| | Guerreiro | Mago |
+|---|---|---|
+| HP | 120 | 80 |
+| Recurso | 100 de stamina, +20/s | 100 de mana, +5/s |
+| Ataque | Espada melee: dano 25, alcance 2, arco de 90°, custo 15, cooldown 0,6 s | Projétil: dano 30, velocidade 15, raio 0,25, distância 25, custo 20, cooldown 0,5 s |
+| Defesa | Escudo: absorve 60% do dano e gasta 15 de stamina/s; a stamina não regenera enquanto ele está erguido | — |
+| Item no HUD | "Espada e escudo" | "Cajado" |
+
+Corpo: raio 0,3, altura 1,8, olhos a 1,6, velocidade 4 u/s (×1,6 correndo). Sem pulo e sem agachar.
+
+## Integração com os outros módulos
+
+O Player recebe tudo por injeção (`PlayerOptions`):
+
+```ts
+new Player({
+  camera, scene, input, events,
+  pointerElement: renderer.domElement,
+  collision: { canOccupy: (p, r) => world.getMap().canOccupy(p, r) }, // mapa atual
+  combat, // opcional; sem ele o ataque é só visual
+});
+```
+
+- **World:** usa somente `canOccupy(position, radius)`. A posição é a base do cilindro.
+- **Combat:** quando existir, basta passar `combat` no construtor. O Core já registra o Player como alvo em cada andar.
+  - Melee: `origin` = base do jogador (y do chão), `direction` = frente horizontal. Assim também alcança alvos baixos, como slimes.
+  - Projétil: `origin` = olhos, `direction` = mira da câmera, incluindo o pitch.
+  - Se `attack()` devolver `accepted: false`, o recurso não é gasto e o cooldown não começa.
+- **Eventos emitidos:**
+  - `player:health-changed` sempre que o HP muda, incluindo troca de classe e reset.
+  - `entity:died` uma única vez, na morte. O Core reage com `game-over`.
+  - `ui:pause` quando o navegador solta o Pointer Lock durante o jogo (ver abaixo).
+- **Eventos observados:** `game:state-changed`. O mouse fica travado só em `playing`, e a arma fica escondida no menu.
+- **HUD:** `getHUDData()` devolve HP arredondado para cima e recurso arredondado para baixo.
+- **Andares:** `setPosition()` só reposiciona; HP, recurso e classe são mantidos. `reset()` (reinício) enche HP e recurso e zera o olhar.
+
+## Decisões e pontos para a equipe validar
+
+1. **Esc com Pointer Lock:** o navegador usa o Esc para soltar o mouse e geralmente não repassa a tecla para a página. Para o jogo pausar mesmo assim, o Player emite `ui:pause` quando perde o lock em `playing`. Se a equipe preferir outro evento (por exemplo `player:pointer-unlocked`), a mudança fica só em `Player.update()`.
+2. **Escudo sem direção:** `takeDamage(amount)` não informa de onde veio o golpe, então o escudo reduz o dano de qualquer direção. Bloqueio só frontal exige incluir a origem do ataque no contrato.
+3. **Sem Combat:** o golpe e o disparo animam e gastam recurso, mas não causam dano até o módulo Combat ser integrado.
+4. **Arma sempre visível:** a arma é desenhada com `depthTest` desligado, por cima do cenário, para não atravessar paredes visualmente.
+
+## Alterações fora de `player/`
+
+- `src/demo/composeDemo.ts`: cria o `Player` real na demonstração.
+- `src/demo/DemoWorld.ts`: a sala de teste ganhou paredes externas e pilares (uma única `InstancedMesh`) e um `canOccupy` real para círculos. O cubo central virou um pilar 2×2 células.
+- `src/demo/DemoUI.ts`: textos com os controles.
+
+## Verificação
+
+O ambiente usado na implementação não tinha acesso ao npm, então `npm install` não rodou. A verificação usou o TypeScript 5.9 global e um substituto mínimo do Three.js, ambos fora do repositório:
+
+- `npm test`: os 13 testes existentes passam com as paredes novas.
+- Verificação de tipos de todo o `src/` com tipos simplificados do Three.js.
+- Teste de fumaça temporário, com stub de Combat e DOM falso, cobriu:
+  - atributos e HUD por classe;
+  - Pointer Lock;
+  - parada e deslizamento nas paredes;
+  - giro do olhar;
+  - requisições melee/projétil, custo e cooldown;
+  - ataque rejeitado;
+  - escudo;
+  - morte emitida uma vez e reset;
+  - pausa ao perder o lock;
+  - `dispose`.
+
+**Pendente:** rodar `npm run typecheck`, `npm run build` e `npm run test:browser` com as dependências reais. Testar manualmente no navegador o Pointer Lock real, o visual da arma e a sensação de movimento.

@@ -65,15 +65,19 @@
         await frame();
         assert(game.state === "playing", "Escape retoma");
 
-        let disposedGeometries = 0;
+        // Geometrias podem ser compartilhadas entre malhas; conta cada uma uma vez.
+        const geometries = new Set();
+        const disposedGeometries = new Set();
         modules.world.getRoot().traverse((object) => {
-          object.geometry?.addEventListener("dispose", () => disposedGeometries++);
+          if (!object.geometry || geometries.has(object.geometry)) return;
+          geometries.add(object.geometry);
+          object.geometry.addEventListener("dispose", () => disposedGeometries.add(object.geometry));
         });
         click("floor");
         await frame();
         assert(modules.progression.getCurrentFloor() === 2, "troca de andar");
         assert(modules.player.hp === 37, "preserva HP no andar seguinte");
-        assert(disposedGeometries === 2, "libera cenário anterior");
+        assert(geometries.size > 0 && disposedGeometries.size === geometries.size, "libera cenário anterior");
 
         click("defeat");
         assert(game.state === "game-over", "derrota");

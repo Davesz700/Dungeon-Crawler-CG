@@ -10,6 +10,7 @@ export interface GameEvents {
   "ui:pause": undefined;
   "ui:resume": undefined;
   "ui:restart": undefined;
+  "ui:main-menu": undefined;
   "combat:hit": {
     attackerId: string;
     projectileId?: string;

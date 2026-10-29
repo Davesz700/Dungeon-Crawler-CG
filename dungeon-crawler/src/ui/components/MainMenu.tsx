@@ -1,0 +1,199 @@
+import { useState } from "react";
+import Box from "@mui/material/Box";
+import Button from "@mui/material/Button";
+import Card from "@mui/material/Card";
+import CardActionArea from "@mui/material/CardActionArea";
+import CardContent from "@mui/material/CardContent";
+import Chip from "@mui/material/Chip";
+import List from "@mui/material/List";
+import ListItem from "@mui/material/ListItem";
+import Stack from "@mui/material/Stack";
+import Typography from "@mui/material/Typography";
+import type { SxProps, Theme } from "@mui/material/styles";
+import type { PlayerClass } from "../../contracts/game";
+import { emberDriftA, emberDriftB, fadeIn } from "../motion.ts";
+import { SwordIcon, WandIcon } from "./icons.tsx";
+
+type View = "home" | "class-select" | "controls" | "credits";
+
+interface ClassInfo {
+  label: string;
+  tagline: string;
+  icon: typeof SwordIcon;
+}
+
+const CLASS_INFO: Record<PlayerClass, ClassInfo> = {
+  warrior: {
+    label: "Guerreiro",
+    tagline: "Espada e escudo · corpo a corpo",
+    icon: SwordIcon,
+  },
+  mage: {
+    label: "Mago",
+    tagline: "Cajado e projéteis · à distância",
+    icon: WandIcon,
+  },
+};
+
+const CONTROLS: { key: string; action: string }[] = [
+  { key: "Esc", action: "Pausar / retomar" },
+  { key: "WASD", action: "Mover (previsto para o módulo Player)" },
+  { key: "Mouse", action: "Olhar em primeira pessoa (previsto)" },
+  { key: "Clique / Espaço", action: "Atacar (previsto)" },
+];
+
+const screenSx: SxProps<Theme> = {
+  position: "absolute",
+  inset: 0,
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 3.5,
+  p: 3,
+  textAlign: "center",
+  overflowY: "auto",
+  animation: `${fadeIn} 0.22s ease-out both`,
+  background: (theme) =>
+    `radial-gradient(circle at 50% 10%, rgba(74, 125, 88, 0.3), transparent 55%),
+     radial-gradient(ellipse at 50% 100%, rgba(0, 0, 0, 0.5), transparent 60%),
+     ${theme.palette.background.default}`,
+};
+
+const screenWithHeaderSx: SxProps<Theme> = {
+  ...screenSx,
+  justifyContent: "flex-start",
+  pt: { xs: 8, sm: 10 },
+};
+
+const headerSx: SxProps<Theme> = {
+  alignItems: "center",
+  width: { xs: "92vw", sm: 760 },
+  textAlign: "left",
+};
+
+function Embers() {
+  return (
+    <>
+      <Box
+        aria-hidden
+        sx={{
+          position: "absolute", top: "10%", left: "15%", width: 260, height: 260, borderRadius: "50%",
+          background: "radial-gradient(circle, rgba(227, 173, 99, 0.18), transparent 70%)",
+          filter: "blur(10px)", pointerEvents: "none",
+          animation: `${emberDriftA} 14s ease-in-out infinite`,
+        }}
+      />
+      <Box
+        aria-hidden
+        sx={{
+          position: "absolute", bottom: "12%", right: "18%", width: 220, height: 220, borderRadius: "50%",
+          background: "radial-gradient(circle, rgba(74, 125, 88, 0.22), transparent 70%)",
+          filter: "blur(10px)", pointerEvents: "none",
+          animation: `${emberDriftB} 17s ease-in-out infinite`,
+        }}
+      />
+    </>
+  );
+}
+
+export function MainMenu({ onStart }: { onStart: (playerClass: PlayerClass) => void }) {
+  const [view, setView] = useState<View>("home");
+  const [selected, setSelected] = useState<PlayerClass>("warrior");
+
+  if (view === "home") {
+    return (
+      <Box sx={screenSx}>
+        <Embers />
+        <Typography variant="h1" sx={{ fontSize: { xs: 30, sm: 40 } }}>Dungeon Crawler 3D</Typography>
+        <Stack spacing={1.5} sx={{ width: { xs: "80vw", sm: 300 } }}>
+          <Button variant="contained" color="primary" size="large" data-action="play" onClick={() => setView("class-select")}>Jogar</Button>
+          <Button variant="outlined" size="large" data-action="view-controls" onClick={() => setView("controls")}>Controles</Button>
+          <Button variant="outlined" size="large" data-action="view-credits" onClick={() => setView("credits")}>Créditos</Button>
+        </Stack>
+      </Box>
+    );
+  }
+
+  if (view === "class-select") {
+    return (
+      <Box sx={screenWithHeaderSx}>
+        <Embers />
+        <Stack direction="row" spacing={2} sx={headerSx}>
+          <Button variant="text" data-action="back" onClick={() => setView("home")}>Voltar</Button>
+          <Typography variant="h2" sx={{ fontSize: 26 }}>Escolha sua classe</Typography>
+        </Stack>
+        <Stack direction="row" spacing={2.5} sx={{ flexWrap: "wrap", justifyContent: "center", width: { xs: "92vw", sm: 760 } }}>
+          {(Object.keys(CLASS_INFO) as PlayerClass[]).map((playerClass) => {
+            const info = CLASS_INFO[playerClass];
+            const isSelected = playerClass === selected;
+            const ClassIcon = info.icon;
+            return (
+              <Card
+                key={playerClass}
+                sx={{
+                  flex: "1 1 280px",
+                  maxWidth: 340,
+                  borderColor: isSelected ? "primary.main" : "divider",
+                  boxShadow: isSelected ? "0 0 0 1px rgba(227, 173, 99, 0.35), 0 8px 24px rgba(227, 173, 99, 0.12)" : "none",
+                }}
+              >
+                <CardActionArea
+                  data-select-class={playerClass}
+                  onClick={() => setSelected(playerClass)}
+                  sx={{ p: 2.5, alignItems: "stretch" }}
+                >
+                  <CardContent sx={{ p: 0, textAlign: "left" }}>
+                    <Box sx={{
+                      height: 110, border: "1px dashed #4a5d53", borderRadius: 2, mb: 2,
+                      display: "flex", alignItems: "center", justifyContent: "center", color: "primary.main",
+                      background: "radial-gradient(circle, rgba(227, 173, 99, 0.08), transparent 70%)",
+                    }}>
+                      <ClassIcon width={40} height={40} />
+                    </Box>
+                    <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
+                      <Typography variant="h3" sx={{ fontSize: 21 }}>{info.label}</Typography>
+                      {isSelected && <Chip label="Selecionado" size="small" color="primary" />}
+                    </Stack>
+                    <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>{info.tagline}</Typography>
+                  </CardContent>
+                </CardActionArea>
+              </Card>
+            );
+          })}
+        </Stack>
+        <Button variant="contained" color="primary" size="large" data-action="confirm" sx={{ width: { xs: "80vw", sm: 300 } }} onClick={() => onStart(selected)}>
+          Começar
+        </Button>
+      </Box>
+    );
+  }
+
+  const title = view === "controls" ? "Controles" : "Créditos";
+  return (
+    <Box sx={screenWithHeaderSx}>
+      <Embers />
+      <Stack direction="row" spacing={2} sx={headerSx}>
+        <Button variant="text" data-action="back" onClick={() => setView("home")}>Voltar</Button>
+        <Typography variant="h2" sx={{ fontSize: 26 }}>{title}</Typography>
+      </Stack>
+      {view === "controls" ? (
+        <List sx={{ width: { xs: "90vw", sm: 480 }, display: "flex", flexDirection: "column", gap: 1.25, p: 0 }}>
+          {CONTROLS.map((item) => (
+            <ListItem
+              key={item.key}
+              sx={{ bgcolor: "background.paper", border: "1px solid", borderColor: "divider", borderRadius: 2, justifyContent: "space-between" }}
+            >
+              <Typography color="primary.main" sx={{ fontWeight: 700 }}>{item.key}</Typography>
+              <Typography variant="body2">{item.action}</Typography>
+            </ListItem>
+          ))}
+        </List>
+      ) : (
+        <Typography color="text.secondary" sx={{ maxWidth: 440 }}>
+          Dungeon Crawler 3D é um projeto acadêmico desenvolvido em equipe, com TypeScript, Three.js, React, MUI e Vite.
+        </Typography>
+      )}
+    </Box>
+  );
+}

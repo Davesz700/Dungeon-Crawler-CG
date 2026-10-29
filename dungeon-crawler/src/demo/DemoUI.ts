@@ -38,6 +38,7 @@ export class DemoUI implements UIModule {
       <h1>Cena de teste</h1>
       <p>Sala fixa com paredes para validar o Player. Os demais módulos serão integrados pela equipe.</p>
       <p class="hint">Clique na cena para travar o mouse. WASD move, Shift corre, mouse olha, botão esquerdo ataca e botão direito ergue o escudo (Guerreiro).</p>
+      <p>Chão, paredes, obstáculos e inimigos para validar a base do jogo. Os demais módulos de gameplay serão integrados pela equipe.</p>
       <p role="status">Estado: <strong data-state>Menu</strong> · Andar: <strong data-floor>1</strong></p>
       <label>Classe <select aria-label="Classe"><option value="warrior">Guerreiro</option><option value="mage">Mago</option></select></label>
       <div class="actions">
@@ -51,7 +52,7 @@ export class DemoUI implements UIModule {
         <button type="button" data-action="defeat">Simular derrota</button>
         <button type="button" data-action="victory">Simular vitória</button>
       </div>
-      <p class="hint">Esc pausa e retoma. A troca de andar recarrega a mesma cena de teste.</p>
+      <p class="hint">Esc pausa e retoma. Arraste para girar a câmera e use a roda para zoom. K aplica dano de teste aos inimigos. A troca de andar recarrega a mesma cena com mais inimigos.</p>
       <p class="hint" data-loop>Loop aguardando primeiro frame.</p>
       <p data-health hidden></p>
     `;

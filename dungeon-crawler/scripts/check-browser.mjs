@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,12 +13,25 @@ let browser;
 let socket;
 let logs = "";
 
+// CHROME_PATH tem prioridade; senão, caminhos padrão do Windows/macOS, ou google-chrome no PATH.
+function findChrome() {
+  const candidates = [
+    process.env.CHROME_PATH,
+    process.platform === "win32" && join(process.env.PROGRAMFILES ?? "C:\\Program Files", "Google/Chrome/Application/chrome.exe"),
+    process.platform === "win32" && join(process.env["PROGRAMFILES(X86)"] ?? "C:\\Program Files (x86)", "Google/Chrome/Application/chrome.exe"),
+    process.platform === "win32" && process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "Google/Chrome/Application/chrome.exe"),
+    process.platform === "darwin" && "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  ];
+  return candidates.find((path) => path && existsSync(path)) ?? "google-chrome";
+}
+
 function waitForOutput(child, pattern) {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error(`Timeout ao iniciar processo. ${logs}`)), 15000);
     const onData = (chunk) => {
       logs += chunk;
-      const match = String(chunk).match(pattern);
+      // Remove códigos de cor ANSI, que o Vite pode inserir no meio da URL.
+      const match = String(chunk).replace(/\x1b\[[0-9;]*m/g, "").match(pattern);
       if (match) { clearTimeout(timeout); resolve(match[1]); }
     };
     child.stdout?.on("data", onData);
@@ -30,7 +44,7 @@ function waitForOutput(child, pattern) {
 try {
   server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "5174", "--strictPort"]);
   const baseUrl = await waitForOutput(server, /(http:\/\/127\.0\.0\.1:\d+\/)/);
-  browser = spawn("google-chrome", [
+  browser = spawn(findChrome(), [
     "--headless", "--disable-gpu", "--disable-background-networking",
     `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank",
   ]);

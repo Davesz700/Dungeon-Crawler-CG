@@ -6,10 +6,13 @@ import type { ComposeModules, GameModules } from "./GameModules";
 import { GameSession } from "./GameSession.ts";
 import { GameStateManager } from "./GameState.ts";
 import { InputManager } from "./InputManager.ts";
+import { CameraViews } from "./CameraViews.ts";
+import type { CameraMode } from "../contracts/presentation";
 
 export class Game {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(60, 1, 0.1, 200);
+  private readonly cameras = new CameraViews(this.camera);
   private readonly renderer = new WebGLRenderer({ antialias: true });
   private readonly events = new EventBus();
   private readonly states = new GameStateManager(this.events);
@@ -41,7 +44,26 @@ export class Game {
           if (this.states.state !== "menu") this.startRun(this.playerClass);
         }),
         this.events.on("ui:main-menu", () => {
-          if (this.states.state !== "menu") this.states.transition("menu");
+          if (this.states.state !== "menu") {
+            this.states.transition("menu");
+            this.setCameraMode("first-person");
+          }
+        }),
+        this.events.on("ui:toggle-camera", () => this.toggleCamera()),
+        this.events.on("ui:set-light", ({ id, enabled }) => {
+          if (this.states.state !== "playing" || this.cameras.mode !== "overview") return;
+          this.modules.lighting?.setLightEnabled(id, enabled);
+          this.publishLighting();
+        }),
+        this.events.on("ui:reset-lights", () => {
+          if (this.states.state !== "playing" || this.cameras.mode !== "overview") return;
+          this.modules.lighting?.resetLighting();
+          this.publishLighting();
+        }),
+        this.events.on("game:floor-changed", () => {
+          const map = this.modules.world?.getMap();
+          if (map) this.cameras.frameMap(map);
+          this.publishLighting();
         }),
         this.events.on("game:state-changed", () => { this.input.reset(); }),
         this.events.on("entity:died", ({ entityId }) => {
@@ -79,6 +101,8 @@ export class Game {
     return this.states.state;
   }
 
+  get cameraMode(): CameraMode { return this.cameras.mode; }
+
   start(): void {
     if (!this.disposed) this.loop.start();
   }
@@ -105,6 +129,7 @@ export class Game {
     this.playerClass = playerClass;
     this.input.reset();
     this.session?.start(playerClass);
+    this.setCameraMode("first-person");
     this.states.transition("playing");
   }
 
@@ -118,19 +143,36 @@ export class Game {
       if (this.states.state === "playing") this.states.transition("paused");
       else if (this.states.state === "paused") this.states.transition("playing");
     }
+    if (this.input.wasKeyPressed("KeyC")) this.toggleCamera();
     this.session?.update(deltaTime, () => this.states.state === "playing");
     this.session?.updatePresentation(deltaTime);
-    this.renderer.render(this.scene, this.camera);
+    // O renderer aplica a projectionMatrix da câmera selecionada à cena.
+    this.renderer.render(this.scene, this.cameras.active);
   }
 
   private readonly resize = (): void => {
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
+    this.cameras.resize(width, height);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(width, height);
   };
+
+  private toggleCamera(): void {
+    if (this.states.state !== "playing") return;
+    this.setCameraMode(this.cameras.mode === "overview" ? "first-person" : "overview");
+  }
+
+  private setCameraMode(mode: CameraMode): void {
+    this.cameras.setMode(mode);
+    this.input.reset();
+    this.events.emit("view:camera-changed", { mode });
+  }
+
+  private publishLighting(): void {
+    const state = this.modules.lighting?.getLightingState();
+    if (state) this.events.emit("world:lighting-changed", state);
+  }
 
   private readonly pause = (): void => {
     if (this.states.state === "playing") this.states.transition("paused");

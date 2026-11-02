@@ -14,7 +14,7 @@ Abra o endereço exibido pelo Vite. O painel oficial é a UI React/MUI, com menu
 
 A aplicação instancia o Player real. Durante a partida, a câmera é em primeira pessoa: clique na cena para capturar o mouse, use WASD/setas para mover, Shift para correr, botão esquerdo para atacar e botão direito para usar o escudo do Guerreiro. A HUD recebe vida, recurso e equipamento do Player. Os ataques ainda são visuais, sem resolução de acertos ou dano pelo CombatSystem. Detalhes em [docs/PLAYER.md](docs/PLAYER.md).
 
-O cenário é uma sala fixa com paredes, obstáculos, iluminação e colisões simples, implementada em `src/world/FixedWorld.ts`. Não há geração procedural. A sala contém um zumbi animado, integrado pelo `EntitiesManager`, sem perseguição ou ataques. No primeiro andar ele nasce à esquerda do jogador, em `(3, 0, 15)`; vire a câmera para encontrá-lo. O contador de andar é provisório; a saída ainda não dispara uma transição automática.
+O cenário é uma sala fixa com paredes, obstáculos, iluminação e colisões simples, implementada em `src/world/FixedWorld.ts`. Não há geração procedural. A sala contém um zumbi e um slime animados, integrados pelo `EntitiesManager`, sem perseguição ou ataques. Pressione **C** para observar a sala em uma segunda câmera perspectiva oblíqua elevada. Nesse modo, movimento, olhar e ataques ficam bloqueados, a arma é ocultada e o mouse fica livre para usar o painel de luzes. Pressione **C** ou o botão do painel para voltar; se necessário, clique na cena para recapturar o mouse. O contador de andar é provisório; a saída ainda não dispara uma transição automática.
 
 ## Etapas entregues
 
@@ -53,7 +53,7 @@ Os contratos antigos foram atualizados: `takeDamage()` retorna dano efetivo, `at
 
 `Game` recebe uma função `ComposeModules`, definida em `src/core/GameModules.ts`. Ela recebe cena, câmera, renderer, EventBus, entrada e os serviços `requestNextFloor()` e `finishRun(outcome)`; retorna os módulos disponíveis. A composição oficial está em `src/ui/composeApp.ts` e também é usada pelo teste `tests/browser.html`, com Player real e UI React.
 
-**`src/main.ts` usa `src/ui/composeApp.ts`** — essa composição instancia `FixedWorld`, Player, Entities (um zumbi), UI React e contador de andar. A integração de Combat e Items deve ser feita nela, bem como a substituição da sala fixa pelo World procedural. Dentro da função de composição:
+**`src/main.ts` usa `src/ui/composeApp.ts`** — essa composição instancia `FixedWorld`, Player, Entities (um zumbi e um slime), UI React e contador de andar. A integração de Combat e Items deve ser feita nela, bem como a substituição da sala fixa pelo World procedural. Dentro da função de composição:
 
 1. Construa World.
 2. Injete suas consultas nos construtores de Player e Combat, sem importar `DungeonMap` concreto. Use adaptadores que consultam o mapa **atual** a cada chamada, pois o mapa muda entre andares:
@@ -95,7 +95,7 @@ Os testes usam `node:test` e a leitura nativa de TypeScript pelo Node; foram exe
 
 Os testes automatizados cobrem EventBus, loop, estados, entrada, sessão, entidades e o World fixo. O teste de navegador usa a composição oficial para verificar UI React, classes, Player real, câmera em primeira pessoa, movimento, HUD, pausa, troca de andar, preservação de HP, reinício, estados finais, resize e descarte. Transições de andar e vitória são solicitadas pelo próprio teste, pois as regras de progressão ainda estão pendentes.
 
-Na verificação desta integração, `npm test` passou com 23 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram. O build emitiu avisos de diretivas `use client` do MUI e de chunk acima de 500 kB.
+Na verificação da entrega de câmeras e iluminação, `npm test` passou com 26 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram. O build emitiu avisos de diretivas `use client` do MUI e de chunk acima de 500 kB.
 
 O Pointer Lock real e a sensação do mouse exigem teste manual. As verificações existentes não comprovam combate ou IA de combate, que ainda não foram integrados/implementados.
 
@@ -117,12 +117,12 @@ Custo: o bundle de produção foi de ~547 kB (antes de qualquer UI nova) para ~9
 
 Botões/cards importantes mantêm atributos `data-action`/`data-select-class` (ex.: `data-action="play"`), seguindo uma convenção compartilhada de seletores — ajuda tanto em testes automatizados quanto em debug manual pelo DevTools.
 
-Vida, recurso e equipamento vêm do Player integrado. Dados sem implementação, como poções e coleta de itens, continuam pendentes. "Inimigos derrotados" nas telas finais é inferido de `entity:died`, descontando a morte do jogador no game-over; o zumbi já está integrado, mas o CombatSystem ainda falta.
+Vida, recurso e equipamento vêm do Player integrado. Dados sem implementação, como poções e coleta de itens, continuam pendentes. "Inimigos derrotados" nas telas finais é inferido de `entity:died`, descontando a morte do jogador no game-over; zumbi e slime já estão integrados, mas o CombatSystem ainda falta.
 
 ## Pendências dos módulos
 
 - **World:** geração procedural e colisões mais precisas; a sala fixa já permite movimentação e colisões simples.
-- **Combat & Entities:** implementar CombatSystem e IA de perseguição/ataque. A composição oficial já instancia exatamente um zumbi por andar. Slimes e zumbis já têm modelos, HP, animações e ciclo de vida.
+- **Combat & Entities:** implementar CombatSystem e IA de perseguição/ataque. A composição oficial já instancia um zumbi e um slime por andar. Slimes e zumbis já têm modelos, HP, animações e ciclo de vida.
 - **Items & Progression:** coleta, inventário, saída funcional e regras de progressão além do contador provisório.
 - **UI:** conectar dados de itens e chefe quando os módulos correspondentes estiverem disponíveis.
 
@@ -140,3 +140,21 @@ A aplicação padrão ainda não fornece essa fábrica: CombatSystem continua pe
 O teste de navegador injeta um substituto para verificar composição, registros, pausa,
 consulta do mapa após transição e descarte; isso não valida dano ou projéteis.
 Entities ainda precisa receber Combat quando implementar IA e spawns durante a partida.
+
+## Entrega 03 — Câmeras, perspectiva e iluminação
+
+- **C** alterna entre primeira pessoa (FOV 60°) e vista oblíqua elevada (FOV 50°), ambas em perspectiva.
+- A vista elevada é apenas para observação. Inimigos continuam animados; Player não se move, olha ou ataca.
+- O painel da vista elevada liga/desliga as luzes hemisférica, direcional e pontual individualmente; **Restaurar iluminação** liga todas.
+- Pausa/retomada preserva a vista; nova partida/reinício restaura primeira pessoa e luzes ligadas.
+- Dois caixotes iguais em `(9, 0.45, 9)` e `(9, 0.45, 3)` permitem comparar tamanho aparente com distância.
+- A projeção é configurada em `src/core/game.ts` e `src/core/CameraViews.ts`; o Core usa a câmera selecionada em `renderer.render()`.
+
+Para executar a verificação no Chrome e regenerar as capturas da aplicação real:
+
+```bash
+cd dungeon-crawler
+npm run test:browser -- --screenshots
+```
+
+Tochas interativas, mapa de exploração, combate e IA continuam fora desta entrega.

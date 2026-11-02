@@ -7,7 +7,7 @@ import type { SxProps, Theme } from "@mui/material/styles";
 import type { PlayerClass } from "../../contracts/game";
 import type { HUDData } from "../../contracts/ui";
 import { pulseCritical } from "../motion.ts";
-import { BagIcon, BoltIcon, HeartIcon, MapIcon, PauseIcon, SparkIcon } from "./icons.tsx";
+import { BagIcon, BoltIcon, HeartIcon, PauseIcon, SparkIcon } from "./icons.tsx";
 
 const RESOURCE: Record<PlayerClass, { label: string; icon: typeof BoltIcon; color: "info" | "success" }> = {
   warrior: { label: "Stamina", icon: BoltIcon, color: "success" },
@@ -63,23 +63,6 @@ export function Hud({ floor, hud, playerClass, onPause }: {
           Pausar&nbsp;<Box component="kbd" sx={{ fontSize: "0.8em", opacity: 0.7 }}>Esc</Box>
         </Button>
       </Stack>
-
-      <Box
-        sx={{
-          position: "absolute", top: 20, right: 20, width: 160, height: 160,
-          border: "1px solid", borderColor: "divider", borderRadius: 2.5,
-          display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 0.75,
-          color: "text.secondary",
-          background: `
-            repeating-linear-gradient(0deg, rgba(227, 173, 99, 0.06) 0 1px, transparent 1px 20px),
-            repeating-linear-gradient(90deg, rgba(227, 173, 99, 0.06) 0 1px, transparent 1px 20px),
-            rgba(19, 30, 38, 0.72)
-          `,
-        }}
-      >
-        <MapIcon width={20} height={20} />
-        <Typography variant="caption">Minimapa</Typography>
-      </Box>
 
       <Stack sx={{ position: "absolute", bottom: 20, left: 20, width: 270 }} spacing={1.5}>
         <Box>

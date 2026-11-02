@@ -1,5 +1,6 @@
 import type { GameState, PlayerClass } from "../contracts/game";
 import type { HUDData } from "../contracts/ui";
+import type { CameraMode, LightId, LightingState } from "../contracts/presentation";
 
 export interface UIState {
   screen: GameState;
@@ -7,6 +8,8 @@ export interface UIState {
   playerClass: PlayerClass;
   hud: HUDData | null;
   kills: number;
+  cameraMode: CameraMode;
+  lighting: LightingState;
 }
 
 export const initialUIState: UIState = {
@@ -15,6 +18,8 @@ export const initialUIState: UIState = {
   playerClass: "warrior",
   hud: null,
   kills: 0,
+  cameraMode: "first-person",
+  lighting: { hemisphere: true, directional: true, point: true },
 };
 
 export interface UIActions {
@@ -23,4 +28,7 @@ export interface UIActions {
   resume(): void;
   restart(): void;
   mainMenu(): void;
+  toggleCamera(): void;
+  setLight(id: LightId, enabled: boolean): void;
+  resetLights(): void;
 }

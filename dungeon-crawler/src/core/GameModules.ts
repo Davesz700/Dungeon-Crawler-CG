@@ -7,6 +7,7 @@ import type { ItemsModule, Progression } from "../contracts/items";
 import type { PlayerModule } from "../contracts/player";
 import type { UIModule } from "../contracts/ui";
 import type { WorldModule } from "../contracts/world";
+import type { LightingControls } from "../contracts/presentation";
 
 /** Todos são opcionais para permitir integração incremental e demonstrações. */
 export interface GameModules {
@@ -17,6 +18,7 @@ export interface GameModules {
   items?: ItemsModule;
   progression?: Progression;
   ui?: UIModule;
+  lighting?: LightingControls;
 }
 
 export interface GameServices extends GameContext {

@@ -25,6 +25,9 @@ export class GameUI implements UIModule {
     resume: () => this.events.emit("ui:resume", undefined),
     restart: () => this.events.emit("ui:restart", undefined),
     mainMenu: () => this.events.emit("ui:main-menu", undefined),
+    toggleCamera: () => this.events.emit("ui:toggle-camera", undefined),
+    setLight: (id, enabled) => this.events.emit("ui:set-light", { id, enabled }),
+    resetLights: () => this.events.emit("ui:reset-lights", undefined),
   };
 
   constructor(host: HTMLElement, events: EventBus) {
@@ -48,6 +51,8 @@ export class GameUI implements UIModule {
       this.events.on("game:state-changed", ({ state }) => this.setGameState(state)),
       this.events.on("game:floor-changed", ({ floor }) => this.store.update({ floor })),
       this.events.on("entity:died", () => this.store.update({ kills: this.store.get().kills + 1 })),
+      this.events.on("view:camera-changed", ({ mode }) => this.store.update({ cameraMode: mode })),
+      this.events.on("world:lighting-changed", (lighting) => this.store.update({ lighting })),
     );
     this.showMenu();
   }

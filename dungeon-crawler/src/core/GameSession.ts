@@ -31,6 +31,7 @@ export class GameSession {
 
   start(playerClass: PlayerClass): void {
     this.clearFloor();
+    this.modules.lighting?.resetLighting();
     this.modules.progression?.reset();
     this.modules.player?.reset();
     this.modules.player?.setPlayerClass(playerClass);

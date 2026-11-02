@@ -3,6 +3,32 @@ import test from "node:test";
 import { Mesh, Vector3 } from "three";
 import { FixedWorld } from "../src/world/FixedWorld.ts";
 
+test("luzes independentes preservam estado na geração e restauram valores iniciais", () => {
+  const world = new FixedWorld();
+  world.initialize();
+  const ids = ["hemisphere", "directional", "point"];
+  for (const id of ids) {
+    world.setLightEnabled(id, false);
+    assert.equal(world.getRoot().getObjectByName(`light-${id}`).visible, false);
+    assert.equal(world.getLightingState()[id], false);
+  }
+  world.setLightEnabled("point", true);
+  world.generate();
+  assert.deepEqual(world.getLightingState(), { hemisphere: false, directional: false, point: true });
+  for (const id of ids) assert.equal(world.getRoot().getObjectByName(`light-${id}`).visible, id === "point");
+  world.resetLighting();
+  for (const id of ids) assert.equal(world.getRoot().getObjectByName(`light-${id}`).visible, true);
+  const copy = world.getLightingState();
+  copy.point = false;
+  assert.equal(world.getLightingState().point, true);
+  const near = world.getRoot().getObjectByName("crate-4-4");
+  const far = world.getRoot().getObjectByName("crate-4-1");
+  assert.equal(near.geometry, far.geometry);
+  assert.equal(near.material, far.material);
+  assert.equal(near.rotation.y, far.rotation.y);
+  world.dispose();
+});
+
 test("World fixo mantém root estável, retorna cópias e libera geometrias e materiais", () => {
   const world = new FixedWorld();
   world.initialize();

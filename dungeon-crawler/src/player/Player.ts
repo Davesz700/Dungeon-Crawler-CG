@@ -2,7 +2,7 @@ import type { Camera, Object3D, Vector3 } from "three";
 import type { CombatSystem } from "../contracts/combat";
 import type { Collider, DamageResult } from "../contracts/entity";
 import type { EventBus } from "../contracts/event-bus";
-import type { PlayerClass } from "../contracts/game";
+import type { GameState, PlayerClass } from "../contracts/game";
 import type { InputSource } from "../contracts/input";
 import type { PlayerModule } from "../contracts/player";
 import type { HUDData } from "../contracts/ui";
@@ -46,6 +46,8 @@ export class Player implements PlayerModule {
   private readonly subscriptions: (() => void)[] = [];
   private stats: ClassStats = CLASS_STATS.warrior;
   private blocking = false;
+  private inspecting = false;
+  private gameState: GameState = "menu";
 
   constructor(options: PlayerOptions) {
     this.id = options.id ?? "player";
@@ -68,10 +70,12 @@ export class Player implements PlayerModule {
     this.scene.add(this.viewModel.root);
     this.viewModel.root.visible = false;
     this.subscriptions.push(this.events.on("game:state-changed", ({ state }) => {
-      // Mouse travado só durante o jogo; arma escondida no menu.
-      this.pointer.setEnabled(state === "playing");
-      this.viewModel.root.visible = state !== "menu";
-      if (state !== "playing") this.blocking = false;
+      this.gameState = state;
+      this.syncControls();
+    }));
+    this.subscriptions.push(this.events.on("view:camera-changed", ({ mode }) => {
+      this.inspecting = mode === "overview";
+      this.syncControls();
     }));
   }
 
@@ -94,6 +98,8 @@ export class Player implements PlayerModule {
   }
 
   update(deltaTime: number): void {
+    // A inspeção mantém as entidades animadas, mas não move/ataca com o Player.
+    if (this.inspecting) return;
     // Esc com Pointer Lock é consumido pelo navegador; repassamos como pausa.
     if (this.pointer.consumeLockLost()) {
       this.events.emit("ui:pause", undefined);
@@ -166,5 +172,12 @@ export class Player implements PlayerModule {
 
   private emitHealth(): void {
     this.events.emit("player:health-changed", { hp: this.vitals.hp, maxHp: this.vitals.maxHp });
+  }
+
+  private syncControls(): void {
+    const active = this.gameState === "playing" && !this.inspecting;
+    this.pointer.setEnabled(active);
+    this.viewModel.root.visible = !this.inspecting && (this.gameState === "playing" || this.gameState === "paused");
+    if (!active) this.blocking = false;
   }
 }

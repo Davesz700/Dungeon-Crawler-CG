@@ -369,7 +369,18 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 - A solicitação de andar é consolidada e executada depois de coletas, somente em `playing`. A troca preserva o Player; o reinício chama `reset()` do Player e de Progression, reutilizando a classe selecionada.
 - O teclado central usa `KeyboardEvent.code`, com consulta de tecla mantida e pressão no frame. Escape controla pausa/retomada; perda de foco ou aba oculta pausa automaticamente. Pointer Lock, movimento e mouse ficam para o módulo Player.
 - O EventBus ignora, na emissão atual, listeners removidos antes de sua vez; novos listeners participam da próxima emissão. Cada inscrição tem desinscrição própria. Exceções dos listeners propagam ao emissor.
-- A composição oficial `src/ui/composeApp.ts` instancia `FixedWorld`, Player, EntitiesManager (um zumbi, sem slimes) e UI React/MUI, além do contador provisório de andar. A câmera durante `playing` pertence ao Player e funciona em primeira pessoa; não há controle orbital concorrente.
+- A composição oficial `src/ui/composeApp.ts` instancia `FixedWorld`, Player, EntitiesManager (um zumbi e um slime) e UI React/MUI, além do contador provisório de andar. A câmera de primeira pessoa pertence ao Player. O Core seleciona entre ela e uma câmera perspectiva oblíqua elevada; não há controle orbital concorrente.
 - `src/world/FixedWorld.ts` implementa uma sala fixa mínima com paredes, obstáculos, consultas de ocupação e sweep aproximado por amostragem. Seu `cellSize = 2` é local; geração procedural e consultas de projétil mais precisas continuam pendentes.
 - `src/demo/composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. `tests/browser.html` usa a composição oficial com UI React e Player real.
 - EntitiesManager aceita quantidades fixas opcionais em `counts`; sem configuração, mantém a quantidade por andar. O Core gerencia spawn, atualização, reinício e descarte do zumbi integrado. CombatSystem, IA de combate, Items e regras de progressão continuam pendentes. A transição de andar preserva o estado do Player conforme o ciclo de vida existente; a saída da sala ainda não a solicita automaticamente.
+
+## 17. Entrega de câmeras e iluminação
+
+- `CameraViews`, no Core, mantém a seleção entre a câmera do Player (perspectiva, FOV 60°) e uma câmera de observação oblíqua elevada (perspectiva, FOV 50°). Apenas o renderer existente desenha a vista ativa. Resize atualiza ambas as matrizes e reenquadra a sala.
+- `KeyC` é lida pelo InputManager e tratada pelo Core; `ui:toggle-camera` oferece a mesma ação pelo painel. A troca só é permitida em `playing` e publica `view:camera-changed` com `CameraMode`.
+- Player observa a mudança de vista e suspende movimento, olhar, escudo e ataques na inspeção, oculta a arma e desabilita PointerInput. A liberação intencional do lock não publica pausa; Escape/perda real do lock em primeira pessoa mantém o comportamento de pausa.
+- Inspeção não é GameState e não pausa inimigos. Pausa/retomada preserva a vista; início/reinício e retorno ao menu restauram primeira pessoa.
+- `contracts/presentation.ts` acrescenta os tipos CameraMode, LightId, LightingState e LightingControls, sem modificar assinaturas dos módulos existentes. `GameModules.lighting` é opcional; FixedWorld o implementa e continua proprietário das luzes e de sua limpeza.
+- UI publica `ui:set-light`/`ui:reset-lights`; Core valida estado/vista e chama LightingControls. UI observa `world:lighting-changed`, sem importar World concreto.
+- Geração de andar mantém os estados das luzes; GameSession restaura todos no começo de uma partida. O painel de iluminação é temporário para esta entrega e fica na vista elevada.
+- A composição contém um zumbi e um slime e dois caixotes iguais próximos/distantes. Tochas interativas e exploração de salas seguem pendentes.

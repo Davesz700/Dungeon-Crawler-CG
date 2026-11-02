@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -90,6 +90,43 @@ try {
   }
   assert.equal(outcome?.status, "passed", outcome?.text ?? "Teste não concluiu.");
   console.log(outcome.text);
+  if (process.argv.includes("--screenshots")) {
+    // Captura a aplicação real, sem os substitutos usados pelo teste de integração.
+    await call("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }, sessionId);
+    await call("Page.navigate", { url: baseUrl }, sessionId);
+    const click = async (selector) => {
+      for (let attempt = 0; attempt < 80; attempt++) {
+        const { result } = await call("Runtime.evaluate", {
+          expression: `(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.click(); return true; })()`,
+          returnByValue: true,
+        }, sessionId);
+        if (result.value) { await delay(200); return; }
+        await delay(100);
+      }
+      throw new Error(`Controle não encontrado para captura: ${selector}`);
+    };
+    const directory = new URL("../../docs/entrega-03/img/", import.meta.url);
+    await mkdir(directory, { recursive: true });
+    const capture = async (name) => {
+      await delay(200);
+      const { data } = await call("Page.captureScreenshot", { format: "png" }, sessionId);
+      await writeFile(new URL(name, directory), Buffer.from(data, "base64"));
+    };
+    await click('[data-action="play"]');
+    await click('[data-action="confirm"]');
+    await capture("01-primeira-pessoa.png");
+    await click('[data-action="toggle-camera"]');
+    await capture("02-visao-elevada.png");
+    for (const id of ["hemisphere", "directional", "point"]) await click(`[data-light="${id}"] input`);
+    await capture("03-luzes-desligadas.png");
+    for (const [id, name] of [["hemisphere", "04-hemisferica.png"], ["directional", "05-direcional.png"], ["point", "06-pontual.png"]]) {
+      await click(`[data-light="${id}"] input`);
+      await capture(name);
+      await click(`[data-light="${id}"] input`);
+    }
+    await click('[data-action="reset-lights"]');
+    console.log("Capturas da aplicação salvas em docs/entrega-03/img/.");
+  }
 } catch (error) {
   console.error(error);
   process.exitCode = 1;

@@ -1,6 +1,7 @@
 import type { Vector3 } from "three";
 import type { HitResult } from "./combat";
 import type { GameState, PlayerClass } from "./game";
+import type { CameraMode, LightId, LightingState } from "./presentation";
 
 export type ProjectileEndReason = "entity-hit" | "world-hit" | "max-distance";
 
@@ -11,6 +12,11 @@ export interface GameEvents {
   "ui:resume": undefined;
   "ui:restart": undefined;
   "ui:main-menu": undefined;
+  "ui:toggle-camera": undefined;
+  "ui:set-light": { id: LightId; enabled: boolean };
+  "ui:reset-lights": undefined;
+  "view:camera-changed": { mode: CameraMode };
+  "world:lighting-changed": LightingState;
   "combat:hit": {
     attackerId: string;
     projectileId?: string;

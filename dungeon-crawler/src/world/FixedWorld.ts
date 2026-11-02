@@ -1,8 +1,10 @@
 import {
   BoxGeometry, Color, DirectionalLight, Group, HemisphereLight,
   Mesh, MeshStandardMaterial, PlaneGeometry, PointLight, Vector3,
+  type Light,
 } from "three";
 import type { WorldHit, WorldMap, WorldModule } from "../contracts/world";
+import type { LightId, LightingControls, LightingState } from "../contracts/presentation";
 
 const CELL_SIZE = 2;
 const WALL_HEIGHT = 2.5;
@@ -13,10 +15,10 @@ const WALL_HEIGHT = 2.5;
  */
 const LAYOUT = [
   "##########",
-  "#........#",
+  "#...o....#",
   "#........#",
   "#.oo..oo.#",
-  "#........#",
+  "#...o....#",
   "#..#..#..#",
   "#........#",
   "#........#",
@@ -28,9 +30,23 @@ const LAYOUT = [
  * World mínimo com sala fixa, paredes e obstáculos em grade. Não implementa geração procedural.
  * As consultas de colisão são aproximações simples para a sala fixa; geração procedural e colisões mais precisas ficam pendentes.
  */
-export class FixedWorld implements WorldModule {
+export class FixedWorld implements WorldModule, LightingControls {
   private readonly root = new Group();
   private map: WorldMap | null = null;
+  private lighting: Record<LightId, boolean> = { hemisphere: true, directional: true, point: true };
+  private lights: Partial<Record<LightId, Light>> = {};
+
+  getLightingState(): LightingState { return { ...this.lighting }; }
+
+  setLightEnabled(id: LightId, enabled: boolean): void {
+    this.lighting[id] = enabled;
+    const light = this.lights[id];
+    if (light) light.visible = enabled;
+  }
+
+  resetLighting(): void {
+    for (const id of ["hemisphere", "directional", "point"] as const) this.setLightEnabled(id, true);
+  }
 
   initialize(): void {
     this.generate();
@@ -61,8 +77,11 @@ export class FixedWorld implements WorldModule {
         blocks.push(wall);
       } else if (cell === "o") {
         const crate = new Mesh(crateGeometry, crateMaterial);
+        crate.name = `crate-${x}-${z}`;
         crate.position.set(center(x), 0.45, center(z));
         crate.rotation.y = (x * 0.37 + z * 0.11) % 0.4;
+        // Par de caixas idênticas, a distâncias diferentes do spawn, para a demonstração.
+        if (x === 4 && (z === 1 || z === 4)) crate.rotation.y = 0;
         blocks.push(crate);
       }
     }));
@@ -74,11 +93,17 @@ export class FixedWorld implements WorldModule {
     exitMarker.rotation.x = -Math.PI / 2;
     exitMarker.position.set(11, 0.01, 5);
 
-    const sun = new DirectionalLight(0xffffff, 2.5);
+    const sun = new DirectionalLight(0xcadfff, 1.4);
     sun.position.set(6, 14, 8);
-    const torch = new PointLight(0xffb066, 25, 14);
+    const torch = new PointLight(0xffb066, 45, 18);
     torch.position.set(10, 2.2, 10);
-    this.root.add(floor, exitMarker, ...blocks, new HemisphereLight(0xcadfff, 0x283327, 1.6), sun, torch);
+    const hemisphere = new HemisphereLight(0xcadfff, 0x283327, 0.55);
+    this.lights = { hemisphere, directional: sun, point: torch };
+    for (const id of ["hemisphere", "directional", "point"] as const) {
+      const light = this.lights[id];
+      if (light) { light.name = `light-${id}`; light.visible = this.lighting[id]; }
+    }
+    this.root.add(floor, exitMarker, ...blocks, hemisphere, sun, torch);
 
     const blocked = (x: number, z: number) => x < 0 || z < 0 || x >= size || z >= size || LAYOUT[z][x] !== ".";
     const canOccupy = (position: Vector3, radius: number): boolean => {
@@ -139,6 +164,7 @@ export class FixedWorld implements WorldModule {
     });
     for (const resource of disposed) resource.dispose();
     this.root.clear();
+    this.lights = {};
     this.map = null;
   }
 

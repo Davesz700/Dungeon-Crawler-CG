@@ -29,12 +29,13 @@ export function composeApp(uiHost: HTMLElement, options: AppIntegrationOptions =
     let floor = 1;
     return {
       world,
+      lighting: world,
       combat,
       player: new Player({
         camera, scene, input, collision, events, combat,
         pointerElement: renderer.domElement,
       }),
-      enemies: new EntitiesManager(scene, events, { counts: { zombies: 1, slimes: 0 } }),
+      enemies: new EntitiesManager(scene, events, { counts: { zombies: 1, slimes: 1 } }),
       progression: {
         getCurrentFloor: () => floor,
         advanceFloor: () => { floor++; },

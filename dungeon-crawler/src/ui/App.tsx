@@ -4,6 +4,7 @@ import { MainMenu } from "./components/MainMenu.tsx";
 import { PauseOverlay } from "./components/PauseOverlay.tsx";
 import { useStore, type Store } from "./store.ts";
 import type { UIActions, UIState } from "./types.ts";
+import { SceneControls } from "./components/SceneControls.tsx";
 
 export function App({ store, actions }: { store: Store<UIState>; actions: UIActions }) {
   const state = useStore(store);
@@ -15,6 +16,7 @@ export function App({ store, actions }: { store: Store<UIState>; actions: UIActi
       {(state.screen === "playing" || state.screen === "paused") && (
         <Hud floor={state.floor} hud={state.hud} playerClass={state.playerClass} onPause={actions.pause} />
       )}
+      {state.screen === "playing" && <SceneControls state={state} actions={actions} />}
       {state.screen === "paused" && (
         <PauseOverlay onResume={actions.resume} onRestart={actions.restart} onMainMenu={actions.mainMenu} />
       )}

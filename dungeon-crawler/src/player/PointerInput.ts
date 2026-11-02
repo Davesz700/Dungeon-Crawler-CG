@@ -11,6 +11,7 @@ export class PointerInput {
   private attackQueued = false;
   private blockHeld = false;
   private lockLost = false;
+  private releasingLock = false;
 
   constructor(element: HTMLElement) {
     this.element = element;
@@ -40,7 +41,10 @@ export class PointerInput {
     this.enabled = enabled;
     this.clear();
     if (enabled) this.requestLock();
-    else if (this.isLocked) this.element.ownerDocument.exitPointerLock();
+    else if (this.isLocked) {
+      this.releasingLock = true;
+      this.element.ownerDocument.exitPointerLock();
+    }
   }
 
   consumeLook(): { x: number; y: number } {
@@ -64,9 +68,9 @@ export class PointerInput {
   }
 
   dispose(): void {
+    this.enabled = false;
     this.listeners.abort();
     if (this.isLocked) this.element.ownerDocument.exitPointerLock();
-    this.enabled = false;
     this.clear();
   }
 
@@ -81,7 +85,12 @@ export class PointerInput {
   private requestLock(): void {
     // Pode falhar sem gesto do usuário; o clique no canvas tenta de novo.
     try {
-      Promise.resolve(this.element.requestPointerLock()).catch(() => undefined);
+      Promise.resolve(this.element.requestPointerLock()).then(() => {
+        if (!this.enabled && this.isLocked) {
+          this.releasingLock = true;
+          this.element.ownerDocument.exitPointerLock();
+        }
+      }).catch(() => undefined);
     } catch {
       /* navegador recusou o lock; o jogo segue sem mouse travado */
     }
@@ -92,13 +101,13 @@ export class PointerInput {
   };
 
   private readonly onMouseMove = (event: MouseEvent): void => {
-    if (!this.isLocked) return;
+    if (!this.enabled || !this.isLocked) return;
     this.lookX += event.movementX;
     this.lookY += event.movementY;
   };
 
   private readonly onMouseDown = (event: MouseEvent): void => {
-    if (!this.isLocked) return;
+    if (!this.enabled || !this.isLocked) return;
     if (event.button === 0) this.attackQueued = true;
     if (event.button === 2) this.blockHeld = true;
   };
@@ -110,6 +119,10 @@ export class PointerInput {
   private readonly onLockChange = (): void => {
     if (this.isLocked) return;
     this.blockHeld = false;
+    if (this.releasingLock) {
+      this.releasingLock = false;
+      return;
+    }
     if (this.enabled) this.lockLost = true;
   };
 }

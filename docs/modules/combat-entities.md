@@ -8,9 +8,9 @@ Este documento registra o que o módulo entrega, como ele é montado por dentro 
 
 ## Estado da integração atual
 
-A aplicação oficial usa `src/ui/composeApp.ts`, UI React/MUI, Player em primeira pessoa e `src/world/FixedWorld.ts`. Entities está integrado à aplicação com `counts: { zombies: 1, slimes: 0 }`: um zumbi animado por andar, recriado no reinício e na troca de andar. A tecla K não está habilitada na composição oficial. CombatSystem e IA de combate continuam pendentes. Os arquivos `composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. O teste de World passou a `tests/fixed-world.test.mjs`; o teste de navegador agora cobre o fluxo oficial com Player real e React.
+A aplicação oficial usa `src/ui/composeApp.ts`, UI React/MUI, Player em primeira pessoa e `src/world/FixedWorld.ts`. Entities está integrado à aplicação com `counts: { zombies: 1, slimes: 1 }`: um zumbi e um slime animados por andar, recriados no reinício e na troca de andar. A tecla K não está habilitada na composição oficial. CombatSystem e IA de combate continuam pendentes. Os arquivos `composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. O teste de World passou a `tests/fixed-world.test.mjs`; o teste de navegador agora cobre o fluxo oficial com Player real e React.
 
-As seções abaixo registram a entrega histórica da Fase 1. Referências à demonstração orbital, à tecla K e aos testes antigos não descrevem a aplicação atual. Os contratos, modelos e APIs de Entities continuam disponíveis; a composição oficial já usa o gerenciador com um zumbi.
+As seções abaixo registram a entrega histórica da Fase 1. Referências à demonstração orbital, à tecla K e aos testes antigos não descrevem a aplicação atual. Os contratos, modelos e APIs de Entities continuam disponíveis; a composição oficial já usa o gerenciador com um zumbi e um slime.
 
 ## 1. Status histórico da Fase 1
 

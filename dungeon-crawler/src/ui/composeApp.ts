@@ -1,16 +1,40 @@
 import { Color } from "three";
-import type { ComposeModules } from "../core/GameModules";
-import { DemoWorld } from "../demo/DemoWorld";
+import type { ComposeModules, GameServices } from "../core/GameModules";
+import type { CombatSystem } from "../contracts/combat";
+import { FixedWorld } from "../world/FixedWorld";
+import { EntitiesManager } from "../entities/EntitiesManager";
+import { Player } from "../player/Player";
+import type { CombatWorldQuery, WorldCollision } from "../contracts/world";
 import { GameUI } from "./GameUI";
 
-export function composeApp(uiHost: HTMLElement): ComposeModules {
-  return ({ scene, camera, events }) => {
+export interface AppIntegrationOptions {
+  /** Constrói Combat uma vez; não consultar o mapa antes de generate(). */
+  createCombat?: (services: GameServices, worldQuery: CombatWorldQuery) => CombatSystem;
+}
+
+export function composeApp(uiHost: HTMLElement, options: AppIntegrationOptions = {}): ComposeModules {
+  return (services) => {
+    const { scene, camera, renderer, events, input } = services;
     scene.background = new Color("#131e26");
     camera.position.set(20, 12, 23);
     camera.lookAt(10, 0, 10);
+    const world = new FixedWorld();
+    const collision: WorldCollision = {
+      canOccupy: (position, radius) => world.getMap().canOccupy(position, radius),
+    };
+    const worldQuery: CombatWorldQuery = {
+      sweepSphere: (from, to, radius) => world.getMap().sweepSphere(from, to, radius),
+    };
+    const combat = options.createCombat?.(services, worldQuery);
     let floor = 1;
     return {
-      world: new DemoWorld(),
+      world,
+      combat,
+      player: new Player({
+        camera, scene, input, collision, events, combat,
+        pointerElement: renderer.domElement,
+      }),
+      enemies: new EntitiesManager(scene, events, { counts: { zombies: 1, slimes: 0 } }),
       progression: {
         getCurrentFloor: () => floor,
         advanceFloor: () => { floor++; },

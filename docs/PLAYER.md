@@ -81,13 +81,18 @@ new Player({
 3. **Sem Combat:** o golpe e o disparo animam e gastam recurso, mas não causam dano até o módulo Combat ser integrado.
 4. **Arma sempre visível:** a arma é desenhada com `depthTest` desligado, por cima do cenário, para não atravessar paredes visualmente.
 
-## Alterações fora de `player/`
+## Integração atual
 
-- `src/demo/composeDemo.ts`: cria o `Player` real na demonstração.
-- `src/demo/DemoWorld.ts`: a sala de teste ganhou paredes externas e pilares (uma única `InstancedMesh`) e um `canOccupy` real para círculos. O cubo central virou um pilar 2×2 células.
-- `src/demo/DemoUI.ts`: textos com os controles.
+- `src/ui/composeApp.ts` instancia o Player real com câmera, cena, entrada central, eventos, canvas e um adaptador de colisões que consulta o mapa atual do `FixedWorld` a cada chamada.
+- `src/world/FixedWorld.ts` oferece a sala fixa com paredes e obstáculos; geração procedural fica pendente.
+- A UI oficial é React/MUI. A HUD recebe os dados do Player e permite cliques na cena para Pointer Lock.
+- A câmera ingame é exclusivamente em primeira pessoa, controlada pelo Player.
+- Os arquivos antigos de demonstração foram removidos. Um zumbi está integrado via EntitiesManager; CombatSystem e IA de combate continuam pendentes.
 
-## Verificação
+## Verificação histórica do módulo
+
+O registro abaixo descreve o ambiente da entrega original. Para a integração atual, executar os scripts do README; o teste de navegador agora usa Player real e UI React, sem solicitar Pointer Lock automaticamente.
+
 
 O ambiente usado na implementação não tinha acesso ao npm, então `npm install` não rodou. A verificação usou o TypeScript 5.9 global e um substituto mínimo do Three.js, ambos fora do repositório:
 
@@ -106,3 +111,11 @@ O ambiente usado na implementação não tinha acesso ao npm, então `npm instal
   - `dispose`.
 
 **Pendente:** rodar `npm run typecheck`, `npm run build` e `npm run test:browser` com as dependências reais. Testar manualmente no navegador o Pointer Lock real, o visual da arma e a sensação de movimento.
+
+## Verificação da integração atual
+
+- `npm test`: 21 testes aprovados.
+- `npm run typecheck`: aprovado com as dependências reais.
+- `npm run build`: aprovado; avisos de diretivas do MUI e tamanho do bundle.
+- `npm run test:browser`: aprovado no Chrome com UI React e Player real; cobre classes, câmera nos olhos do jogador, movimento WASD, HUD, pausa, andares, HP, estados finais, resize e descarte.
+- Pointer Lock real, visual da arma e sensação de movimento continuam sujeitos à verificação manual. O teste automático substitui somente a solicitação de Pointer Lock para não exigir gesto humano.

@@ -33,6 +33,7 @@ export class GameUI implements UIModule {
     this.container.className = "game-ui";
     this.container.style.position = "absolute";
     this.container.style.inset = "0";
+    this.container.style.pointerEvents = "none";
   }
 
   initialize(): void {

@@ -9,6 +9,8 @@ import { Slime } from "./Slime.ts";
 import { Zombie } from "./Zombie.ts";
 
 export interface EntitiesManagerOptions {
+  /** Quantidades fixas opcionais; sem configuração, escalam com o andar. */
+  counts?: Readonly<{ zombies: number; slimes: number }>;
   /**
    * Somente para testes manuais da Fase 1, enquanto não há CombatSystem:
    * a tecla `KeyK` aplica dano a todos os inimigos vivos.
@@ -36,6 +38,7 @@ export class EntitiesManager implements EntitiesModule {
   private readonly scene: Object3D;
   private readonly events: EventBus;
   private readonly debugInput?: InputSource;
+  private readonly counts?: Readonly<{ zombies: number; slimes: number }>;
   /** Grupo próprio do módulo: limpar o andar = esvaziar este grupo. */
   private readonly root = new Group();
   private enemies: Enemy[] = [];
@@ -46,6 +49,13 @@ export class EntitiesManager implements EntitiesModule {
     this.scene = scene;
     this.events = events;
     this.debugInput = options.debugInput;
+    if (options.counts) {
+      const { zombies, slimes } = options.counts;
+      if (![zombies, slimes].every((count) => Number.isSafeInteger(count) && count >= 0)) {
+        throw new RangeError("As quantidades de inimigos devem ser inteiros não negativos.");
+      }
+      this.counts = { zombies, slimes };
+    }
     this.root.name = "entities";
   }
 
@@ -56,8 +66,8 @@ export class EntitiesManager implements EntitiesModule {
   spawn(map: WorldMap, floor: number): void {
     this.reset();
     const random = seededRandom(floor * 7919 + 5);
-    const slimes = 2 + floor;
-    const zombies = 1 + floor;
+    const slimes = this.counts?.slimes ?? 2 + floor;
+    const zombies = this.counts?.zombies ?? 1 + floor;
     const cells = this.freeCells(map);
     // Fisher–Yates: embaralha as células e usa as primeiras.
     for (let i = cells.length - 1; i > 0; i--) {

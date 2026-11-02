@@ -5,6 +5,7 @@ import { EventBus } from "../src/core/EventBus.ts";
 import { EntitiesManager } from "../src/entities/EntitiesManager.ts";
 import { Slime } from "../src/entities/Slime.ts";
 import { Zombie } from "../src/entities/Zombie.ts";
+import { FixedWorld } from "../src/world/FixedWorld.ts";
 
 function openMap(size = 10, cellSize = 2) {
   return {
@@ -98,4 +99,41 @@ test("reset libera geometrias e materiais de todos os inimigos", () => {
   manager.reset();
   assert.ok(geometries > 0);
   assert.equal(manager.getTargets().length, 0);
+});
+
+
+test("configuração da sala cria somente um zumbi e o recria entre andares", () => {
+  const scene = new Group();
+  const world = new FixedWorld();
+  const manager = new EntitiesManager(scene, new EventBus(), { counts: { zombies: 1, slimes: 0 } });
+  world.initialize();
+  manager.initialize();
+  manager.spawn(world.getMap(), 1);
+  const [first] = manager.getTargets();
+  assert.equal(manager.getTargets().length, 1);
+  assert.ok(first instanceof Zombie);
+  assert.ok(world.getMap().canOccupy(first.getPosition(), first.collider.radius));
+  assert.equal(scene.getObjectByName("entities").children.length, 1);
+  let disposed = 0;
+  first.object3D.traverse((object) => {
+    if (object instanceof Mesh) object.geometry.addEventListener("dispose", () => disposed++);
+  });
+  world.generate();
+  manager.spawn(world.getMap(), 2);
+  assert.ok(disposed > 0);
+  assert.equal(manager.getTargets().length, 1);
+  assert.ok(manager.getTargets()[0] instanceof Zombie);
+  assert.notEqual(manager.getTargets()[0], first);
+  assert.equal(scene.getObjectByName("entities").children.length, 1);
+  manager.dispose();
+  world.dispose();
+  assert.equal(scene.children.length, 0);
+});
+
+test("quantidades de inimigos inválidas são rejeitadas", () => {
+  for (const count of [-1, 0.5, NaN, Infinity]) {
+    assert.throws(() => new EntitiesManager(new Group(), new EventBus(), {
+      counts: { zombies: count, slimes: 0 },
+    }), RangeError);
+  }
 });

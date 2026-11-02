@@ -37,14 +37,17 @@ const CLASS_INFO: Record<PlayerClass, ClassInfo> = {
 
 const CONTROLS: { key: string; action: string }[] = [
   { key: "Esc", action: "Pausar / retomar" },
-  { key: "WASD", action: "Mover (previsto para o módulo Player)" },
-  { key: "Mouse", action: "Olhar em primeira pessoa (previsto)" },
-  { key: "Clique / Espaço", action: "Atacar (previsto)" },
+  { key: "WASD", action: "Mover" },
+  { key: "Mouse", action: "Olhar em primeira pessoa" },
+  { key: "Clique esquerdo", action: "Atacar (visual; combate pendente)" },
+  { key: "Clique direito", action: "Escudo (Guerreiro)" },
+  { key: "Shift", action: "Correr" },
 ];
 
 const screenSx: SxProps<Theme> = {
   position: "absolute",
   inset: 0,
+  pointerEvents: "auto",
   display: "flex",
   flexDirection: "column",
   alignItems: "center",

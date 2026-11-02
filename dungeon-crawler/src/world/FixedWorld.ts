@@ -1,51 +1,10 @@
 import {
-  BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, InstancedMesh,
-  Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3,
   BoxGeometry, Color, DirectionalLight, Group, HemisphereLight,
   Mesh, MeshStandardMaterial, PlaneGeometry, PointLight, Vector3,
 } from "three";
 import type { WorldHit, WorldMap, WorldModule } from "../contracts/world";
 
 const CELL_SIZE = 2;
-const WALL_HEIGHT = 3;
-// Sala fixa de teste: '#' = parede, '.' = livre. Linha = z, coluna = x.
-const LAYOUT = [
-  "##########",
-  "#........#",
-  "#..#..#..#",
-  "#........#",
-  "#...##...#",
-  "#...##...#",
-  "#........#",
-  "#..#..#..#",
-  "#........#",
-  "##########",
-];
-const SIZE = LAYOUT.length;
-
-function isWall(x: number, z: number): boolean {
-  if (x < 0 || z < 0 || x >= SIZE || z >= SIZE) return true;
-  return LAYOUT[z][x] === "#";
-}
-
-/** Círculo no plano XZ contra as células de parede (fora da grade conta como parede). */
-function canOccupy(position: Vector3, radius: number): boolean {
-  const minX = Math.floor((position.x - radius) / CELL_SIZE);
-  const maxX = Math.floor((position.x + radius) / CELL_SIZE);
-  const minZ = Math.floor((position.z - radius) / CELL_SIZE);
-  const maxZ = Math.floor((position.z + radius) / CELL_SIZE);
-  for (let z = minZ; z <= maxZ; z++) {
-    for (let x = minX; x <= maxX; x++) {
-      if (!isWall(x, z)) continue;
-      const nearX = Math.min(Math.max(position.x, x * CELL_SIZE), (x + 1) * CELL_SIZE);
-      const nearZ = Math.min(Math.max(position.z, z * CELL_SIZE), (z + 1) * CELL_SIZE);
-      if ((position.x - nearX) ** 2 + (position.z - nearZ) ** 2 < radius * radius) return false;
-    }
-  }
-  return true;
-}
-
-/** Stub visual fixo com paredes simples. Não implementa geração procedural nem sweep de projéteis. */
 const WALL_HEIGHT = 2.5;
 
 /**
@@ -66,10 +25,10 @@ const LAYOUT = [
 ];
 
 /**
- * Stub visual fixo, com paredes e obstáculos em grade. Não implementa geração procedural.
- * As consultas de colisão são aproximações simples para demonstração; a versão real pertence ao World.
+ * World mínimo com sala fixa, paredes e obstáculos em grade. Não implementa geração procedural.
+ * As consultas de colisão são aproximações simples para a sala fixa; geração procedural e colisões mais precisas ficam pendentes.
  */
-export class DemoWorld implements WorldModule {
+export class FixedWorld implements WorldModule {
   private readonly root = new Group();
   private map: WorldMap | null = null;
 
@@ -82,23 +41,6 @@ export class DemoWorld implements WorldModule {
     const size = LAYOUT.length;
     const extent = size * CELL_SIZE;
     const floor = new Mesh(
-      new PlaneGeometry(SIZE * CELL_SIZE, SIZE * CELL_SIZE),
-      new MeshStandardMaterial({ color: new Color("#34433c"), roughness: 0.9 }),
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.set(10, 0, 10);
-    const sun = new DirectionalLight(0xffffff, 3);
-    sun.position.set(6, 12, 8);
-    this.root.add(floor, this.buildWalls(), new HemisphereLight(0xcadfff, 0x283327, 2), sun);
-    this.map = {
-      width: SIZE,
-      height: SIZE,
-      cellSize: CELL_SIZE,
-      isWalkable: (x, z) => Number.isInteger(x) && Number.isInteger(z) && !isWall(x, z),
-      canOccupy,
-      sweepSphere: () => null,
-      getSpawnPoint: () => new Vector3(10, 0, 15),
-      getExitPoint: () => new Vector3(10, 0, 5),
       new PlaneGeometry(extent, extent),
       new MeshStandardMaterial({ color: new Color("#34433c"), roughness: 0.9 }),
     );
@@ -155,7 +97,7 @@ export class DemoWorld implements WorldModule {
       }
       return true;
     };
-    // Amostragem ao longo do segmento: suficiente para o stub, sem precisão de World real.
+    // Amostragem ao longo do segmento: aproximação inicial; não é uma solução contínua exata.
     const sweepSphere = (from: Vector3, to: Vector3, radius: number): WorldHit | null => {
       const length = from.distanceTo(to);
       const step = Math.max(0.05, radius * 0.5);
@@ -179,7 +121,7 @@ export class DemoWorld implements WorldModule {
   }
 
   getMap(): WorldMap {
-    if (!this.map) throw new Error("DemoWorld precisa de generate() antes de getMap().");
+    if (!this.map) throw new Error("FixedWorld precisa de generate() antes de getMap().");
     return this.map;
   }
 
@@ -194,7 +136,6 @@ export class DemoWorld implements WorldModule {
         const materials = Array.isArray(object.material) ? object.material : [object.material];
         for (const resource of [object.geometry, ...materials]) disposed.add(resource);
       }
-      if (object instanceof InstancedMesh) object.dispose();
     });
     for (const resource of disposed) resource.dispose();
     this.root.clear();
@@ -204,22 +145,5 @@ export class DemoWorld implements WorldModule {
   dispose(): void {
     this.reset();
     this.root.removeFromParent();
-  }
-
-  /** Uma única malha instanciada para todas as paredes (1 geometria, 1 material). */
-  private buildWalls(): InstancedMesh {
-    const cells: [number, number][] = [];
-    for (let z = 0; z < SIZE; z++) for (let x = 0; x < SIZE; x++) if (isWall(x, z)) cells.push([x, z]);
-    const walls = new InstancedMesh(
-      new BoxGeometry(CELL_SIZE, WALL_HEIGHT, CELL_SIZE),
-      new MeshStandardMaterial({ color: new Color("#6d6458"), roughness: 0.85 }),
-      cells.length,
-    );
-    const matrix = new Matrix4();
-    cells.forEach(([x, z], index) => {
-      matrix.makeTranslation((x + 0.5) * CELL_SIZE, WALL_HEIGHT / 2, (z + 0.5) * CELL_SIZE);
-      walls.setMatrixAt(index, matrix);
-    });
-    return walls;
   }
 }

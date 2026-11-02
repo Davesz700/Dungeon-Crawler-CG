@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Mesh, Vector3 } from "three";
-import { DemoWorld } from "../src/demo/DemoWorld.ts";
+import { FixedWorld } from "../src/world/FixedWorld.ts";
 
-test("demo mantém root estável, retorna cópias e libera geometrias e materiais", () => {
-  const world = new DemoWorld();
+test("World fixo mantém root estável, retorna cópias e libera geometrias e materiais", () => {
+  const world = new FixedWorld();
   world.initialize();
   const root = world.getRoot();
   const map = world.getMap();
@@ -35,8 +35,8 @@ test("demo mantém root estável, retorna cópias e libera geometrias e materiai
   assert.equal(root.children.length, 0);
 });
 
-test("demo bloqueia paredes e obstáculos e mantém spawn e saída caminháveis", () => {
-  const world = new DemoWorld();
+test("World fixo bloqueia paredes e obstáculos e mantém spawn e saída caminháveis", () => {
+  const world = new FixedWorld();
   world.initialize();
   const map = world.getMap();
   const cell = (point) => [Math.floor(point.x / map.cellSize), Math.floor(point.z / map.cellSize)];
@@ -51,8 +51,8 @@ test("demo bloqueia paredes e obstáculos e mantém spawn e saída caminháveis"
   world.dispose();
 });
 
-test("sweepSphere do demo encontra a parede no segmento e ignora caminho livre", () => {
-  const world = new DemoWorld();
+test("sweepSphere do World fixo encontra a parede no segmento e ignora caminho livre", () => {
+  const world = new FixedWorld();
   world.initialize();
   const map = world.getMap();
   const hit = map.sweepSphere(new Vector3(11, 1, 15), new Vector3(11, 1, -5), 0.2);

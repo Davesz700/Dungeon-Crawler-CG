@@ -1,71 +1,118 @@
 <!doctype html>
 <html lang="pt-BR">
-  <head><meta charset="UTF-8"><title>Verificação do Core no navegador</title></head>
+  <head><meta charset="UTF-8"><title>Verificação da aplicação no navegador</title></head>
   <body>
-    <pre id="result">RUNNING</pre>
-    <div id="app"><div class="viewport"></div><aside></aside></div>
+    <pre id="result" style="position:fixed;z-index:2000;pointer-events:none">RUNNING</pre>
+    <div id="app"><div class="viewport"></div><div id="ui" style="position:absolute;inset:0;pointer-events:none"></div></div>
     <script type="module">
       import "../src/style.css";
       import { Game } from "../src/core/game.ts";
-      import { composeDemo } from "../src/demo/composeDemo.ts";
-      import { Vector3 } from "three";
+      import { composeApp } from "../src/ui/composeApp.ts";
+      import { Player } from "../src/player/Player.ts";
+      import { Zombie } from "../src/entities/Zombie.ts";
+      import { PLAYER_BODY } from "../src/player/PlayerClass.ts";
 
       const result = document.querySelector("#result");
       const viewport = document.querySelector(".viewport");
-      const controls = document.querySelector("aside");
+      const ui = document.querySelector("#ui");
       const assert = (condition, message) => { if (!condition) throw new Error(message); };
       const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-      const click = (action) => controls.querySelector(`[data-action="${action}"]`).click();
+      const waitFor = async (predicate, message) => {
+        for (let i = 0; i < 90; i++) {
+          if (predicate()) return;
+          await frame();
+        }
+        throw new Error(message);
+      };
+      const click = async (action) => {
+        await waitFor(() => document.querySelector(`[data-action="${action}"]`), `botão ${action}`);
+        document.querySelector(`[data-action="${action}"]`).click();
+        await frame(); await frame();
+      };
       let game;
       let modules;
       let services;
-      let simulations = 0;
       let presentations = 0;
-      let selectedClass;
-      let position = new Vector3();
+      const targets = new Map();
+      let combatQuery;
+      let combatUpdates = 0;
+      let combatDisposed = false;
+      const combat = {
+        attack: () => ({ accepted: false, reason: "invalid-request" }),
+        registerTarget: (target) => targets.set(target.id, target),
+        unregisterTarget: (id) => targets.delete(id),
+        update: () => { combatUpdates++; },
+        reset: () => targets.clear(),
+        dispose: () => { targets.clear(); combatDisposed = true; },
+      };
       try {
         game = new Game(viewport, (context) => {
           services = context;
-          modules = composeDemo(controls)(context);
-          // Stub somente para observar atualizações e preservação entre andares.
-          modules.player = {
-            id: "test-player", faction: "player", hp: 37, maxHp: 100, isAlive: true,
-            collider: { radius: 0.3, height: 1.8 },
-            initialize() {}, reset() {}, dispose() {},
-            update() { simulations++; },
-            setPlayerClass(value) { selectedClass = value; },
-            setPosition(value) { position.copy(value); },
-            getPosition() { return position.clone(); },
-            getHUDData() { return { hp: 37, maxHp: 100, resource: 0, maxResource: 0, equippedItem: "Teste" }; },
-            takeDamage(amount) { return { requested: amount, applied: 0, remainingHp: 37, killed: false }; },
-          };
+          // O teste não solicita captura real do mouse sem gesto humano.
+          // Pointer Lock e sensação do mouse continuam na verificação manual.
+          context.renderer.domElement.requestPointerLock = () => Promise.resolve();
+          modules = composeApp(ui, {
+            createCombat: (receivedServices, query) => {
+              assert(receivedServices === context, "serviços entregues à fábrica Combat");
+              combatQuery = query;
+              return combat;
+            },
+          })(context);
           const updateUI = modules.ui.update.bind(modules.ui);
           modules.ui.update = (dt) => { presentations++; updateUI(dt); };
           return modules;
         });
         game.start();
         game.start();
-        await frame(); await frame();
-        assert(game.state === "menu", "estado inicial");
+        await click("play");
+        await waitFor(() => document.querySelector('[data-select-class="mage"]'), "seleção de classe");
+        document.querySelector('[data-select-class="mage"]').click();
+        await frame();
+        await click("confirm");
+        assert(game.state === "playing", "início");
+        assert(modules.player instanceof Player && modules.player.maxHp === 80, "Player real e classe Mago");
         assert(viewport.querySelectorAll("canvas").length === 1, "canvas único");
-        controls.querySelector("select").value = "mage";
-        click("start");
-        await frame();
-        assert(game.state === "playing" && selectedClass === "mage", "início e classe");
-        assert(simulations > 0, "simulação ativa");
-
-        click("pause");
-        const frozen = simulations;
+        await waitFor(() => ui.textContent.includes("80 / 80") && ui.textContent.includes("Cajado"), "HUD do Player");
+        const [zombie] = modules.enemies.getTargets();
+        assert(modules.combat === combat && targets.get(modules.player.id) === modules.player && targets.get(zombie.id) === zombie, "Combat recebe Player e zumbi reais");
+        assert(combatUpdates > 0, "Combat atualizado pelo loop");
+        const verifyCurrentMapQuery = () => {
+          const map = modules.world.getMap();
+          const from = map.getSpawnPoint();
+          const to = from.clone().setX(-10);
+          const expected = map.sweepSphere(from, to, 0.25);
+          const actual = combatQuery.sweepSphere(from, to, 0.25);
+          assert(expected && actual && actual.position.equals(expected.position) && actual.distance === expected.distance, "Combat consulta mapa atual");
+        };
+        verifyCurrentMapQuery();
+        assert(modules.enemies.getTargets().length === 1 && zombie instanceof Zombie, "somente um zumbi");
+        assert(services.scene.getObjectByName("entities").children[0] === zombie.object3D, "zumbi na cena");
+        assert(modules.world.getMap().canOccupy(zombie.getPosition(), zombie.collider.radius), "zumbi em posição livre");
+        const base = modules.player.getPosition();
+        assert(Math.abs(services.camera.position.y - base.y - PLAYER_BODY.eyeHeight) < 1e-6, "câmera nos olhos do Player");
+        assert(services.camera.position.x === base.x && services.camera.position.z === base.z, "câmera em primeira pessoa");
+        const canvas = services.renderer.domElement;
+        const bounds = canvas.getBoundingClientRect();
+        assert(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2) === canvas, "HUD permite clique na cena");
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
+        await waitFor(() => modules.player.getPosition().z < base.z - 0.1, "WASD move Player real");
+        window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyW" }));
+        await click("pause");
+        const frozen = modules.player.getPosition();
+        const frozenCombatUpdates = combatUpdates;
         const presented = presentations;
+        window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyW" }));
         await frame(); await frame();
-        assert(game.state === "paused" && simulations === frozen, "pausa da simulação");
+        window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyW" }));
+        assert(game.state === "paused" && modules.player.getPosition().equals(frozen), "pausa congela Player");
+        assert(combatUpdates === frozenCombatUpdates, "pausa congela Combat");
         assert(presentations > presented, "UI durante pausa");
-        window.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape" }));
-        window.dispatchEvent(new KeyboardEvent("keyup", { code: "Escape" }));
-        await frame();
-        assert(game.state === "playing", "Escape retoma");
+        // Exercita o Dialog React, que trata Esc pelo próprio onClose.
+        document.querySelector('[role="dialog"]').dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
+        await waitFor(() => game.state === "playing", "Escape retoma pelo modal React");
+        await waitFor(() => !document.querySelector('[role="dialog"]'), "modal fechado");
 
-        // Geometrias podem ser compartilhadas entre malhas; conta cada uma uma vez.
+        modules.player.takeDamage(13);
         const geometries = new Set();
         const disposedGeometries = new Set();
         modules.world.getRoot().traverse((object) => {
@@ -73,53 +120,40 @@
           geometries.add(object.geometry);
           object.geometry.addEventListener("dispose", () => disposedGeometries.add(object.geometry));
         });
-        const enemiesBefore = modules.enemies.getTargets();
-        assert(enemiesBefore.length > 0 && services.scene.getObjectByName("entities").children.length === enemiesBefore.length, "inimigos na cena");
-        click("floor");
-        await frame();
-        assert(modules.progression.getCurrentFloor() === 2, "troca de andar");
-        assert(modules.player.hp === 37, "preserva HP no andar seguinte");
+        services.requestNextFloor();
+        await frame(); await frame();
+        assert(modules.progression.getCurrentFloor() === 2 && modules.player.hp === 67, "andar preserva HP");
         assert(geometries.size > 0 && disposedGeometries.size === geometries.size, "libera cenário anterior");
-        const enemiesAfter = modules.enemies.getTargets();
-        assert(enemiesAfter.length > enemiesBefore.length, "novo andar com mais inimigos");
-        assert(enemiesAfter.every((enemy) => !enemiesBefore.includes(enemy)), "inimigos do andar anterior removidos");
-
-        const died = [];
-        const offDied = services.events.on("entity:died", ({ entityId }) => died.push(entityId));
-        for (let hit = 0; hit < 3; hit++) {
-          window.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyK" }));
-          await frame();
-          window.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyK" }));
-          await frame();
-        }
-        offDied();
-        assert(died.length === enemiesAfter.length && game.state === "playing", "dano de teste mata inimigos sem encerrar a partida");
-
-        click("defeat");
-        assert(game.state === "game-over", "derrota");
-        click("restart");
-        assert(game.state === "playing" && modules.progression.getCurrentFloor() === 1, "reinício");
-        assert(selectedClass === "mage", "preserva classe no reinício");
-        click("victory");
-        assert(game.state === "victory", "vitória");
-        click("restart");
+        assert(modules.player.getPosition().equals(modules.world.getMap().getSpawnPoint()), "spawn no novo mapa");
+        assert(modules.enemies.getTargets().length === 1 && modules.enemies.getTargets()[0] !== zombie, "novo andar recria um único zumbi");
+        assert(zombie.object3D.parent === null, "zumbi anterior removido");
+        assert(targets.size === 2 && ![...targets.values()].includes(zombie), "transição substitui registros Combat");
+        verifyCurrentMapQuery();
+        modules.player.takeDamage(1000);
+        await waitFor(() => game.state === "game-over", "morte real encerra partida");
+        await click("retry");
+        assert(game.state === "playing" && modules.player.hp === 80 && modules.progression.getCurrentFloor() === 1, "reinício preserva classe e restaura HP");
+        services.finishRun("victory");
+        await waitFor(() => game.state === "victory", "vitória");
+        await click("menu");
+        assert(game.state === "menu", "retorno ao menu React");
+        await click("play");
+        await click("confirm");
+        assert(modules.player.maxHp === 120, "nova partida Guerreiro");
         window.dispatchEvent(new Event("blur"));
         assert(game.state === "paused", "pausa ao perder foco");
-        click("resume");
-
+        await click("resume");
         viewport.style.width = "600px";
         viewport.style.height = "300px";
-        await frame(); await frame();
-        assert(services.camera.aspect === 2, "aspecto após resize");
-        assert(services.renderer.domElement.width === 600 * Math.min(devicePixelRatio, 2), "tamanho do renderer");
-
+        await waitFor(() => services.camera.aspect === 2, "resize da câmera");
+        assert(canvas.width === 600 * Math.min(devicePixelRatio, 2), "resize do renderer");
         game.dispose();
         game.dispose();
         const stopped = presentations;
         await frame(); await frame();
-        assert(presentations === stopped, "cancela loop após dispose");
-        assert(!viewport.querySelector("canvas") && !controls.children.length, "limpa canvas e UI");
-        result.textContent = "PASS: início, classe, pausa, UI, Escape, andares, recursos, inimigos, dano de teste, derrota, vitória, reinício, blur, resize e dispose";
+        assert(presentations === stopped && !viewport.querySelector("canvas") && !ui.children.length, "dispose encerra loop, UI e canvas");
+        assert(combatDisposed && targets.size === 0, "dispose libera Combat");
+        result.textContent = "PASS: zumbi integrado, UI React, classes, Player real, primeira pessoa, HUD, WASD, pausa, andares, HP, derrota, vitória, menu, resize e dispose";
         result.dataset.status = "passed";
       } catch (error) {
         game?.dispose();

@@ -13,6 +13,7 @@ viewport.style.inset = "0";
 const uiHost = document.createElement("div");
 uiHost.style.position = "absolute";
 uiHost.style.inset = "0";
+uiHost.style.pointerEvents = "none";
 app.replaceChildren(viewport, uiHost);
 
 let game: Game | undefined;

@@ -361,7 +361,7 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 ## 16. Detalhes de integração implementados na v1
 
 - `GameState`, `PlayerClass` e interfaces de ciclo de vida têm uma única definição em `contracts/game.ts`.
-- `WorldMap` reúne `WorldCollision` e `CombatWorldQuery`, além de expor `cellSize`. Não foi fixado um tamanho de célula para o jogo; o valor 2 da demonstração pertence somente ao stub.
+- `WorldMap` reúne `WorldCollision` e `CombatWorldQuery`, além de expor `cellSize`. Não foi fixado um tamanho de célula para o jogo; o valor 2 de FixedWorld pertence somente à sala fixa.
 - Posições de personagens representam a base do cilindro; a altura do colisor cresce em +Y. `getPosition()` e os pontos de spawn/saída retornam cópias.
 - `WorldModule.getRoot()` mantém o mesmo grupo entre andares. `reset()` libera recursos do andar e permite nova geração; `dispose()` encerra o módulo. `CombatSystem.reset()` limpa projéteis **e registros**, que o Core refaz após os spawns.
 - `PlayerModule`, `EntitiesModule` e `ItemsModule` expõem somente os pontos necessários para integração. A primeira versão captura os inimigos iniciais por `getTargets()`; inimigos criados posteriormente devem ser registrados pelo módulo responsável usando o CombatSystem injetado.
@@ -369,4 +369,7 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 - A solicitação de andar é consolidada e executada depois de coletas, somente em `playing`. A troca preserva o Player; o reinício chama `reset()` do Player e de Progression, reutilizando a classe selecionada.
 - O teclado central usa `KeyboardEvent.code`, com consulta de tecla mantida e pressão no frame. Escape controla pausa/retomada; perda de foco ou aba oculta pausa automaticamente. Pointer Lock, movimento e mouse ficam para o módulo Player.
 - O EventBus ignora, na emissão atual, listeners removidos antes de sua vez; novos listeners participam da próxima emissão. Cada inscrição tem desinscrição própria. Exceções dos listeners propagam ao emissor.
-- `src/demo/` é provisório: World fixo com paredes, obstáculos e consultas de colisão aproximadas, contador de andar e painel de verificação. Não representa a implementação dos módulos da equipe. A câmera orbital externa demonstra o renderer e permite inspecionar a cena; a câmera em primeira pessoa será configurada pelo Player.
+- A composição oficial `src/ui/composeApp.ts` instancia `FixedWorld`, Player, EntitiesManager (um zumbi, sem slimes) e UI React/MUI, além do contador provisório de andar. A câmera durante `playing` pertence ao Player e funciona em primeira pessoa; não há controle orbital concorrente.
+- `src/world/FixedWorld.ts` implementa uma sala fixa mínima com paredes, obstáculos, consultas de ocupação e sweep aproximado por amostragem. Seu `cellSize = 2` é local; geração procedural e consultas de projétil mais precisas continuam pendentes.
+- `src/demo/composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. `tests/browser.html` usa a composição oficial com UI React e Player real.
+- EntitiesManager aceita quantidades fixas opcionais em `counts`; sem configuração, mantém a quantidade por andar. O Core gerencia spawn, atualização, reinício e descarte do zumbi integrado. CombatSystem, IA de combate, Items e regras de progressão continuam pendentes. A transição de andar preserva o estado do Player conforme o ciclo de vida existente; a saída da sala ainda não a solicita automaticamente.

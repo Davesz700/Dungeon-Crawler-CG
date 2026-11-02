@@ -322,7 +322,7 @@ Não criar arquivos vazios ou estruturas redundantes apenas para espelhar esta �
 ## 13. Integração e testes de aceitação
 
 **Core e contratos (responsabilidade inicial da liderança técnica):**
-- Aplicação inicia com Vite/Three.js, uma cena, uma câmera, um renderer e um loop.
+- Aplicação inicia com Vite/Three.js, uma cena, uma câmera ativa por renderização, um renderer e um loop.
 - Contratos compartilhados compilam e não importam implementações concretas.
 - EventBus tipado publica, escuta e desinscreve corretamente.
 - `Game` conecta implementações ou stubs por contratos; a cena de demonstração funciona sem os módulos finais.
@@ -348,6 +348,8 @@ Não criar arquivos vazios ou estruturas redundantes apenas para espelhar esta �
 - Formato de entrada/teclas e detalhes de Pointer Lock.
 - Detalhes de colisão com portas, obstáculos especiais e chefes.
 
+As diretrizes da próxima etapa e os detalhes que devem ser fechados antes da distribuição das tarefas estão na seção 18. Valores e regras ainda não definidos nessa seção continuam pendentes; não presumir uma implementação existente.
+
 Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a decisão antes de torná-la contrato público.
 
 ## 15. Fluxo de trabalho da equipe
@@ -372,7 +374,7 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 - A composição oficial `src/ui/composeApp.ts` instancia `FixedWorld`, Player, EntitiesManager (um zumbi e um slime) e UI React/MUI, além do contador provisório de andar. A câmera de primeira pessoa pertence ao Player. O Core seleciona entre ela e uma câmera perspectiva oblíqua elevada; não há controle orbital concorrente.
 - `src/world/FixedWorld.ts` implementa uma sala fixa mínima com paredes, obstáculos, consultas de ocupação e sweep aproximado por amostragem. Seu `cellSize = 2` é local; geração procedural e consultas de projétil mais precisas continuam pendentes.
 - `src/demo/composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. `tests/browser.html` usa a composição oficial com UI React e Player real.
-- EntitiesManager aceita quantidades fixas opcionais em `counts`; sem configuração, mantém a quantidade por andar. O Core gerencia spawn, atualização, reinício e descarte do zumbi integrado. CombatSystem, IA de combate, Items e regras de progressão continuam pendentes. A transição de andar preserva o estado do Player conforme o ciclo de vida existente; a saída da sala ainda não a solicita automaticamente.
+- EntitiesManager aceita quantidades fixas opcionais em `counts`; sem configuração, mantém a quantidade por andar. O Core gerencia spawn, atualização, reinício e descarte dos inimigos integrados. CombatSystem, IA de combate, Items e regras de progressão continuam pendentes. A transição de andar preserva o estado do Player conforme o ciclo de vida existente; a saída da sala ainda não a solicita automaticamente.
 
 ## 17. Entrega de câmeras e iluminação
 
@@ -384,3 +386,83 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 - UI publica `ui:set-light`/`ui:reset-lights`; Core valida estado/vista e chama LightingControls. UI observa `world:lighting-changed`, sem importar World concreto.
 - Geração de andar mantém os estados das luzes; GameSession restaura todos no começo de uma partida. O painel de iluminação é temporário para esta entrega e fica na vista elevada.
 - A composição contém um zumbi e um slime e dois caixotes iguais próximos/distantes. Tochas interativas e exploração de salas seguem pendentes.
+
+## 18. Próxima etapa — geração procedural, itens, IA e combate
+
+**Status:** diretrizes de desenvolvimento aceitas para a próxima etapa; funcionalidades ainda não implementadas. Esta seção registra decisões de escopo e integração, não aprova novas assinaturas de contratos nem fixa valores de balanceamento. A entrega de câmeras e iluminação permanece prioritária nesta semana.
+
+### 18.1 Meta de integração e sequência
+
+O próximo ciclo mínimo demonstrável deve permitir gerar um andar navegável, posicionar Player e inimigos, enfrentar um inimigo, coletar uma poção de cura e alcançar uma saída que avance ao próximo andar. O ciclo deve ter uma condição de conclusão alcançável; sua regra provisória será definida antes da tarefa de Progression.
+
+Sequência de integração:
+
+1. Espada do Guerreiro causa dano no zumbi, via CombatSystem.
+2. Zumbi persegue o Player e solicita ataques pelo mesmo CombatSystem.
+3. Projétil do Mago é resolvido conforme as regras da seção 6.
+4. Uma poção de cura aplica efeito por uma operação pública do Player.
+5. Saída solicita a troca de andar coordenada pelo Core.
+6. As implementações são verificadas em conjunto no mapa procedural e em um fluxo com conclusão.
+
+World pode desenvolver a geração em paralelo; a sala fixa continua disponível como cenário previsível para integrar e depurar os demais módulos. Chefe, inventário completo, novas armas, tochas interativas e exploração persistente de salas não são pré-requisitos desse primeiro ciclo.
+
+### 18.2 World e posicionamento
+
+- A primeira geração procedural usará salas retangulares conectadas por corredores, sobre a grade XZ já definida. Todas as salas e a saída devem ser alcançáveis a partir do spawn.
+- A geração deve ser reproduzível por seed e configuração. Antes de integrar, definir como o Core fornece e registra a seed da partida e a seed de cada andar; o Core atual ainda chama `generate()` sem seed.
+- Player nasce em uma sala inicial segura; a saída fica em outra sala alcançável. A área de segurança e as distâncias mínimas serão configuráveis e precisam de valores acordados.
+- Inimigos e itens são posicionados somente após o mapa estar pronto. As posições devem ser válidas para seu volume; quantidades começam pequenas e configuráveis por andar.
+- World fornece as consultas de navegação e colisão pelos contratos. Adaptadores devem consultar o mapa atual após cada transição, sem manter referências ao mapa descartado.
+- Identificadores de salas só devem entrar no contrato se houver consumidor concreto. O mapa de exploração pode ser desenvolvido depois.
+
+Antes da tarefa de geração: fechar dimensões, quantidade e tamanho das salas, largura dos corredores, limites de tentativas e comportamento quando uma configuração não permitir gerar um mapa válido.
+
+### 18.3 IA e integração com Combat
+
+- A primeira IA terá estados simples: parado, perseguindo, atacando e morto. A implementação pertence a Entities, não ao Core.
+- A perseguição deve usar caminhos pela grade e respeitar o cenário, inclusive ao atravessar corredores e contornar obstáculos. Movimento direto na direção do Player, sozinho, não atende à navegação entre salas.
+- Core injeta acesso de leitura à posição do Player, consultas do mapa e CombatSystem. Entities não deve importar a implementação concreta do Player nem alterar seus atributos.
+- Ataques dos inimigos passam por `combat.attack()`. Combat determina autoria, facções, acertos e dano; a entidade mantém suas regras internas de HP e morte.
+- Morte interrompe perseguição e novas solicitações de ataque. Entities deve remover o registro do alvo no Combat quando apropriado e registrar inimigos criados durante a partida; o Core continua registrando os participantes iniciais de cada andar.
+- IA usa o loop existente e fica suspensa na pausa. Não introduzir timers ou loops globais independentes. A inspeção elevada mantém a atualização dos inimigos, conforme a seção 17.
+
+Antes da tarefa de IA: fechar percepção, eventual necessidade de linha de visão, perda de alvo, alcance, dano, velocidade, cooldown, responsável por controlar o cooldown dos inimigos e frequência/algoritmo de recálculo de caminho. Os cooldowns atuais do Player não definem os cooldowns da IA.
+
+### 18.4 Itens e efeitos no Player
+
+- O primeiro item funcional será uma poção de cura. Inventário completo e equipamentos adicionais ficam para expansão.
+- Items cuida do objeto no cenário, detecção de coleta e consumo aceito. Player valida e aplica efeitos por uma operação pública; Items não escreve no HP interno.
+- A operação de efeito deve informar se houve aceitação e qual efeito foi aplicado, para evitar consumir um item sem benefício ou aplicar o mesmo efeito duas vezes.
+- A integração deve alinhar `ItemCollector`, dados dos efeitos e o serviço público do Player antes de alterar contratos. Hoje `Item` contém apenas identificação/nome/tipo e `PlayerModule` não expõe cura: a API necessária ainda precisa ser proposta e implementada com seus consumidores.
+- Itens no chão pertencem ao andar e são limpos na transição, reinício e descarte.
+
+Antes da tarefa de Items: decidir coleta automática ou por interação, distância de coleta, cura imediata ou armazenamento, quantidade curada, origem/quantidade das poções e comportamento quando HP está cheio ou a coleta é recusada. Não assumir essas escolhas como resolvidas.
+
+### 18.5 Saída, persistência e conclusão
+
+- A detecção da saída solicita `requestNextFloor()`; somente o Core executa a transição após a etapa de coletas. World não reposiciona Player nem reinicia os demais módulos diretamente.
+- Deve haver um único responsável pela detecção. Antes da tarefa, definir se essa lógica fica em Items/Progression e se basta alcançar a saída ou é necessário eliminar inimigos.
+- A infraestrutura atual preserva o estado do Player entre andares. Antes de implementar as regras definitivas, especificar separadamente a persistência de classe, HP, mana/stamina, equipamentos e eventual inventário, além do que muda no reinício.
+- Inimigos, projéteis e itens no chão não persistem de um andar para outro. O Core mantém a sequência de limpeza, geração, reposicionamento, spawn, registros e publicação de eventos.
+- Progression deve definir uma condição provisória configurável de vitória antes de existir chefe e acionar `finishRun("victory")`. Número de andares, dificuldade e regra de conclusão ainda precisam ser acordados.
+
+### 18.6 Eventos, responsabilidades e critérios de tarefa
+
+Preservar eventos existentes e seus emissores: Player publica alterações de vida, Combat publica impactos/fim de projéteis, Entities publica mortes de inimigos e Core publica estado/andar. Novos dados de coleta, poções e inventário devem ter payload e emissor definidos antes da integração com UI, sem eventos duplicados para a mesma ocorrência.
+
+| Frente | Entrega esperada | Critério mínimo de aceitação |
+|---|---|---|
+| World | Mapa procedural e consultas coerentes | Seed reproduzível, salas conectadas, spawn/saída válidos e ausência de spawn em paredes |
+| Combat & Entities | Resolução de ataques e IA básica | Guerreiro atinge zumbi; zumbi navega e ataca; Mago dispara; facções, morte, pausa e limpeza respeitadas |
+| Items & Progression | Poção, gatilho de saída e progressão | Efeito aceito sem consumo duplicado; recusa tratada; saída solicita uma transição; conclusão alcançável |
+| Player | Operação pública de efeitos e adaptação ao Combat | Cura respeita limite de HP e informa resultado; ataques usam Combat injetado |
+| UI | Dados reais de coleta/progressão quando disponíveis | HUD e telas acompanham contratos/eventos, sem implementar regras de itens ou combate |
+| Core / Integração | Composição, ciclo de vida e verificação conjunta | Dependências injetadas; início, pausa, transição, reinício e descarte funcionam com módulos reais |
+
+Cada tarefa distribuída deve registrar resultado observável, responsável, dependências/contratos recebidos, limites de escopo, critério de aceitação e ponto de integração. Detalhes pendentes nas seções anteriores devem ser fechados pelos responsáveis antes das tarefas que deles dependem; mudanças incompatíveis continuam sujeitas ao alinhamento da equipe.
+
+### 18.7 Verificação pelo Core
+
+As três próximas responsabilidades do Core são fechar as dependências na composição oficial, validar o ciclo de início/troca/reinício e acrescentar uma verificação do ciclo jogável com implementações reais. Verificar especialmente referências ao mapa atual, registros do Combat após cada spawn, solicitações repetidas de transição, liberação dos recursos do andar anterior e sincronização da HUD.
+
+Os testes atuais de infraestrutura e apresentação não comprovam geração procedural, combate, IA ou coleta. Cada módulo deve entregar suas verificações e um caminho de teste manual; a integração deve executar os scripts disponíveis e demonstrar o ciclo completo antes de considerar esta etapa concluída.

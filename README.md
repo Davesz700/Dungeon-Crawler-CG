@@ -14,7 +14,7 @@ Abra o endereço exibido pelo Vite. O painel oficial é a UI React/MUI, com menu
 
 A aplicação instancia o Player real. Durante a partida, a câmera é em primeira pessoa: clique na cena para capturar o mouse, use WASD/setas para mover, Shift para correr, botão esquerdo para atacar e botão direito para usar o escudo do Guerreiro. A HUD recebe vida, recurso e equipamento do Player. Os ataques ainda são visuais, sem resolução de acertos ou dano pelo CombatSystem. Detalhes em [docs/PLAYER.md](docs/PLAYER.md).
 
-O cenário é uma sala fixa com paredes, obstáculos, iluminação e colisões simples, implementada em `src/world/FixedWorld.ts`. Não há geração procedural. A sala contém um zumbi e um slime animados, integrados pelo `EntitiesManager`, sem perseguição ou ataques. Pressione **C** para observar a sala em uma segunda câmera perspectiva oblíqua elevada. Nesse modo, movimento, olhar e ataques ficam bloqueados, a arma é ocultada e o mouse fica livre para usar o painel de luzes. Pressione **C** ou o botão do painel para voltar; se necessário, clique na cena para recapturar o mouse. O contador de andar é provisório; a saída ainda não dispara uma transição automática.
+O cenário é uma dungeon procedural gerada por algoritmo genético, com salas, corredores, spawn, saída e colisões exatas, implementada em `src/world/DungeonWorld.ts`. A cena contém um zumbi e um slime animados, integrados pelo `EntitiesManager`, sem perseguição ou ataques. Pressione **C** para observar o andar em uma segunda câmera perspectiva oblíqua elevada. Nesse modo, movimento, olhar e ataques ficam bloqueados, a arma é ocultada e o mouse fica livre para usar o painel de luzes. Pressione **C** ou o botão do painel para voltar; se necessário, clique na cena para recapturar o mouse. O contador de andar é provisório; a saída ainda não dispara uma transição automática. A página `/world-preview.html` permite gerar andares isoladamente e inspecionar seed, fitness e gerações.
 
 ## Etapas entregues
 
@@ -23,7 +23,7 @@ O cenário é uma sala fixa com paredes, obstáculos, iluminação e colisões s
 3. **EventBus:** publicação síncrona tipada, ordem de inscrição e função de desinscrição por listener.
 4. **Core:** uma cena/câmera/renderer, loop único, teclado central e gerenciamento dos cinco estados.
 5. **Integração:** composição por fábrica, ciclo de vida e troca de andar coordenada pelo Core.
-6. **Cena inicial:** World fixo, Player em primeira pessoa e UI React, compostos em `src/ui/composeApp.ts`.
+6. **Cena inicial:** World procedural (`DungeonWorld`), Player em primeira pessoa e UI React, compostos em `src/ui/composeApp.ts`.
 7. **Validação:** testes de comportamento, testes de tipos, build e verificação automatizada no Chrome.
 8. **Documentação:** decisões de integração registradas na seção 16 da arquitetura e guia abaixo.
 
@@ -53,7 +53,7 @@ Os contratos antigos foram atualizados: `takeDamage()` retorna dano efetivo, `at
 
 `Game` recebe uma função `ComposeModules`, definida em `src/core/GameModules.ts`. Ela recebe cena, câmera, renderer, EventBus, entrada e os serviços `requestNextFloor()` e `finishRun(outcome)`; retorna os módulos disponíveis. A composição oficial está em `src/ui/composeApp.ts` e também é usada pelo teste `tests/browser.html`, com Player real e UI React.
 
-**`src/main.ts` usa `src/ui/composeApp.ts`** — essa composição instancia `FixedWorld`, Player, Entities (um zumbi e um slime), UI React e contador de andar. A integração de Combat e Items deve ser feita nela, bem como a substituição da sala fixa pelo World procedural. Dentro da função de composição:
+**`src/main.ts` usa `src/ui/composeApp.ts`** — essa composição instancia `DungeonWorld`, Player, Entities (um zumbi e um slime), UI React e contador de andar. A integração de Combat e Items deve ser feita nela. `FixedWorld` permanece apenas como cenário previsível de testes. Dentro da função de composição:
 
 1. Construa World.
 2. Injete suas consultas nos construtores de Player e Combat, sem importar `DungeonMap` concreto. Use adaptadores que consultam o mapa **atual** a cada chamada, pois o mapa muda entre andares:
@@ -93,17 +93,17 @@ npm run test:browser
 
 Os testes usam `node:test` e a leitura nativa de TypeScript pelo Node; foram executados com Node **25.2.1**. A infraestrutura de testes não adiciona dependências próprias; a aplicação usa as dependências declaradas em `package.json`. O teste de navegador requer o executável `google-chrome` no PATH: inicia Vite em `127.0.0.1:5174`, usa Chrome headless/DevTools e encerra ambos no final. A porta precisa estar disponível. Alternativamente, com `npm run dev`, abra `/tests/browser.html` e confira o resultado `PASS`.
 
-Os testes automatizados cobrem EventBus, loop, estados, entrada, sessão, entidades e o World fixo. O teste de navegador usa a composição oficial para verificar UI React, classes, Player real, câmera em primeira pessoa, movimento, HUD, pausa, troca de andar, preservação de HP, reinício, estados finais, resize e descarte. Transições de andar e vitória são solicitadas pelo próprio teste, pois as regras de progressão ainda estão pendentes.
+Os testes automatizados cobrem EventBus, loop, estados, entrada, sessão, entidades, geração procedural (determinismo, 100 seeds, fallback, crossover/mutação), mapa/colisões e lifecycle do World. O teste de navegador usa a composição oficial para verificar UI React, classes, Player real, câmera em primeira pessoa, movimento, HUD, pausa, troca de andar, preservação de HP, reinício, estados finais, resize e descarte. Transições de andar e vitória são solicitadas pelo próprio teste, pois as regras de progressão ainda estão pendentes.
 
-Na verificação da entrega de câmeras e iluminação, `npm test` passou com 26 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram. O build emitiu avisos de diretivas `use client` do MUI e de chunk acima de 500 kB.
+Na verificação atual, `npm test` passou com 35 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram. O build emitiu avisos de diretivas `use client` do MUI e de chunk acima de 500 kB.
 
 O Pointer Lock real e a sensação do mouse exigem teste manual. As verificações existentes não comprovam combate ou IA de combate, que ainda não foram integrados/implementados.
 
-Os arquivos antigos `src/demo/composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. O cenário mínimo pertence a `src/world/FixedWorld.ts`, e a única UI da aplicação é React/MUI.
+Os arquivos antigos `src/demo/composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. `src/world/FixedWorld.ts` permanece como cenário fixo de testes; a aplicação principal usa `DungeonWorld`, e a única UI da aplicação é React/MUI.
 
 ## UI
 
-Implementação oficial em `src/ui/`, a partir dos wireframes do grupo: menu inicial, seleção de classe, HUD, pausa, derrota e vitória. `src/main.ts` usa `src/ui/composeApp.ts`, que injeta essa UI junto com `FixedWorld` e Player. O Core chama `updateHUD()` com os dados reais do Player a cada atualização de apresentação. A HUD permite cliques na cena; menus e botões recebem suas próprias interações.
+Implementação oficial em `src/ui/`, a partir dos wireframes do grupo: menu inicial, seleção de classe, HUD, pausa, derrota e vitória. `src/main.ts` usa `src/ui/composeApp.ts`, que injeta essa UI junto com `DungeonWorld` e Player. O Core chama `updateHUD()` com os dados reais do Player a cada atualização de apresentação. A HUD permite cliques na cena; menus e botões recebem suas próprias interações.
 
 **Dependências novas: React + MUI.** `react`/`react-dom` (19.x) e `@mui/material`/`@emotion/react`/`@emotion/styled` (9.x/11.x) foram adicionados só para `src/ui/`; nenhum outro módulo precisa deles. Motivo do React: a UI tem bastante estado próprio por tela (seleção de classe, abas do menu) e isso fica mais simples de manter compondo componentes do que manipulando `innerHTML`/`querySelector` à mão. Motivo do MUI: componentes prontos (`Button`, `Dialog`, `LinearProgress`, `Card`) cobrem a maior parte do que a UI precisa, então **não existe mais nenhum arquivo `.css` em `src/ui/`** — todo o visual vem do tema (`src/ui/theme.ts`) e do prop `sx` em cada componente. `GameUI.tsx` é a única peça que conversa com o resto do jogo — implementa `UIModule` normalmente, guarda o estado num `Store` próprio (`src/ui/store.ts`, sem dependência extra) e monta a árvore React (envolvida no `ThemeProvider`) dentro dele com `createRoot`. Pra quem for mexer: os métodos do contrato (`setGameState`, `updateHUD`, etc.) só atualizam o `Store`; quem decide o que aparece na tela são os componentes em `src/ui/components/`, lendo esse `Store` com `useSyncExternalStore`. Animações (fade de tela, pulso de vida crítica) usam `keyframes` do Emotion em `src/ui/motion.ts`, não CSS solto.
 
@@ -121,12 +121,12 @@ Vida, recurso e equipamento vêm do Player integrado. Dados sem implementação,
 
 ## Pendências dos módulos
 
-- **World:** geração procedural e colisões mais precisas; a sala fixa já permite movimentação e colisões simples.
+- **World:** geração procedural integrada, com colisões e `sweepSphere` exatos; restam ajustes de balanceamento/conteúdo e o gatilho automático da saída.
 - **Combat & Entities:** implementar CombatSystem e IA de perseguição/ataque. A composição oficial já instancia um zumbi e um slime por andar. Slimes e zumbis já têm modelos, HP, animações e ciclo de vida.
 - **Items & Progression:** coleta, inventário, saída funcional e regras de progressão além do contador provisório.
 - **UI:** conectar dados de itens e chefe quando os módulos correspondentes estiverem disponíveis.
 
-O tamanho de célula da sala fixa é 2; os atributos locais do Player estão em [docs/PLAYER.md](docs/PLAYER.md). Valores definitivos de balanceamento, tamanho compartilhado de célula e regras exatas de persistência entre andares ainda exigem alinhamento da equipe.
+O tamanho de célula padrão é 2 (`DungeonWorld` e `FixedWorld` de teste); os atributos locais do Player estão em [docs/PLAYER.md](docs/PLAYER.md). Valores definitivos de balanceamento, tamanho compartilhado de célula e regras exatas de persistência entre andares ainda exigem alinhamento da equipe.
 
 ## Preparação da integração de Combat
 

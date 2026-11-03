@@ -363,7 +363,7 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 ## 16. Detalhes de integração implementados na v1
 
 - `GameState`, `PlayerClass` e interfaces de ciclo de vida têm uma única definição em `contracts/game.ts`.
-- `WorldMap` reúne `WorldCollision` e `CombatWorldQuery`, além de expor `cellSize`. Não foi fixado um tamanho de célula para o jogo; o valor 2 de FixedWorld pertence somente à sala fixa.
+- `WorldMap` reúne `WorldCollision` e `CombatWorldQuery`, além de expor `cellSize`. O `DungeonWorld` usa `cellSize = 2` por padrão, configurável em `WorldConfig`; `FixedWorld` mantém o mesmo valor no cenário de teste.
 - Posições de personagens representam a base do cilindro; a altura do colisor cresce em +Y. `getPosition()` e os pontos de spawn/saída retornam cópias.
 - `WorldModule.getRoot()` mantém o mesmo grupo entre andares. `reset()` libera recursos do andar e permite nova geração; `dispose()` encerra o módulo. `CombatSystem.reset()` limpa projéteis **e registros**, que o Core refaz após os spawns.
 - `PlayerModule`, `EntitiesModule` e `ItemsModule` expõem somente os pontos necessários para integração. A primeira versão captura os inimigos iniciais por `getTargets()`; inimigos criados posteriormente devem ser registrados pelo módulo responsável usando o CombatSystem injetado.
@@ -371,8 +371,8 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 - A solicitação de andar é consolidada e executada depois de coletas, somente em `playing`. A troca preserva o Player; o reinício chama `reset()` do Player e de Progression, reutilizando a classe selecionada.
 - O teclado central usa `KeyboardEvent.code`, com consulta de tecla mantida e pressão no frame. Escape controla pausa/retomada; perda de foco ou aba oculta pausa automaticamente. Pointer Lock, movimento e mouse ficam para o módulo Player.
 - O EventBus ignora, na emissão atual, listeners removidos antes de sua vez; novos listeners participam da próxima emissão. Cada inscrição tem desinscrição própria. Exceções dos listeners propagam ao emissor.
-- A composição oficial `src/ui/composeApp.ts` instancia `FixedWorld`, Player, EntitiesManager (um zumbi e um slime) e UI React/MUI, além do contador provisório de andar. A câmera de primeira pessoa pertence ao Player. O Core seleciona entre ela e uma câmera perspectiva oblíqua elevada; não há controle orbital concorrente.
-- `src/world/FixedWorld.ts` implementa uma sala fixa mínima com paredes, obstáculos, consultas de ocupação e sweep aproximado por amostragem. Seu `cellSize = 2` é local; geração procedural e consultas de projétil mais precisas continuam pendentes.
+- A composição oficial `src/ui/composeApp.ts` instancia `DungeonWorld`, Player, EntitiesManager (um zumbi e um slime) e UI React/MUI, além do contador provisório de andar. A câmera de primeira pessoa pertence ao Player. O Core seleciona entre ela e uma câmera perspectiva oblíqua elevada; não há controle orbital concorrente.
+- `src/world/DungeonWorld.ts` integra geração genética, mapa de colisão, geometria e iluminação. `src/world/FixedWorld.ts` permanece como cenário fixo previsível para testes; suas consultas de sweep são aproximadas por amostragem.
 - `src/demo/composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. `tests/browser.html` usa a composição oficial com UI React e Player real.
 - EntitiesManager aceita quantidades fixas opcionais em `counts`; sem configuração, mantém a quantidade por andar. O Core gerencia spawn, atualização, reinício e descarte dos inimigos integrados. CombatSystem, IA de combate, Items e regras de progressão continuam pendentes. A transição de andar preserva o estado do Player conforme o ciclo de vida existente; a saída da sala ainda não a solicita automaticamente.
 
@@ -382,14 +382,14 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 - `KeyC` é lida pelo InputManager e tratada pelo Core; `ui:toggle-camera` oferece a mesma ação pelo painel. A troca só é permitida em `playing` e publica `view:camera-changed` com `CameraMode`.
 - Player observa a mudança de vista e suspende movimento, olhar, escudo e ataques na inspeção, oculta a arma e desabilita PointerInput. A liberação intencional do lock não publica pausa; Escape/perda real do lock em primeira pessoa mantém o comportamento de pausa.
 - Inspeção não é GameState e não pausa inimigos. Pausa/retomada preserva a vista; início/reinício e retorno ao menu restauram primeira pessoa.
-- `contracts/presentation.ts` acrescenta os tipos CameraMode, LightId, LightingState e LightingControls, sem modificar assinaturas dos módulos existentes. `GameModules.lighting` é opcional; FixedWorld o implementa e continua proprietário das luzes e de sua limpeza.
+- `contracts/presentation.ts` acrescenta os tipos CameraMode, LightId, LightingState e LightingControls, sem modificar assinaturas dos módulos existentes. `GameModules.lighting` é opcional; `DungeonWorld` o implementa e continua proprietário das luzes e de sua limpeza.
 - UI publica `ui:set-light`/`ui:reset-lights`; Core valida estado/vista e chama LightingControls. UI observa `world:lighting-changed`, sem importar World concreto.
 - Geração de andar mantém os estados das luzes; GameSession restaura todos no começo de uma partida. O painel de iluminação é temporário para esta entrega e fica na vista elevada.
-- A composição contém um zumbi e um slime e dois caixotes iguais próximos/distantes. Tochas interativas e exploração de salas seguem pendentes.
+- A composição contém um zumbi e um slime. Tochas interativas e exploração de salas seguem pendentes.
 
-## 18. Próxima etapa — geração procedural, itens, IA e combate
+## 18. Próxima etapa — itens, IA, combate e conclusão
 
-**Status:** diretrizes de desenvolvimento aceitas para a próxima etapa; funcionalidades ainda não implementadas. Esta seção registra decisões de escopo e integração, não aprova novas assinaturas de contratos nem fixa valores de balanceamento. A entrega de câmeras e iluminação permanece prioritária nesta semana.
+**Status:** o World procedural já está integrado ao `composeApp`; itens, IA, combate e condição de conclusão ainda estão pendentes. Esta seção registra decisões de escopo e integração, não aprova novas assinaturas de contratos nem fixa valores de balanceamento.
 
 ### 18.1 Meta de integração e sequência
 
@@ -404,13 +404,13 @@ Sequência de integração:
 5. Saída solicita a troca de andar coordenada pelo Core.
 6. As implementações são verificadas em conjunto no mapa procedural e em um fluxo com conclusão.
 
-World pode desenvolver a geração em paralelo; a sala fixa continua disponível como cenário previsível para integrar e depurar os demais módulos. Chefe, inventário completo, novas armas, tochas interativas e exploração persistente de salas não são pré-requisitos desse primeiro ciclo.
+O mapa procedural já está disponível para integrar e depurar os demais módulos; a sala fixa continua disponível como cenário previsível. Chefe, inventário completo, novas armas, tochas interativas e exploração persistente de salas não são pré-requisitos desse primeiro ciclo.
 
 ### 18.2 World e posicionamento
 
-- A primeira geração procedural usará salas retangulares conectadas por corredores, sobre a grade XZ já definida. Todas as salas e a saída devem ser alcançáveis a partir do spawn.
-- A geração deve ser reproduzível por seed e configuração. Antes de integrar, definir como o Core fornece e registra a seed da partida e a seed de cada andar; o Core atual ainda chama `generate()` sem seed.
-- Player nasce em uma sala inicial segura; a saída fica em outra sala alcançável. A área de segurança e as distâncias mínimas serão configuráveis e precisam de valores acordados.
+- A geração procedural usa salas retangulares conectadas por corredores, sobre a grade XZ já definida. Todas as salas e a saída são alcançáveis a partir do spawn.
+- A geração é reproduzível por seed e configuração. `DungeonWorld.generate(seed?)` usa seed aleatória quando não recebe uma; o Core ainda chama `generate()` sem seed, então falta definir como a seed da partida e de cada andar será fornecida e registrada.
+- Player nasce em uma sala inicial segura; a saída fica em outra sala alcançável. A área de segurança e as distâncias mínimas são configuráveis em `WorldConfig` e ainda precisam de valores acordados.
 - Inimigos e itens são posicionados somente após o mapa estar pronto. As posições devem ser válidas para seu volume; quantidades começam pequenas e configuráveis por andar.
 - World fornece as consultas de navegação e colisão pelos contratos. Adaptadores devem consultar o mapa atual após cada transição, sem manter referências ao mapa descartado.
 - Identificadores de salas só devem entrar no contrato se houver consumidor concreto. O mapa de exploração pode ser desenvolvido depois.
@@ -465,4 +465,4 @@ Cada tarefa distribuída deve registrar resultado observável, responsável, dep
 
 As três próximas responsabilidades do Core são fechar as dependências na composição oficial, validar o ciclo de início/troca/reinício e acrescentar uma verificação do ciclo jogável com implementações reais. Verificar especialmente referências ao mapa atual, registros do Combat após cada spawn, solicitações repetidas de transição, liberação dos recursos do andar anterior e sincronização da HUD.
 
-Os testes atuais de infraestrutura e apresentação não comprovam geração procedural, combate, IA ou coleta. Cada módulo deve entregar suas verificações e um caminho de teste manual; a integração deve executar os scripts disponíveis e demonstrar o ciclo completo antes de considerar esta etapa concluída.
+Os testes atuais cobrem geração procedural, mapa, lifecycle e apresentação, mas ainda não comprovam combate, IA ou coleta. Cada módulo deve entregar suas verificações e um caminho de teste manual; a integração deve executar os scripts disponíveis e demonstrar o ciclo completo antes de considerar esta etapa concluída.

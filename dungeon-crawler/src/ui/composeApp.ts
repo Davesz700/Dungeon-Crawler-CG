@@ -1,7 +1,7 @@
 import { Color } from "three";
 import type { ComposeModules, GameServices } from "../core/GameModules";
 import type { CombatSystem } from "../contracts/combat";
-import { FixedWorld } from "../world/FixedWorld";
+import { DungeonWorld } from "../world/DungeonWorld";
 import { EntitiesManager } from "../entities/EntitiesManager";
 import { Player } from "../player/Player";
 import type { CombatWorldQuery, WorldCollision } from "../contracts/world";
@@ -18,7 +18,7 @@ export function composeApp(uiHost: HTMLElement, options: AppIntegrationOptions =
     scene.background = new Color("#131e26");
     camera.position.set(20, 12, 23);
     camera.lookAt(10, 0, 10);
-    const world = new FixedWorld();
+    const world = new DungeonWorld();
     const collision: WorldCollision = {
       canOccupy: (position, radius) => world.getMap().canOccupy(position, radius),
     };

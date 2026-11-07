@@ -95,18 +95,24 @@ export function createZombieModel(): EnemyModel {
   return {
     root,
     setHitFlash: createHitFlash(root),
-    animate(time) {
+    animate(time, { gait, attack }) {
       // Caminhada arrastada: pernas em oposição de fase, joelho só dobra para trás.
-      const step = Math.sin(time * 2.4);
+      // Parado (gait 0) mantém só um balanço leve, para não "andar no lugar".
+      const amplitude = 0.2 + 0.8 * gait;
+      const step = Math.sin(time * 2.4) * amplitude;
       leftLeg.hip.rotation.x = step * 0.35;
       rightLeg.hip.rotation.x = -step * 0.35;
       leftLeg.knee.rotation.x = Math.max(0, -step) * 0.5;
       rightLeg.knee.rotation.x = Math.max(0, step) * 0.5;
-      leftArm.shoulder.rotation.x = ARM_FORWARD + Math.sin(time * 2.4 + 0.6) * 0.12;
-      rightArm.shoulder.rotation.x = ARM_FORWARD - Math.sin(time * 2.4 + 0.6) * 0.12;
+      // Ataque: ergue os braços na preparação (0..1) e desce com o tronco no golpe (1).
+      const raise = attack >= 1 ? -0.5 : attack * 1.1;
+      const swing = Math.sin(time * 2.4 + 0.6) * 0.12 * amplitude;
+      leftArm.shoulder.rotation.x = ARM_FORWARD - raise + swing;
+      rightArm.shoulder.rotation.x = ARM_FORWARD - raise - swing;
+      torso.rotation.x = 0.22 + (attack >= 1 ? 0.28 : -attack * 0.12);
       torso.rotation.z = step * 0.05;
       head.rotation.z = 0.12 + Math.sin(time * 0.8) * 0.15;
-      jaw.rotation.x = (Math.sin(time * 3) + 1) * 0.14;
+      jaw.rotation.x = attack > 0 ? 0.32 : (Math.sin(time * 3) + 1) * 0.14;
       body.position.y = Math.abs(step) * 0.03;
     },
   };

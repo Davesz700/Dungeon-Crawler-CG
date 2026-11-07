@@ -44,6 +44,74 @@ A* puro, sem Three.js, sobre a grade XZ do World (ARCHITECTURE §4). Recebe qual
 
 Testes: `tests/pathfinder.test.mjs` (6 casos: linha reta e diagonal, porta de corredor entre salas, quina diagonal proibida, destino inalcançável ou bloqueado, custo mínimo com buffers reaproveitados, e a sala fixa real do spawn até a saída).
 
+### Etapa 3 — IA dos inimigos (`src/entities/ai/`)
+
+```text
+src/entities/ai/
+├── EnemyAIProfile.ts   Parâmetros por tipo (percepção, velocidade, golpe, cooldown) e EnemyPose
+├── EnemyBrain.ts       Máquina de estados por inimigo + seguimento de caminho
+└── GridPathfinder.ts   A* (etapa 2)
+```
+
+**Máquina de estados** (`EnemyBrain`):
+
+| De | Para | Condição |
+|---|---|---|
+| `idle` | `chase` | Player dentro de `perceptionRadius` **e** com linha de visão (`sweepSphere` na altura dos olhos, conferida a cada 0,25 s), **ou** o inimigo levou dano |
+| `chase` | `attack` | Distância ≤ `attackRange + raio do Player` e cooldown zerado |
+| `attack` | `chase` | Preparação (`windup`) → golpe via `combat.attack()` → recuperação de 0,25 s |
+| `chase`/`attack` | `idle` | Player morto ou além de `loseRadius` (histerese: `loseRadius` > `perceptionRadius`) |
+| qualquer | `dead` | HP = 0: sem movimento, sem novos ataques; uma preparação em curso é abortada |
+
+**Perseguição:**
+- O caminho é recalculado a cada 0,4 s, ou quando o Player troca de célula (mínimo de 0,15 s entre recálculos).
+- Se há passagem livre para o colisor até o Player, vai direto, sem A*. Senão usa o A* da etapa 2 e suaviza o caminho, pulando waypoints com passagem livre (amostras de `canOccupy` com o raio do inimigo).
+- O último ponto do caminho é a posição real do Player.
+- Movimento com `canOccupy` e deslizamento por eixo ao bater em quinas. Se ficar preso, recalcula no frame seguinte.
+- Giro limitado por `turnSpeed`. O golpe sai na direção em que o corpo terminou a preparação, então dá para esquivar para o lado durante a preparação.
+
+**Golpe:** `MeleeAttack` com `attackerId` do inimigo, origem na base, `range = attackRange` e `arcRadians = attackArc`. O CombatManager decide acerto, facção e dano. O cooldown pertence ao próprio inimigo (fecha a pendência da seção 18.3) e é iniciado no golpe, aceito ou não, para que uma recusa não vire tentativa a cada frame.
+
+**Valores provisórios**, definidos em `ZOMBIE_AI` e `SLIME_AI` (ajustáveis sem tocar na lógica):
+
+| | Zumbi | Slime |
+|---|---|---|
+| Percepção / desistência | 8 / 12 | 6 / 12 |
+| Linha de visão para perceber | sim | sim |
+| Velocidade / giro | 1,6 u/s / 4 rad/s | 2,2 u/s / 6 rad/s |
+| Alcance / arco | 1,2 / 90° | 0,9 / 90° |
+| Dano / preparação / cooldown | 10 / 0,45 s / 1,2 s | 6 / 0,35 s / 1,0 s |
+
+Referência: o Player anda a 4 u/s (6,4 u/s correndo), então consegue fugir dos dois.
+
+**Ligação com o resto do jogo**, sem alteração de contratos:
+- `EntitiesManagerOptions` ganhou `target?: AITarget` (`Pick<Damageable, "id" | "isAlive" | "collider" | "getPosition">`) e `combat?: CombatSystem`. O Player satisfaz `AITarget`, e Entities não importa sua classe.
+- `src/ui/composeApp.ts` cria o Player antes do return e passa `target: player, combat` ao `EntitiesManager`.
+- Por andar, `spawn(map)` cria um `GridPathfinder` e um `EnemyBrain` por inimigo. `reset()` descarta mapa, pathfinder e cérebros.
+- Por frame, o gerenciador lê `target.getPosition()` uma única vez, monta o contexto compartilhado e chama `brain.update` antes de `enemy.update`. Inimigos mortos são removidos do Combat (`unregisterTarget`) junto com o `entity:died`.
+- Pausa: o Core não chama `update` fora de `playing`. Na vista elevada os inimigos continuam ativos (ARCHITECTURE §17) e podem atacar o Player.
+- `EnemyBody` é a interface que o cérebro controla, implementada por `Enemy` com `worldPosition` (referência interna), `heading` e `setPose`. Isso permite testar a IA com objetos simples.
+- `EnemyModel.animate(time, pose)` recebe `gait` (0 parado … 1 andando) e `attack` (preparação 0..1, golpe 1):
+  - **Zumbi:** passada proporcional, braços erguidos na preparação, tronco e braços descendo no golpe, boca aberta.
+  - **Slime:** pulinhos curtos parado e completos perseguindo; comprime na preparação e dá um bote no golpe.
+
+**Desempenho:**
+- Recálculos escalonados entre inimigos (`stagger`).
+- Linha de visão limitada a 4 vezes por segundo.
+- Pose e vetores de trabalho reaproveitados.
+- Uma cópia de posição do alvo por frame, compartilhada.
+- Nenhum timer ou loop próprio.
+
+**Teste de navegador:** o substituto de Combat em `tests/browser.html` passou a contar só ataques do Player, porque a IA também usa o Combat injetado. É uma mudança de uma linha em arquivo do Core, necessária para manter o critério "vista elevada bloqueia ataques do Player".
+
+Testes: `tests/enemy-ai.test.mjs` (6 casos):
+- Percepção e permanência parado.
+- Linha de visão bloqueada e reação a dano.
+- Navegação na sala fixa sem entrar no cenário até o alcance.
+- Preparação, golpe pelo CombatManager e cooldown.
+- Desistência por morte ou distância, e inimigo morto inerte.
+- Integração no `EntitiesManager` com Combat real, desregistro e limpeza do andar.
+
 ## Estado da integração atual
 
 A aplicação oficial usa `src/ui/composeApp.ts`, UI React/MUI, Player em primeira pessoa e `src/world/FixedWorld.ts`. Entities está integrado à aplicação com `counts: { zombies: 1, slimes: 1 }`: um zumbi e um slime animados por andar, recriados no reinício e na troca de andar. A tecla K não está habilitada na composição oficial. CombatSystem e IA de combate continuam pendentes. Os arquivos `composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. O teste de World passou a `tests/fixed-world.test.mjs`; o teste de navegador agora cobre o fluxo oficial com Player real e React.

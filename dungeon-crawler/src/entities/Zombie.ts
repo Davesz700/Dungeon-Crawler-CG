@@ -1,9 +1,24 @@
+import type { EnemyAIProfile } from "./ai/EnemyAIProfile.ts";
 import { Enemy } from "./Enemy.ts";
 import { createZombieModel, ZOMBIE_HEIGHT } from "./models/createZombieModel.ts";
+
+/** Perseguidor lento e resistente, de golpe forte e preparação longa. */
+export const ZOMBIE_AI: EnemyAIProfile = {
+  perceptionRadius: 8,
+  loseRadius: 12,
+  requiresLineOfSight: true,
+  speed: 1.6,
+  turnSpeed: 4,
+  attackRange: 1.2,
+  attackArc: Math.PI / 2,
+  damage: 10,
+  windup: 0.45,
+  cooldown: 1.2,
+};
 
 /** Inimigo lento e resistente. Valores provisórios até o balanceamento (ARCHITECTURE §14). */
 export class Zombie extends Enemy {
   constructor(id: string) {
-    super(id, { maxHp: 60, collider: { radius: 0.35, height: ZOMBIE_HEIGHT } }, createZombieModel());
+    super(id, { maxHp: 60, collider: { radius: 0.35, height: ZOMBIE_HEIGHT }, ai: ZOMBIE_AI }, createZombieModel());
   }
 }

@@ -32,15 +32,17 @@ export function composeApp(uiHost: HTMLElement, options: AppIntegrationOptions =
     const createCombat = options.createCombat ?? ((received, query) => new CombatManager(received.events, query));
     const combat = createCombat(services, worldQuery);
     let floor = 1;
+    const player = new Player({
+      camera, scene, input, collision, events, combat,
+      pointerElement: renderer.domElement,
+    });
     return {
       world,
       lighting: world,
       combat,
-      player: new Player({
-        camera, scene, input, collision, events, combat,
-        pointerElement: renderer.domElement,
-      }),
-      enemies: new EntitiesManager(scene, events, { counts: { zombies: 1, slimes: 1 } }),
+      player,
+      // A IA lê o Player pela interface Damageable e ataca pelo mesmo Combat.
+      enemies: new EntitiesManager(scene, events, { counts: { zombies: 1, slimes: 1 }, target: player, combat }),
       progression: {
         getCurrentFloor: () => floor,
         advanceFloor: () => { floor++; },

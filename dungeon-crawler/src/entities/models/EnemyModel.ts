@@ -1,4 +1,5 @@
 import { Color, Mesh, MeshStandardMaterial, type Object3D } from "three";
+import type { EnemyPose } from "../ai/EnemyAIProfile.ts";
 
 /**
  * Representação visual de um inimigo. A origem de `root` fica na base do cilindro
@@ -6,8 +7,11 @@ import { Color, Mesh, MeshStandardMaterial, type Object3D } from "three";
  */
 export interface EnemyModel {
   readonly root: Object3D;
-  /** Pose procedural a partir do tempo acumulado, em segundos. */
-  animate(time: number): void;
+  /**
+   * Pose procedural a partir do tempo acumulado, em segundos, e da pose pedida
+   * pela IA: `gait` (0 parado … 1 andando) e `attack` (0 sem ataque, 0..1 preparação, 1 golpe).
+   */
+  animate(time: number, pose: EnemyPose): void;
   /** 0 = cor original, 1 = brilho máximo de dano. */
   setHitFlash(intensity: number): void;
 }

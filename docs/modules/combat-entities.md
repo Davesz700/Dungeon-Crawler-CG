@@ -170,6 +170,18 @@ Testes: `tests/enemy-textures.test.mjs` (8 casos):
 
 Verificação visual (Chrome headless, capturas locais em `docs/entrega-04/img/`): com e sem textura, xadrez UV, cada luz isolada e a partida real. Na partida, o slime perseguiu e golpeou o Player (Vida 120 → 114) após o Player se aproximar.
 
+### Etapa 5 — Demonstração das coordenadas UV
+
+- **No jogo:** abrir a aplicação com `?uv-checker` na URL (ex.: `http://localhost:5173/?uv-checker`). `composeApp` repassa a flag ao `EntitiesManager` e todas as peças texturizadas passam a usar `uv-checker.png`, sem tinta e sem relevo.
+  - Quadrados de mesmo tamanho em todas as peças comprovam a densidade uniforme.
+  - O gradiente vermelho/verde mostra a orientação de U/V.
+  - Sem a flag, a aplicação não muda.
+  - A vista elevada (**C**) e o painel de luzes permitem observar o padrão sob cada luz.
+- **Figuras para o relatório:** `node scripts/textures/export-uv-layouts.mjs [pasta]` gera, para peças reais (tronco e coxa do zumbi em Box, braço em Cylinder, corpo do slime em Sphere), uma imagem com as UVs padrão do Three.js à esquerda e as UVs em escala de mundo à direita.
+  - Cada grupo de faces aparece lado a lado na mesma escala.
+  - Linhas cinza marcam onde a textura recomeça.
+  - Saída padrão: `docs/entrega-04/uv/`, local e ignorada pelo Git, como as capturas.
+
 ## Estado da integração atual
 
 A aplicação oficial usa `src/ui/composeApp.ts`, UI React/MUI, Player em primeira pessoa e `src/world/FixedWorld.ts`. Entities está integrado à aplicação com `counts: { zombies: 1, slimes: 1 }`: um zumbi e um slime animados por andar, recriados no reinício e na troca de andar. A tecla K não está habilitada na composição oficial. CombatSystem e IA de combate continuam pendentes. Os arquivos `composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. O teste de World passou a `tests/fixed-world.test.mjs`; o teste de navegador agora cobre o fluxo oficial com Player real e React.

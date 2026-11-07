@@ -42,7 +42,11 @@ export function composeApp(uiHost: HTMLElement, options: AppIntegrationOptions =
       combat,
       player,
       // A IA lê o Player pela interface Damageable e ataca pelo mesmo Combat.
-      enemies: new EntitiesManager(scene, events, { counts: { zombies: 1, slimes: 1 }, target: player, combat }),
+      // `?uv-checker` na URL troca as texturas dos inimigos pelo padrão de inspeção UV.
+      enemies: new EntitiesManager(scene, events, {
+        counts: { zombies: 1, slimes: 1 }, target: player, combat,
+        uvChecker: new URLSearchParams(window.location.search).has("uv-checker"),
+      }),
       progression: {
         getCurrentFloor: () => floor,
         advanceFloor: () => { floor++; },

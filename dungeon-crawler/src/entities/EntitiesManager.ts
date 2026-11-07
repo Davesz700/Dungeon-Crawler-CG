@@ -8,6 +8,7 @@ import type { WorldMap } from "../contracts/world";
 import { type AIContext, type AITargetSnapshot, EnemyBrain, type EnemyAIState } from "./ai/EnemyBrain.ts";
 import { GridPathfinder } from "./ai/GridPathfinder.ts";
 import type { Enemy } from "./Enemy.ts";
+import { EnemyTextureLibrary } from "./models/EnemyTextures.ts";
 import { Slime } from "./Slime.ts";
 import { Zombie } from "./Zombie.ts";
 
@@ -21,6 +22,13 @@ export interface EntitiesManagerOptions {
   target?: AITarget;
   /** Usado pelos ataques dos inimigos e para desregistrar mortos. */
   combat?: CombatSystem;
+  /**
+   * Inspeção de UV: substitui as texturas dos inimigos pelo padrão xadrez.
+   * Ignorado se `textures` for informado.
+   */
+  uvChecker?: boolean;
+  /** Biblioteca injetada (testes); sem ela o gerenciador cria e descarta a sua. */
+  textures?: EnemyTextureLibrary;
   /**
    * Somente para testes manuais: a tecla `KeyK` aplica dano a todos os inimigos vivos.
    * Não é habilitado na composição oficial.
@@ -60,6 +68,8 @@ export class EntitiesManager implements EntitiesModule {
   private readonly counts?: Readonly<{ zombies: number; slimes: number }>;
   private readonly target?: AITarget;
   private readonly combat?: CombatSystem;
+  private readonly textures: EnemyTextureLibrary;
+  private readonly ownsTextures: boolean;
   /** Grupo próprio do módulo: limpar o andar = esvaziar este grupo. */
   private readonly root = new Group();
   private slots: Slot[] = [];
@@ -75,6 +85,9 @@ export class EntitiesManager implements EntitiesModule {
     this.debugInput = options.debugInput;
     this.target = options.target;
     this.combat = options.combat;
+    this.ownsTextures = !options.textures;
+    // Carregamento sob demanda no primeiro spawn; reaproveitada entre andares.
+    this.textures = options.textures ?? new EnemyTextureLibrary({ uvChecker: options.uvChecker });
     if (options.counts) {
       const { zombies, slimes } = options.counts;
       if (![zombies, slimes].every((count) => Number.isSafeInteger(count) && count >= 0)) {
@@ -105,7 +118,8 @@ export class EntitiesManager implements EntitiesModule {
     const playerSpawn = map.getSpawnPoint();
     const total = Math.min(slimes + zombies, cells.length);
     for (let i = 0; i < total; i++) {
-      const enemy = i < zombies ? new Zombie(`zombie-${this.nextId++}`) : new Slime(`slime-${this.nextId++}`);
+      const enemy = i < zombies ? new Zombie(`zombie-${this.nextId++}`, this.textures)
+        : new Slime(`slime-${this.nextId++}`, this.textures);
       if (!map.canOccupy(cells[i], enemy.collider.radius)) {
         enemy.dispose();
         continue;
@@ -159,6 +173,7 @@ export class EntitiesManager implements EntitiesModule {
 
   dispose(): void {
     this.reset();
+    if (this.ownsTextures) this.textures.dispose();
     this.root.removeFromParent();
   }
 

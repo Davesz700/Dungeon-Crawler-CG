@@ -2,7 +2,8 @@ import {
   BoxGeometry, type BufferGeometry, CylinderGeometry, Group, type Material,
   Mesh, MeshStandardMaterial, type Object3D, SphereGeometry,
 } from "three";
-import { createHitFlash, type EnemyModel } from "./EnemyModel.ts";
+import { createHitFlash, type EnemyModel, prepareUVs, withTexture } from "./EnemyModel.ts";
+import type { EnemyTextures } from "./EnemyTextures.ts";
 
 /** Altura total aproximada do zumbi, em unidades de mundo. */
 export const ZOMBIE_HEIGHT = 1.9;
@@ -11,7 +12,7 @@ const ARM_FORWARD = -1.35; // braços estendidos para frente (+Z), ombro girando
 const HIP_HEIGHT = 0.9;
 
 function part(geometry: BufferGeometry, material: Material, x = 0, y = 0, z = 0): Mesh {
-  const mesh = new Mesh(geometry, material);
+  const mesh = new Mesh(prepareUVs(geometry, material), material);
   mesh.position.set(x, y, z);
   return mesh;
 }
@@ -27,12 +28,19 @@ function pivot(x: number, y: number, z: number, ...children: Object3D[]): Group 
 /**
  * Zumbi montado só com primitivas em hierarquia:
  * root → body → { pelvis, legs[hip → knee], torso[waist → shoulders → elbows, neck → head → jaw] }.
+ *
+ * Com `textures`, pele usa zombie-skin (cor + relevo) e roupas usam zombie-cloth tingido
+ * pela cor do material; sem elas (testes em Node), mantém as cores sólidas.
  */
-export function createZombieModel(): EnemyModel {
-  const skin = new MeshStandardMaterial({ color: "#7d9a5c", roughness: 0.85 });
-  const darkSkin = new MeshStandardMaterial({ color: "#5d7a45", roughness: 0.9 });
-  const shirt = new MeshStandardMaterial({ color: "#4d5c70", roughness: 0.95 });
-  const pants = new MeshStandardMaterial({ color: "#3d3327", roughness: 1 });
+export function createZombieModel(textures?: EnemyTextures): EnemyModel {
+  const skin = withTexture(new MeshStandardMaterial({ color: "#7d9a5c", roughness: 0.85 }), textures, "zombieSkin",
+    { tint: "#ffffff", repeatsPerUnit: 2, bumpScale: 1.5 });
+  const darkSkin = withTexture(new MeshStandardMaterial({ color: "#5d7a45", roughness: 0.9 }), textures, "zombieSkin",
+    { tint: "#a9b49a", repeatsPerUnit: 2, bumpScale: 1.5 });
+  const shirt = withTexture(new MeshStandardMaterial({ color: "#4d5c70", roughness: 0.95 }), textures, "zombieCloth",
+    { tint: "#647896", repeatsPerUnit: 3, bumpScale: 1 });
+  const pants = withTexture(new MeshStandardMaterial({ color: "#3d3327", roughness: 1 }), textures, "zombieCloth",
+    { tint: "#58483a", repeatsPerUnit: 3, bumpScale: 1 });
   const wound = new MeshStandardMaterial({ color: "#5c1515", roughness: 0.6 });
   const hair = new MeshStandardMaterial({ color: "#1f1c18", roughness: 1 });
   const eye = new MeshStandardMaterial({ color: "#e6ff6a", emissive: "#c8ff3a", emissiveIntensity: 1.2 });

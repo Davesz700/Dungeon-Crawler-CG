@@ -112,6 +112,64 @@ Testes: `tests/enemy-ai.test.mjs` (6 casos):
 - Desistência por morte ou distância, e inimigo morto inerte.
 - Integração no `EntitiesManager` com Combat real, desregistro e limpeza do andar.
 
+### Etapa 4 — Texturas dos inimigos
+
+**Imagens** (`public/textures/enemies/`, PNG 256 × 256, servidas pelo Vite e copiadas para `dist/` no build):
+
+| Arquivo | Uso | Conteúdo |
+|---|---|---|
+| `zombie-skin.png` | Pele do zumbi (cor + relevo) | Verde doentio manchado, hematomas arroxeados, veias e poros |
+| `zombie-cloth.png` | Camisa e calça do zumbi, tingidas pelo material | Trama de tecido clara com manchas de sujeira |
+| `slime-gel.png` | Corpo do slime (cor + relevo) | Membranas celulares, bolhas e variação de densidade |
+| `uv-checker.png` | Inspeção de UV (etapa 5) | Xadrez 8 × 8; vermelho cresce com U, verde com V; origem branca, canto U = 1 amarelo |
+
+As imagens são **procedurais e reproduzíveis**: `node scripts/textures/generate-enemy-textures.mjs` as recria a partir de ruído de valor (fBm) e Worley **periódicos**, sem imagens de terceiros, sem dependências e sem problema de licença. O script usa um codificador PNG mínimo (`scripts/textures/png.mjs`, `zlib` nativo). Por serem periódicas, as bordas continuam umas nas outras, o que permite `RepeatWrapping` sem emenda.
+
+**Código:**
+
+```text
+src/entities/models/
+├── EnemyTextures.ts   EnemyTextureLibrary: carrega cada imagem uma vez, configura e libera
+├── uvMapping.ts       applyWorldUVs: UV em escala de mundo para Box, Cylinder e Sphere
+└── EnemyModel.ts      withTexture (aplica mapa, tinta e relevo) e prepareUVs (reescreve UVs)
+```
+
+- **Biblioteca** (`EnemyTextureLibrary`):
+  - Criada pelo `EntitiesManager` e compartilhada por todos os inimigos e andares. Carrega sob demanda com `TextureLoader` e mantém um cache por arquivo e espaço de cor.
+  - Configuração: mapas de cor em `SRGBColorSpace`, relevo em `NoColorSpace`, `RepeatWrapping` e anisotropia 4 (o renderer limita ao máximo da GPU).
+  - Sem DOM (testes em Node), o carregador é `null` e os modelos ficam com as cores sólidas de antes.
+- **Propriedade dos recursos:** materiais continuam por instância (o flash de dano altera `emissive`) e são descartados com o inimigo. Texturas são compartilhadas e `material.dispose()` não as libera. Por isso pertencem à biblioteca e saem só em `EntitiesManager.dispose()`, sem recarregar na troca de andar.
+- **Mapeamento UV** (`applyWorldUVs`): as UVs padrão das primitivas são normalizadas em [0, 1] por face, então uma caixa de 0,1 × 0,45 esticaria a textura. As UVs são reescritas em **unidades de mundo × repetições por unidade**:
+  - **Box:** projeção planar pelo eixo dominante da normal de cada face.
+  - **Cylinder:** lateral com U = comprimento do arco e V = altura; tampas com projeção XZ.
+  - **Sphere:** U = ângulo × raio e V = ângulo polar × raio. A convergência nos polos é inerente à parametrização e foi aceita no corpo do slime.
+  
+  Resultado: densidade de texels igual em todas as peças, sem distorção.
+- **Materiais:**
+
+  | Peça | Textura | Repetições/u | Tinta | Relevo |
+  |---|---|---|---|---|
+  | Pele | skin | 2 | `#ffffff` | 1,5 |
+  | Pele escura (mãos, pés, mandíbula) | skin | 2 | `#a9b49a` | 1,5 |
+  | Camisa | cloth | 3 | `#647896` | 1 |
+  | Calça | cloth | 3 | `#58483a` | 1 |
+  | Corpo do slime (`MeshPhysicalMaterial` translúcido com clearcoat) | gel | 1,5 | `#d4f5d8` | 2 |
+
+  Olhos, ferida, cabelo, boca e núcleo permanecem sem textura (cor e emissivo).
+- **Iluminação:** todos os materiais texturizados seguem PBR (`MeshStandardMaterial`/`MeshPhysicalMaterial`), então reagem às três luzes da entrega anterior. O relevo (`bumpMap` da própria imagem) evidencia a direção da luz. Os olhos emissivos continuam visíveis com as luzes apagadas.
+
+Testes: `tests/enemy-textures.test.mjs` (8 casos):
+- PNGs presentes e válidos.
+- Densidade de UV em Box, Cylinder e Sphere.
+- Cache, espaço de cor, repetição e liberação da biblioteca.
+- Cores sólidas sem DOM.
+- Três texturas diferentes compartilhadas entre instâncias, com materiais por instância.
+- Modo xadrez sem relevo.
+- Reaproveitamento entre andares sem recarregar.
+- Materiais PBR.
+
+Verificação visual (Chrome headless, capturas locais em `docs/entrega-04/img/`): com e sem textura, xadrez UV, cada luz isolada e a partida real. Na partida, o slime perseguiu e golpeou o Player (Vida 120 → 114) após o Player se aproximar.
+
 ## Estado da integração atual
 
 A aplicação oficial usa `src/ui/composeApp.ts`, UI React/MUI, Player em primeira pessoa e `src/world/FixedWorld.ts`. Entities está integrado à aplicação com `counts: { zombies: 1, slimes: 1 }`: um zumbi e um slime animados por andar, recriados no reinício e na troca de andar. A tecla K não está habilitada na composição oficial. CombatSystem e IA de combate continuam pendentes. Os arquivos `composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. O teste de World passou a `tests/fixed-world.test.mjs`; o teste de navegador agora cobre o fluxo oficial com Player real e React.

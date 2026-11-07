@@ -1,5 +1,9 @@
-import { Color, Mesh, MeshStandardMaterial, type Object3D } from "three";
+import {
+  type BufferGeometry, Color, type ColorRepresentation, type Material, Mesh, MeshStandardMaterial, type Object3D,
+} from "three";
 import type { EnemyPose } from "../ai/EnemyAIProfile.ts";
+import type { EnemyTextureId, EnemyTextures } from "./EnemyTextures.ts";
+import { applyWorldUVs } from "./uvMapping.ts";
 
 /**
  * Representação visual de um inimigo. A origem de `root` fica na base do cilindro
@@ -17,6 +21,42 @@ export interface EnemyModel {
 }
 
 const HIT_COLOR = new Color("#ff3b2f");
+
+export interface TextureOptions {
+  /** Cor que multiplica a textura (permite reaproveitar uma imagem em peças diferentes). */
+  readonly tint: ColorRepresentation;
+  /** Repetições da textura por unidade de mundo (ver uvMapping.ts). */
+  readonly repeatsPerUnit: number;
+  /** Intensidade do relevo a partir da própria imagem; 0 desliga. */
+  readonly bumpScale?: number;
+}
+
+/**
+ * Aplica a textura `id` ao material, se disponível; senão devolve o material intacto
+ * (cores sólidas). Marca o material para que `prepareUVs` reescreva as UVs das peças.
+ */
+export function withTexture<M extends MeshStandardMaterial>(
+  material: M, textures: EnemyTextures | undefined, id: EnemyTextureId, options: TextureOptions,
+): M {
+  const map = textures?.color(id) ?? null;
+  if (!map) return material;
+  material.map = map;
+  // No xadrez de inspeção a tinta esconderia o padrão: cor neutra.
+  material.color.set(textures?.uvChecker ? "#ffffff" : options.tint);
+  const bump = options.bumpScale ? textures?.bump(id) ?? null : null;
+  if (bump) {
+    material.bumpMap = bump;
+    material.bumpScale = options.bumpScale ?? 0;
+  }
+  material.userData.uvRepeatsPerUnit = options.repeatsPerUnit;
+  return material;
+}
+
+/** Reescreve as UVs da geometria em escala de mundo quando o material é texturizado. */
+export function prepareUVs(geometry: BufferGeometry, material: Material): BufferGeometry {
+  const repeats = material.userData.uvRepeatsPerUnit;
+  return typeof repeats === "number" ? applyWorldUVs(geometry, repeats) : geometry;
+}
 
 /** Guarda o emissive original de cada material para interpolar o brilho de dano. */
 export function createHitFlash(root: Object3D): (intensity: number) => void {

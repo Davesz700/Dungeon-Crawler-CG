@@ -1,5 +1,6 @@
 import type { EnemyAIProfile } from "./ai/EnemyAIProfile.ts";
 import { Enemy } from "./Enemy.ts";
+import type { EnemyTextures } from "./models/EnemyTextures.ts";
 import { createSlimeModel } from "./models/createSlimeModel.ts";
 
 /** Ágil e frágil: percebe menos, anda mais rápido e golpeia com pouco dano. */
@@ -18,7 +19,7 @@ export const SLIME_AI: EnemyAIProfile = {
 
 /** Inimigo fraco e baixo. Valores provisórios até o balanceamento (ARCHITECTURE §14). */
 export class Slime extends Enemy {
-  constructor(id: string) {
-    super(id, { maxHp: 30, collider: { radius: 0.45, height: 0.7 }, ai: SLIME_AI }, createSlimeModel());
+  constructor(id: string, textures?: EnemyTextures) {
+    super(id, { maxHp: 30, collider: { radius: 0.45, height: 0.7 }, ai: SLIME_AI }, createSlimeModel(textures));
   }
 }

@@ -30,6 +30,20 @@ Limitações conhecidas:
 
 Testes: `tests/combat.test.mjs` (8 casos: arco e alcance, facções, autoacerto, validações, imutabilidade da requisição, primeiro impacto, parede, distância máxima, atacante morto e reset).
 
+### Etapa 2 — Navegação em grade (`src/entities/ai/GridPathfinder.ts`)
+
+A* puro, sem Three.js, sobre a grade XZ do World (ARCHITECTURE §4). Recebe qualquer objeto com `width`, `height` e `isWalkable(x, z)`, e `WorldMap` já satisfaz isso. Portanto funciona com `FixedWorld` e com o World procedural sem conhecer suas classes.
+
+- 8 direções (custos 1 e √2), heurística octil (admissível) e **sem cortar quinas**: uma diagonal exige as duas células ortogonais livres, para o colisor não raspar na quina da parede.
+- `findPath(start, goal)` retorna as células de ponta a ponta, ou `null` se o destino for inalcançável ou estiver bloqueado.
+- **Desempenho:**
+  - A caminhabilidade é copiada uma vez para `Uint8Array`.
+  - `gScore`, `fScore`, pais e heap binário ficam em typed arrays alocados no construtor.
+  - Um contador de geração marca células abertas e fechadas, então não é preciso limpar buffers entre buscas.
+  - Uma instância por andar, criada em `spawn(map)` e descartada no `reset()`; nenhuma referência ao mapa antigo sobrevive.
+
+Testes: `tests/pathfinder.test.mjs` (6 casos: linha reta e diagonal, porta de corredor entre salas, quina diagonal proibida, destino inalcançável ou bloqueado, custo mínimo com buffers reaproveitados, e a sala fixa real do spawn até a saída).
+
 ## Estado da integração atual
 
 A aplicação oficial usa `src/ui/composeApp.ts`, UI React/MUI, Player em primeira pessoa e `src/world/FixedWorld.ts`. Entities está integrado à aplicação com `counts: { zombies: 1, slimes: 1 }`: um zumbi e um slime animados por andar, recriados no reinício e na troca de andar. A tecla K não está habilitada na composição oficial. CombatSystem e IA de combate continuam pendentes. Os arquivos `composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. O teste de World passou a `tests/fixed-world.test.mjs`; o teste de navegador agora cobre o fluxo oficial com Player real e React.

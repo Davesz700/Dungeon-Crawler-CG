@@ -6,6 +6,30 @@
 
 Este documento registra o que o módulo entrega, como ele é montado por dentro e como o Core deve integrá-lo. Ele é atualizado a cada etapa.
 
+## Entrega 04 — Combat, IA dos inimigos e texturas
+
+**Branch:** `feat/entrega-04-enemy-ai-textures`. Foco pedido pelo PO: IA dos inimigos. A parte de texturas desta entrega que cabe ao módulo é a dos personagens inimigos. Texturas de cenário pertencem a World.
+
+### Etapa 1 — CombatSystem (`src/combat/CombatManager.ts`)
+
+`CombatManager` implementa `CombatSystem` sem alterar contratos. Ele é construído com `EventBus` e `CombatWorldQuery`; a composição oficial passa a usá-lo quando nenhuma fábrica `createCombat` é informada.
+
+- **Registro:** `Map<id, Damageable>`. O atacante precisa estar registrado e vivo, senão `attacker-unavailable`. Alvos mortos são ignorados, então desregistrar mortos é opcional.
+- **Validação:** origem e direção finitas; direção não nula, normalizada numa cópia, sem alterar a requisição; dano, alcance, velocidade, raio e distância maiores que 0; arco em (0, 2π]. Fora disso, `invalid-request`.
+- **Melee:** setor horizontal no plano XZ. O alvo é atingido se a distância até a borda do cilindro for ≤ `range` e o ângulo até o centro for ≤ `arc/2`, com folga de `asin(raio/distância)`. A altura da origem precisa estar entre a base e o topo do alvo, com tolerância igual ao alcance. Todos os adversários válidos recebem dano uma vez.
+- **Projétil:** recebe o ID `projectile-N` e avança em `update(dt)`. A cada passo, compara o segmento inteiro com `sweepSphere` do World e com uma interseção analítica segmento × cilindro (círculo de raio `alvo + projétil` no plano XZ, conferindo a altura no ponto de entrada). Vence o impacto mais próximo. Termina com `entity-hit`, `world-hit` ou `max-distance`. A facção é guardada no disparo: o projétil continua válido se o atacante morrer.
+- **Eventos:** `combat:hit` e `combat:projectile-ended` vão para uma fila e são publicados depois que todos os danos da operação foram aplicados, com cópias de `Vector3`.
+- **Ciclo de vida:** `reset()` limpa projéteis, registros e fila; `dispose()` faz o mesmo.
+- **Desempenho:** o laço de projéteis reaproveita um `Vector3` de trabalho. Melee percorre os alvos uma vez.
+
+Integração: `src/ui/composeApp.ts` usa `options.createCombat ?? new CombatManager(events, worldQuery)`. Foi a única mudança fora de `src/combat/` e `src/entities/` nesta etapa, no ponto de integração documentado no README. O teste de navegador continua injetando seu substituto.
+
+Limitações conhecidas:
+- O projétil ainda não tem representação visual (Player só anima o cajado).
+- A altura no teste segmento × cilindro é conferida apenas no ponto de entrada.
+
+Testes: `tests/combat.test.mjs` (8 casos: arco e alcance, facções, autoacerto, validações, imutabilidade da requisição, primeiro impacto, parede, distância máxima, atacante morto e reset).
+
 ## Estado da integração atual
 
 A aplicação oficial usa `src/ui/composeApp.ts`, UI React/MUI, Player em primeira pessoa e `src/world/FixedWorld.ts`. Entities está integrado à aplicação com `counts: { zombies: 1, slimes: 1 }`: um zumbi e um slime animados por andar, recriados no reinício e na troca de andar. A tecla K não está habilitada na composição oficial. CombatSystem e IA de combate continuam pendentes. Os arquivos `composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. O teste de World passou a `tests/fixed-world.test.mjs`; o teste de navegador agora cobre o fluxo oficial com Player real e React.

@@ -1,6 +1,7 @@
 import { Color } from "three";
 import type { ComposeModules, GameServices } from "../core/GameModules";
 import type { CombatSystem } from "../contracts/combat";
+import { CombatManager } from "../combat/CombatManager";
 import { FixedWorld } from "../world/FixedWorld";
 import { EntitiesManager } from "../entities/EntitiesManager";
 import { Player } from "../player/Player";
@@ -8,7 +9,10 @@ import type { CombatWorldQuery, WorldCollision } from "../contracts/world";
 import { GameUI } from "./GameUI";
 
 export interface AppIntegrationOptions {
-  /** Constrói Combat uma vez; não consultar o mapa antes de generate(). */
+  /**
+   * Constrói Combat uma vez; não consultar o mapa antes de generate().
+   * Sem fábrica, usa o CombatManager do módulo Combat.
+   */
   createCombat?: (services: GameServices, worldQuery: CombatWorldQuery) => CombatSystem;
 }
 
@@ -25,7 +29,8 @@ export function composeApp(uiHost: HTMLElement, options: AppIntegrationOptions =
     const worldQuery: CombatWorldQuery = {
       sweepSphere: (from, to, radius) => world.getMap().sweepSphere(from, to, radius),
     };
-    const combat = options.createCombat?.(services, worldQuery);
+    const createCombat = options.createCombat ?? ((received, query) => new CombatManager(received.events, query));
+    const combat = createCombat(services, worldQuery);
     let floor = 1;
     return {
       world,

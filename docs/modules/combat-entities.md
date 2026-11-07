@@ -1,10 +1,32 @@
 # Módulo Combat & Entities
 
-**Branch:** `feat/combat-entities`
-**Diretórios:** `dungeon-crawler/src/entities/` (implementado), `dungeon-crawler/src/combat/` (pendente)
-**Referências:** [ARCHITECTURE.md](../../ARCHITECTURE.md) §5, §6, §8 e §16; contratos em `src/contracts/entity.ts`, `entities.ts` e `combat.ts`.
+**Branches:** `feat/combat-entities` (Fase 1) e `feat/entrega-04-enemy-ai-textures` (Entrega 04)
+**Diretórios:** `dungeon-crawler/src/entities/` e `dungeon-crawler/src/combat/` (implementados); `dungeon-crawler/scripts/textures/` e `dungeon-crawler/public/textures/enemies/` (texturas)
+**Referências:** [ARCHITECTURE.md](../../ARCHITECTURE.md) §5, §6, §8, §16, §17 e §18.3; contratos em `src/contracts/entity.ts`, `entities.ts` e `combat.ts`.
 
-Este documento registra o que o módulo entrega, como ele é montado por dentro e como o Core deve integrá-lo. Ele é atualizado a cada etapa.
+Este documento registra o que o módulo entrega, como ele é montado por dentro e como o Core deve integrá-lo. Ele é atualizado a cada etapa. A seção da Entrega 04 descreve o estado atual; as seções seguintes são o registro histórico da Fase 1.
+
+## Estrutura atual
+
+```text
+src/combat/
+└── CombatManager.ts         CombatSystem: melee, projéteis, eventos combat:*
+src/entities/
+├── EntitiesManager.ts       EntitiesModule: spawn, IA, mortes, texturas, limpeza
+├── Enemy.ts                 Base: Damageable + EnemyBody (HP, posição, pose)
+├── Zombie.ts / Slime.ts     Stats, perfil de IA (ZOMBIE_AI/SLIME_AI) e modelo
+├── ai/
+│   ├── EnemyAIProfile.ts    Parâmetros de comportamento e EnemyPose
+│   ├── EnemyBrain.ts        Máquina de estados e seguimento de caminho
+│   └── GridPathfinder.ts    A* na grade do World
+└── models/
+    ├── EnemyModel.ts        Interface do modelo, flash, dispose, withTexture/prepareUVs
+    ├── EnemyTextures.ts     Biblioteca de texturas compartilhada
+    ├── uvMapping.ts         UVs em escala de mundo
+    ├── createZombieModel.ts
+    └── createSlimeModel.ts
+scripts/textures/            png.mjs, generate-enemy-textures.mjs, export-uv-layouts.mjs
+```
 
 ## Entrega 04 — Combat, IA dos inimigos e texturas
 
@@ -182,9 +204,51 @@ Verificação visual (Chrome headless, capturas locais em `docs/entrega-04/img/`
   - Linhas cinza marcam onde a textura recomeça.
   - Saída padrão: `docs/entrega-04/uv/`, local e ignorada pelo Git, como as capturas.
 
+### Etapa 6 — Integração, verificação e pendências
+
+Verificação final da branch (Node 24.14.1, Windows):
+
+| Comando | Resultado |
+|---|---|
+| `npm test` | 54 testes passando (26 anteriores + 8 Combat + 6 pathfinder + 6 IA + 8 texturas) |
+| `npm run typecheck` | sem erros |
+| `npm run build` | ok, com os mesmos avisos de antes (`use client` do MUI e chunk > 500 kB) |
+| `npm run test:browser` | PASS. Em uma das execuções, a limpeza do perfil temporário do Chrome falhou no Windows (`lockfile`) antes do teste começar, e a nova execução passou. Isso é do script do Core, não desta entrega |
+
+Teste manual sugerido para a PR:
+1. `npm run dev` e iniciar como Guerreiro. Andar em direção ao slime (à direita do spawn): ele acorda, pula até o Player, comprime (preparação) e dá o bote. A HUD perde 6 de vida por golpe.
+2. Recuar correndo (Shift): o slime não acompanha a 6,4 u/s. Além de 12 u, desiste.
+3. Atacar o zumbi com a espada: ele pisca, acorda mesmo de costas e persegue contornando caixotes. Morre no 3º golpe (25 de dano, 60 de HP) e some.
+4. Mago: o projétil acerta o inimigo à frente, mas ainda é invisível.
+5. **C** na vista elevada mostra os inimigos texturizados e o painel de luzes. Os inimigos continuam ativos nesse modo.
+6. Abrir com `?uv-checker` para o xadrez UV.
+7. **Esc** congela a IA. Trocar de andar ou reiniciar recria os inimigos sem recarregar texturas.
+
+Fora do escopo desta entrega, deliberadamente:
+- Texturas de cenário (World).
+- Itens e progressão (Items & Progression, adiado pelo PO).
+- Visual do projétil.
+- Chefe.
+
+Pontos para alinhamento com o Core:
+- `composeApp.ts` recebeu três mudanças pequenas: Combat padrão; Player criado antes do retorno e injetado como alvo; flag `?uv-checker`.
+- `tests/browser.html` recebeu um filtro de uma linha no contador de ataques.
+- ARCHITECTURE §16/§18 ainda descreve CombatSystem e IA como pendentes; a atualização fica a critério do responsável pelo documento.
+
+### Ideias futuras (para o notebook da equipe)
+
+- **Visual do projétil:** esfera emissiva com rastro, assinando `combat:projectile-ended` para um efeito de impacto (partículas simples), sem o Combat conhecer a cena.
+- **Feedback de dano no Player:** vinheta vermelha na HUD a partir de `player:health-changed`.
+- **IA em grupo:** separação leve entre inimigos (boids) para não se sobreporem; "alerta" que acorda vizinhos ao ver o Player.
+- **Variações por andar:** escalar velocidade, dano e percepção com o andar nos perfis de IA; slime que se divide ao morrer (spawn durante a partida, já previsto em `registerTarget`).
+- **Chefe:** reaproveitar `EnemyBrain` com estados extras (investida, ataque em área) e um perfil próprio.
+- **Texturas:** mapa de rugosidade e emissivo (olhos e núcleo do slime com textura), variações de pele por instância via `offset` da textura, normal map gerado pelo mesmo script.
+- **Morte:** animação de queda do zumbi e poça que some no slime, em vez do encolhimento provisório.
+- **Ferramentas:** página de pré-visualização dos inimigos (luzes, xadrez UV, poses) para capturas do relatório.
+
 ## Estado da integração atual
 
-A aplicação oficial usa `src/ui/composeApp.ts`, UI React/MUI, Player em primeira pessoa e `src/world/FixedWorld.ts`. Entities está integrado à aplicação com `counts: { zombies: 1, slimes: 1 }`: um zumbi e um slime animados por andar, recriados no reinício e na troca de andar. A tecla K não está habilitada na composição oficial. CombatSystem e IA de combate continuam pendentes. Os arquivos `composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. O teste de World passou a `tests/fixed-world.test.mjs`; o teste de navegador agora cobre o fluxo oficial com Player real e React.
+A aplicação oficial usa `src/ui/composeApp.ts`, UI React/MUI, Player em primeira pessoa e `src/world/FixedWorld.ts`. Entities está integrado à aplicação com `counts: { zombies: 1, slimes: 1 }`: um zumbi e um slime animados por andar, recriados no reinício e na troca de andar. A tecla K não está habilitada na composição oficial. Desde a Entrega 04, CombatManager, IA e texturas estão integrados (ver acima). Os arquivos `composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. O teste de World passou a `tests/fixed-world.test.mjs`; o teste de navegador agora cobre o fluxo oficial com Player real e React.
 
 As seções abaixo registram a entrega histórica da Fase 1. Referências à demonstração orbital, à tecla K e aos testes antigos não descrevem a aplicação atual. Os contratos, modelos e APIs de Entities continuam disponíveis; a composição oficial já usa o gerenciador com um zumbi e um slime.
 

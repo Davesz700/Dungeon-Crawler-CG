@@ -363,7 +363,7 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 ## 16. Detalhes de integração implementados na v1
 
 - `GameState`, `PlayerClass` e interfaces de ciclo de vida têm uma única definição em `contracts/game.ts`.
-- `WorldMap` reúne `WorldCollision` e `CombatWorldQuery`, além de expor `cellSize`. O `DungeonWorld` usa `cellSize = 2` por padrão, configurável em `WorldConfig`; `FixedWorld` mantém o mesmo valor no cenário de teste.
+- `WorldMap` reúne `WorldCollision` e `CombatWorldQuery`, além de expor `cellSize` e `exitRadius`. O `DungeonWorld` usa `cellSize = 2` por padrão, configurável em `WorldConfig`; `FixedWorld` mantém o mesmo valor no cenário de teste.
 - Posições de personagens representam a base do cilindro; a altura do colisor cresce em +Y. `getPosition()` e os pontos de spawn/saída retornam cópias.
 - `WorldModule.getRoot()` mantém o mesmo grupo entre andares. `reset()` libera recursos do andar e permite nova geração; `dispose()` encerra o módulo. `CombatSystem.reset()` limpa projéteis **e registros**, que o Core refaz após os spawns.
 - `PlayerModule`, `EntitiesModule` e `ItemsModule` expõem somente os pontos necessários para integração. A primeira versão captura os inimigos iniciais por `getTargets()`; inimigos criados posteriormente devem ser registrados pelo módulo responsável usando o CombatSystem injetado.
@@ -371,10 +371,10 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 - A solicitação de andar é consolidada e executada depois de coletas, somente em `playing`. A troca preserva o Player; o reinício chama `reset()` do Player e de Progression, reutilizando a classe selecionada.
 - O teclado central usa `KeyboardEvent.code`, com consulta de tecla mantida e pressão no frame. Escape controla pausa/retomada; perda de foco ou aba oculta pausa automaticamente. Pointer Lock, movimento e mouse ficam para o módulo Player.
 - O EventBus ignora, na emissão atual, listeners removidos antes de sua vez; novos listeners participam da próxima emissão. Cada inscrição tem desinscrição própria. Exceções dos listeners propagam ao emissor.
-- A composição oficial `src/ui/composeApp.ts` instancia `DungeonWorld`, Player, EntitiesManager (um zumbi e um slime) e UI React/MUI, além do contador provisório de andar. A câmera de primeira pessoa pertence ao Player. O Core seleciona entre ela e uma câmera perspectiva oblíqua elevada; não há controle orbital concorrente.
+- A composição oficial `src/ui/composeApp.ts` instancia `DungeonWorld`, Player, CombatManager, EntitiesManager (inimigos escalados por andar), ItemsManager (poções de cura) e UI React/MUI. A câmera de primeira pessoa pertence ao Player. O Core seleciona entre ela e uma câmera perspectiva oblíqua elevada; não há controle orbital concorrente. A HUD mostra andar e seed atual.
 - `src/world/DungeonWorld.ts` integra geração genética, mapa de colisão, geometria e iluminação. `src/world/FixedWorld.ts` permanece como cenário fixo previsível para testes; suas consultas de sweep são aproximadas por amostragem.
 - `src/demo/composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. `tests/browser.html` usa a composição oficial com UI React e Player real.
-- EntitiesManager aceita quantidades fixas opcionais em `counts`; sem configuração, mantém a quantidade por andar. O Core gerencia spawn, atualização, reinício e descarte dos inimigos integrados. CombatSystem, IA de combate, Items e regras de progressão continuam pendentes. A transição de andar preserva o estado do Player conforme o ciclo de vida existente; a saída da sala ainda não a solicita automaticamente.
+- EntitiesManager aceita quantidades fixas opcionais em `counts`; sem configuração, escala a quantidade por andar. O Core gerencia spawn, atualização, reinício e descarte dos inimigos integrados. Combat, IA e Items estão implementados; regras de progressão/conclusão continuam pendentes. A transição de andar preserva o estado do Player e a chegada à saída a solicita automaticamente.
 
 ## 17. Entrega de câmeras e iluminação
 
@@ -385,33 +385,33 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 - `contracts/presentation.ts` acrescenta os tipos CameraMode, LightId, LightingState e LightingControls, sem modificar assinaturas dos módulos existentes. `GameModules.lighting` é opcional; `DungeonWorld` o implementa e continua proprietário das luzes e de sua limpeza.
 - UI publica `ui:set-light`/`ui:reset-lights`; Core valida estado/vista e chama LightingControls. UI observa `world:lighting-changed`, sem importar World concreto.
 - Geração de andar mantém os estados das luzes; GameSession restaura todos no começo de uma partida. O painel de iluminação é temporário para esta entrega e fica na vista elevada.
-- A composição contém um zumbi e um slime. Tochas interativas e exploração de salas seguem pendentes.
+- A composição escala os inimigos pelo andar e inclui poções de cura. Tochas interativas e exploração de salas seguem pendentes.
 
-## 18. Próxima etapa — itens, IA, combate e conclusão
+## 18. Itens, IA, combate e conclusão — estado e pendências
 
-**Status:** o World procedural já está integrado ao `composeApp`; itens, IA, combate e condição de conclusão ainda estão pendentes. Esta seção registra decisões de escopo e integração, não aprova novas assinaturas de contratos nem fixa valores de balanceamento.
+**Status:** World procedural, Combat, IA dos inimigos, poções de cura e o gatilho automático da saída já estão integrados ao `composeApp`. Restam a condição de conclusão/vitória, o chefe, inventário/armas e o balanceamento definitivo. Esta seção registra decisões de escopo e integração, não aprova novas assinaturas de contratos nem fixa valores de balanceamento.
 
 ### 18.1 Meta de integração e sequência
 
-O próximo ciclo mínimo demonstrável deve permitir gerar um andar navegável, posicionar Player e inimigos, enfrentar um inimigo, coletar uma poção de cura e alcançar uma saída que avance ao próximo andar. O ciclo deve ter uma condição de conclusão alcançável; sua regra provisória será definida antes da tarefa de Progression.
+O ciclo mínimo demonstrável já permite gerar um andar navegável, posicionar Player e inimigos, enfrentar um inimigo, coletar uma poção de cura e alcançar a saída, que avança ao próximo andar. Falta uma condição de conclusão alcançável; sua regra provisória será definida antes da tarefa de Progression.
 
-Sequência de integração:
+Sequência de integração (estado atual):
 
-1. Espada do Guerreiro causa dano no zumbi, via CombatSystem.
-2. Zumbi persegue o Player e solicita ataques pelo mesmo CombatSystem.
-3. Projétil do Mago é resolvido conforme as regras da seção 6.
-4. Uma poção de cura aplica efeito por uma operação pública do Player.
-5. Saída solicita a troca de andar coordenada pelo Core.
-6. As implementações são verificadas em conjunto no mapa procedural e em um fluxo com conclusão.
+1. Espada do Guerreiro causa dano no zumbi, via CombatSystem. **Implementado.**
+2. Zumbi persegue o Player e solicita ataques pelo mesmo CombatSystem. **Implementado.**
+3. Projétil do Mago é resolvido conforme as regras da seção 6. **Implementado.**
+4. Uma poção de cura aplica efeito por uma operação pública do Player. **Implementado.**
+5. Saída solicita a troca de andar coordenada pelo Core. **Implementado.**
+6. As implementações são verificadas em conjunto no mapa procedural e em um fluxo com conclusão. **Parcial: falta a condição de vitória.**
 
 O mapa procedural já está disponível para integrar e depurar os demais módulos; a sala fixa continua disponível como cenário previsível. Chefe, inventário completo, novas armas, tochas interativas e exploração persistente de salas não são pré-requisitos desse primeiro ciclo.
 
 ### 18.2 World e posicionamento
 
 - A geração procedural usa salas retangulares conectadas por corredores, sobre a grade XZ já definida. Todas as salas e a saída são alcançáveis a partir do spawn.
-- A geração é reproduzível por seed e configuração. `DungeonWorld.generate(seed?)` usa seed aleatória quando não recebe uma; o Core ainda chama `generate()` sem seed, então falta definir como a seed da partida e de cada andar será fornecida e registrada.
+- A geração é reproduzível por seed e configuração. A seed da partida é criada pelo Core (`createRunSeed`); a de cada andar é derivada deterministicamente (`deriveFloorSeed`, splitmix32) e passada a `DungeonWorld.generate(seed)`. O evento `game:floor-changed` publica `{ floor, seed }` e a HUD exibe a seed atual.
 - Player nasce em uma sala inicial segura; a saída fica em outra sala alcançável. A área de segurança e as distâncias mínimas são configuráveis em `WorldConfig` e ainda precisam de valores acordados.
-- Inimigos e itens são posicionados somente após o mapa estar pronto. As posições devem ser válidas para seu volume; quantidades começam pequenas e configuráveis por andar.
+- Inimigos e itens são posicionados somente após o mapa estar pronto. As posições devem ser válidas para seu volume; quantidades começam pequenas e configuráveis por andar. A composição atual escala inimigos com o andar e limita as poções a 6.
 - World fornece as consultas de navegação e colisão pelos contratos. Adaptadores devem consultar o mapa atual após cada transição, sem manter referências ao mapa descartado.
 - Identificadores de salas só devem entrar no contrato se houver consumidor concreto. O mapa de exploração pode ser desenvolvido depois.
 
@@ -430,18 +430,16 @@ Antes da tarefa de IA: fechar percepção, eventual necessidade de linha de vis�
 
 ### 18.4 Itens e efeitos no Player
 
-- O primeiro item funcional será uma poção de cura. Inventário completo e equipamentos adicionais ficam para expansão.
+- O primeiro item funcional é uma poção de cura. Inventário completo e equipamentos adicionais ficam para expansão.
 - Items cuida do objeto no cenário, detecção de coleta e consumo aceito. Player valida e aplica efeitos por uma operação pública; Items não escreve no HP interno.
-- A operação de efeito deve informar se houve aceitação e qual efeito foi aplicado, para evitar consumir um item sem benefício ou aplicar o mesmo efeito duas vezes.
-- A integração deve alinhar `ItemCollector`, dados dos efeitos e o serviço público do Player antes de alterar contratos. Hoje `Item` contém apenas identificação/nome/tipo e `PlayerModule` não expõe cura: a API necessária ainda precisa ser proposta e implementada com seus consumidores.
+- A operação de efeito informa se houve aceitação: `PlayerModule.heal(amount)` retorna o HP efetivamente restaurado. A composição usa 25 HP por poção, limitado ao máximo; coletor recusado (por exemplo, HP cheio) mantém o item no chão.
+- Implementação atual: coleta automática por proximidade (raio padrão de 55% da célula), poções posicionadas em células caminháveis longe do spawn/saída, quantidade `1 + floor(andar/2)` limitada a 6, evento `item:collected`.
 - Itens no chão pertencem ao andar e são limpos na transição, reinício e descarte.
-
-Antes da tarefa de Items: decidir coleta automática ou por interação, distância de coleta, cura imediata ou armazenamento, quantidade curada, origem/quantidade das poções e comportamento quando HP está cheio ou a coleta é recusada. Não assumir essas escolhas como resolvidas.
 
 ### 18.5 Saída, persistência e conclusão
 
 - A detecção da saída solicita `requestNextFloor()`; somente o Core executa a transição após a etapa de coletas. World não reposiciona Player nem reinicia os demais módulos diretamente.
-- Deve haver um único responsável pela detecção. Antes da tarefa, definir se essa lógica fica em Items/Progression e se basta alcançar a saída ou é necessário eliminar inimigos.
+- O Core é o único responsável pela detecção: `GameSession.update` compara a posição XZ do Player com `WorldMap.getExitPoint()`, usando `exitRadius + player.collider.radius`. Basta alcançar a saída; inimigos não precisam ser eliminados.
 - A infraestrutura atual preserva o estado do Player entre andares. Antes de implementar as regras definitivas, especificar separadamente a persistência de classe, HP, mana/stamina, equipamentos e eventual inventário, além do que muda no reinício.
 - Inimigos, projéteis e itens no chão não persistem de um andar para outro. O Core mantém a sequência de limpeza, geração, reposicionamento, spawn, registros e publicação de eventos.
 - Progression deve definir uma condição provisória configurável de vitória antes de existir chefe e acionar `finishRun("victory")`. Número de andares, dificuldade e regra de conclusão ainda precisam ser acordados.
@@ -452,17 +450,17 @@ Preservar eventos existentes e seus emissores: Player publica alterações de vi
 
 | Frente | Entrega esperada | Critério mínimo de aceitação |
 |---|---|---|
-| World | Mapa procedural e consultas coerentes | Seed reproduzível, salas conectadas, spawn/saída válidos e ausência de spawn em paredes |
-| Combat & Entities | Resolução de ataques e IA básica | Guerreiro atinge zumbi; zumbi navega e ataca; Mago dispara; facções, morte, pausa e limpeza respeitadas |
-| Items & Progression | Poção, gatilho de saída e progressão | Efeito aceito sem consumo duplicado; recusa tratada; saída solicita uma transição; conclusão alcançável |
-| Player | Operação pública de efeitos e adaptação ao Combat | Cura respeita limite de HP e informa resultado; ataques usam Combat injetado |
-| UI | Dados reais de coleta/progressão quando disponíveis | HUD e telas acompanham contratos/eventos, sem implementar regras de itens ou combate |
-| Core / Integração | Composição, ciclo de vida e verificação conjunta | Dependências injetadas; início, pausa, transição, reinício e descarte funcionam com módulos reais |
+| World | Mapa procedural e consultas coerentes | Implementado: seed reproduzível, salas conectadas, spawn/saída válidos e ausência de spawn em paredes |
+| Combat & Entities | Resolução de ataques e IA básica | Implementado: Guerreiro atinge zumbi; zumbi navega e ataca; Mago dispara; facções, morte, pausa e limpeza respeitadas |
+| Items & Progression | Poção e gatilho de saída | Implementado: poção coletada sem consumo duplicado, recusa tratada e saída solicita transição. Condição de conclusão ainda pendente |
+| Player | Operação pública de efeitos e adaptação ao Combat | Implementado: cura respeita limite de HP e retorna o valor aplicado; ataques usam Combat injetado |
+| UI | Dados reais de coleta/progressão quando disponíveis | Andar, seed, HUD e telas acompanham eventos; inventário/chefe ainda pendentes |
+| Core / Integração | Composição, ciclo de vida e verificação conjunta | Implementado: dependências injetadas; início, pausa, transição, reinício e descarte com módulos reais |
 
 Cada tarefa distribuída deve registrar resultado observável, responsável, dependências/contratos recebidos, limites de escopo, critério de aceitação e ponto de integração. Detalhes pendentes nas seções anteriores devem ser fechados pelos responsáveis antes das tarefas que deles dependem; mudanças incompatíveis continuam sujeitas ao alinhamento da equipe.
 
 ### 18.7 Verificação pelo Core
 
-As três próximas responsabilidades do Core são fechar as dependências na composição oficial, validar o ciclo de início/troca/reinício e acrescentar uma verificação do ciclo jogável com implementações reais. Verificar especialmente referências ao mapa atual, registros do Combat após cada spawn, solicitações repetidas de transição, liberação dos recursos do andar anterior e sincronização da HUD.
+Com a composição fechada, o Core valida o ciclo de início/troca/reinício e mantém a verificação do ciclo jogável com implementações reais. Verificar especialmente referências ao mapa atual, registros do Combat após cada spawn, solicitações repetidas de transição, liberação dos recursos do andar anterior e sincronização da HUD.
 
-Os testes atuais cobrem geração procedural, mapa, lifecycle e apresentação, mas ainda não comprovam combate, IA ou coleta. Cada módulo deve entregar suas verificações e um caminho de teste manual; a integração deve executar os scripts disponíveis e demonstrar o ciclo completo antes de considerar esta etapa concluída.
+Os testes atuais cobrem geração procedural, mapa, lifecycle, apresentação, Combat, IA, texturas, itens e sementes. Ainda falta uma verificação integrada do ciclo completo com coleta e condição de conclusão; a regra de vitória segue pendente e deve ser definida antes de considerar o ciclo jogável encerrado.

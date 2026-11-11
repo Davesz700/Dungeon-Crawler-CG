@@ -91,3 +91,8 @@ test("spawn e saída são cópias independentes", () => {
   exit.z = 999;
   assert.equal(map.getExitPoint().z, 13);
 });
+
+test("raio da saída acompanha o tamanho da célula", () => {
+  const map = new DungeonMap(wallLayout(), 3);
+  assert.equal(map.exitRadius, CELL * 0.4);
+});

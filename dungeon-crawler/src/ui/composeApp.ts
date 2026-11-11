@@ -29,7 +29,7 @@ export function composeApp(uiHost: HTMLElement, options: AppIntegrationOptions =
     const worldQuery: CombatWorldQuery = {
       sweepSphere: (from, to, radius) => world.getMap().sweepSphere(from, to, radius),
     };
-    const createCombat = options.createCombat ?? ((received, query) => new CombatManager(received.events, query));
+    const createCombat = options.createCombat ?? ((received, query) => new CombatManager(received.events, query, { scene: received.scene }));
     const combat = createCombat(services, worldQuery);
     let floor = 1;
     const player = new Player({

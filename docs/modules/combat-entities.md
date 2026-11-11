@@ -47,7 +47,7 @@ scripts/textures/            png.mjs, generate-enemy-textures.mjs, export-uv-lay
 Integração: `src/ui/composeApp.ts` usa `options.createCombat ?? new CombatManager(events, worldQuery)`. Foi a única mudança fora de `src/combat/` e `src/entities/` nesta etapa, no ponto de integração documentado no README. O teste de navegador continua injetando seu substituto.
 
 Limitações conhecidas:
-- O projétil ainda não tem representação visual (Player só anima o cajado).
+- Visual do projétil adicionado depois, na etapa 7.
 - A altura no teste segmento × cilindro é conferida apenas no ponto de entrada.
 
 Testes: `tests/combat.test.mjs` (8 casos: arco e alcance, facções, autoacerto, validações, imutabilidade da requisição, primeiro impacto, parede, distância máxima, atacante morto e reset).
@@ -210,7 +210,7 @@ Verificação final da branch (Node 24.14.1, Windows):
 
 | Comando | Resultado |
 |---|---|
-| `npm test` | 54 testes passando (26 anteriores + 8 Combat + 6 pathfinder + 6 IA + 8 texturas) |
+| `npm test` | 57 testes passando (26 anteriores + 11 Combat + 6 pathfinder + 6 IA + 8 texturas) |
 | `npm run typecheck` | sem erros |
 | `npm run build` | ok, com os mesmos avisos de antes (`use client` do MUI e chunk > 500 kB) |
 | `npm run test:browser` | PASS. Em uma das execuções, a limpeza do perfil temporário do Chrome falhou no Windows (`lockfile`) antes do teste começar, e a nova execução passou. Isso é do script do Core, não desta entrega |
@@ -219,7 +219,7 @@ Teste manual sugerido para a PR:
 1. `npm run dev` e iniciar como Guerreiro. Andar em direção ao slime (à direita do spawn): ele acorda, pula até o Player, comprime (preparação) e dá o bote. A HUD perde 6 de vida por golpe.
 2. Recuar correndo (Shift): o slime não acompanha a 6,4 u/s. Além de 12 u, desiste.
 3. Atacar o zumbi com a espada: ele pisca, acorda mesmo de costas e persegue contornando caixotes. Morre no 3º golpe (25 de dano, 60 de HP) e some.
-4. Mago: o projétil acerta o inimigo à frente, mas ainda é invisível.
+4. Mago: o projétil (esfera clara com halo azul) sai do cajado, acerta o inimigo ou a parede à frente e mostra um breve impacto.
 5. **C** na vista elevada mostra os inimigos texturizados e o painel de luzes. Os inimigos continuam ativos nesse modo.
 6. Abrir com `?uv-checker` para o xadrez UV.
 7. **Esc** congela a IA. Trocar de andar ou reiniciar recria os inimigos sem recarregar texturas.
@@ -227,7 +227,6 @@ Teste manual sugerido para a PR:
 Fora do escopo desta entrega, deliberadamente:
 - Texturas de cenário (World).
 - Itens e progressão (Items & Progression, adiado pelo PO).
-- Visual do projétil.
 - Chefe.
 
 Pontos para alinhamento com o Core:
@@ -235,9 +234,21 @@ Pontos para alinhamento com o Core:
 - `tests/browser.html` recebeu um filtro de uma linha no contador de ataques.
 - ARCHITECTURE §16/§18 ainda descreve CombatSystem e IA como pendentes; a atualização fica a critério do responsável pelo documento.
 
+### Etapa 7 — Visual do projétil (`src/combat/ProjectileVisuals.ts`)
+
+O `CombatManager` é o único que conhece as posições dos projéteis, então ele também os desenha quando recebe `options.scene`. A composição oficial passa a cena; sem ela, como nos testes em Node, o Combat continua só lógico. Nenhum contrato muda.
+
+- **Aparência:** esfera clara com halo aditivo pulsante (`MeshBasicMaterial`), visível mesmo com todas as luzes apagadas. Azul para projéteis do Player e laranja para inimigos (nenhum inimigo dispara ainda).
+- **Nascimento:** o projétil sai dos olhos, então só fica visível após 0,6 u de trajeto, para não cobrir a câmera.
+- **Fim:** `entity-hit` e `world-hit` mostram um impacto que cresce e some em 0,25 s; `max-distance` apenas some.
+- **Ciclo de vida:** grupo `combat-projectiles` adicionado à cena no construtor. `reset()` limpa projéteis e impactos (troca de andar e reinício) e `dispose()` libera geometria e materiais e remove o grupo. Na pausa tudo congela, porque o Core não chama `update`.
+- **Desempenho:** uma geometria compartilhada, materiais por facção compartilhados e malhas de projétil reaproveitadas num pool. Só o material do impacto (opacidade própria) é criado por impacto e liberado ao terminar.
+
+Testes: 3 casos novos em `tests/combat.test.mjs` (visibilidade após sair da câmera, posição sincronizada, impacto e expiração, pool, reset, dispose, modo sem cena). Verificação visual no jogo real como Mago: `docs/entrega-04/img/10-mago-projetil.png`.
+
 ### Ideias futuras (para o notebook da equipe)
 
-- **Visual do projétil:** esfera emissiva com rastro, assinando `combat:projectile-ended` para um efeito de impacto (partículas simples), sem o Combat conhecer a cena.
+- **Projétil:** rastro (trail) e partículas no impacto; luz pontual opcional acompanhando o projétil (com limite de luzes simultâneas, por desempenho).
 - **Feedback de dano no Player:** vinheta vermelha na HUD a partir de `player:health-changed`.
 - **IA em grupo:** separação leve entre inimigos (boids) para não se sobreporem; "alerta" que acorda vizinhos ao ver o Player.
 - **Variações por andar:** escalar velocidade, dano e percepção com o andar nos perfis de IA; slime que se divide ao morrer (spawn durante a partida, já previsto em `registerTarget`).

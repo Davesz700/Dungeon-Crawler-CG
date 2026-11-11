@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { type Object3D, Vector3 } from "three";
 import type {
   AttackRequest, AttackResult, CombatSystem, HitResult, MeleeAttack,
 } from "../contracts/combat";
@@ -6,6 +6,12 @@ import type { Damageable, Faction } from "../contracts/entity";
 import type { EventBus } from "../contracts/event-bus";
 import type { GameEvents } from "../contracts/events";
 import type { CombatWorldQuery } from "../contracts/world";
+import { ProjectileVisuals } from "./ProjectileVisuals.ts";
+
+export interface CombatManagerOptions {
+  /** Onde desenhar os projéteis. Sem cena (testes em Node), os projéteis são só lógicos. */
+  scene?: Object3D;
+}
 
 /** Projétil ativo. Guarda a facção do disparo: o atacante pode morrer durante o voo. */
 interface Projectile {
@@ -45,10 +51,17 @@ export class CombatManager implements CombatSystem {
   private nextProjectileId = 1;
   // Vetores de trabalho reaproveitados no laço por frame.
   private readonly segmentEnd = new Vector3();
+  private readonly visuals: ProjectileVisuals | null;
 
-  constructor(events: EventBus, world: CombatWorldQuery) {
+  constructor(events: EventBus, world: CombatWorldQuery, options: CombatManagerOptions = {}) {
     this.events = events;
     this.world = world;
+    this.visuals = options.scene ? new ProjectileVisuals(options.scene) : null;
+  }
+
+  /** Projéteis e impactos desenhados (testes e depuração); null sem cena. */
+  get visualCounts(): { projectiles: number; impacts: number } | null {
+    return this.visuals?.counts ?? null;
   }
 
   /** Projéteis em voo; leitura para testes e depuração. */
@@ -87,11 +100,15 @@ export class CombatManager implements CombatSystem {
       travelled: 0,
       maxDistance: request.maxDistance,
     });
+    this.visuals?.spawn(id, attacker.faction, request.origin, request.radius);
     return { accepted: true, kind: "projectile", projectileId: id };
   }
 
   update(deltaTime: number): void {
-    if (!isFinitePositive(deltaTime) || this.projectiles.length === 0) return;
+    if (!isFinitePositive(deltaTime)) return;
+    // Impactos continuam sumindo mesmo sem projéteis em voo.
+    this.visuals?.update(deltaTime);
+    if (this.projectiles.length === 0) return;
     const remaining: Projectile[] = [];
     for (const projectile of this.projectiles) {
       if (!this.advance(projectile, deltaTime)) remaining.push(projectile);
@@ -105,10 +122,12 @@ export class CombatManager implements CombatSystem {
     this.projectiles = [];
     this.targets.clear();
     this.queue.length = 0;
+    this.visuals?.clear();
   }
 
   dispose(): void {
     this.reset();
+    this.visuals?.dispose();
   }
 
   private isValid(request: AttackRequest): boolean {
@@ -194,6 +213,7 @@ export class CombatManager implements CombatSystem {
     }
     from.copy(to);
     projectile.travelled += step;
+    this.visuals?.move(projectile.id, from, projectile.travelled);
     if (projectile.travelled >= projectile.maxDistance - 1e-9) {
       this.end(projectile, "max-distance", from.clone());
       return true;
@@ -204,6 +224,7 @@ export class CombatManager implements CombatSystem {
   private end(projectile: Projectile, reason: GameEvents["combat:projectile-ended"]["reason"], position: Vector3, targetId?: string): void {
     const payload: GameEvents["combat:projectile-ended"] = { projectileId: projectile.id, reason, position };
     if (targetId) payload.targetId = targetId;
+    this.visuals?.end(projectile.id, projectile.faction, position, projectile.radius, reason !== "max-distance");
     this.queue.push({ name: "combat:projectile-ended", payload });
   }
 

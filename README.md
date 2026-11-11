@@ -12,7 +12,7 @@ npm run dev
 
 Abra o endereço exibido pelo Vite. O painel oficial é a UI React/MUI, com menu, seleção de classe, HUD, pausa, derrota e vitória. Escape pausa/retoma; perder o foco ou ocultar a aba pausa a partida.
 
-A aplicação instancia o Player real. Durante a partida, a câmera é em primeira pessoa: clique na cena para capturar o mouse, use WASD/setas para mover, Shift para correr, botão esquerdo para atacar e botão direito para usar o escudo do Guerreiro. A HUD recebe vida, recurso e equipamento do Player. Os ataques são resolvidos pelo `CombatManager` (`src/combat/`): a espada do Guerreiro causa dano em todos os inimigos no arco e o projétil do Mago acerta o primeiro alvo ou parede, ainda sem representação visual do projétil. Detalhes em [docs/PLAYER.md](docs/PLAYER.md).
+A aplicação instancia o Player real. Durante a partida, a câmera é em primeira pessoa: clique na cena para capturar o mouse, use WASD/setas para mover, Shift para correr, botão esquerdo para atacar e botão direito para usar o escudo do Guerreiro. A HUD recebe vida, recurso e equipamento do Player. Os ataques são resolvidos pelo `CombatManager` (`src/combat/`): a espada do Guerreiro causa dano em todos os inimigos no arco e o projétil do Mago (esfera brilhante com halo) acerta o primeiro alvo ou parede e mostra um breve impacto. Detalhes em [docs/PLAYER.md](docs/PLAYER.md).
 
 O cenário é uma sala fixa com paredes, obstáculos, iluminação e colisões simples, implementada em `src/world/FixedWorld.ts`. Não há geração procedural. A sala contém um zumbi e um slime animados, integrados pelo `EntitiesManager`, com textura e IA: percebem o Player por raio e linha de visão (ou ao levar dano), perseguem pela grade contornando obstáculos e atacam pelo CombatSystem após uma preparação visível. Os dois nascem parados e acordam quando o Player se aproxima. Pressione **C** para observar a sala em uma segunda câmera perspectiva oblíqua elevada. Nesse modo, movimento, olhar e ataques ficam bloqueados, a arma é ocultada e o mouse fica livre para usar o painel de luzes. Pressione **C** ou o botão do painel para voltar; se necessário, clique na cena para recapturar o mouse. O contador de andar é provisório; a saída ainda não dispara uma transição automática.
 
@@ -122,7 +122,7 @@ Vida, recurso e equipamento vêm do Player integrado. Dados sem implementação,
 ## Pendências dos módulos
 
 - **World:** geração procedural e colisões mais precisas; a sala fixa já permite movimentação e colisões simples.
-- **Combat & Entities:** visual do projétil do Mago, chefe e balanceamento definitivo. CombatSystem, IA de perseguição/ataque e texturas dos inimigos já estão integrados.
+- **Combat & Entities:** chefe e balanceamento definitivo. CombatSystem, IA de perseguição/ataque e texturas dos inimigos já estão integrados.
 - **Items & Progression:** coleta, inventário, saída funcional e regras de progressão além do contador provisório.
 - **UI:** conectar dados de itens e chefe quando os módulos correspondentes estiverem disponíveis.
 
@@ -163,10 +163,10 @@ Tochas interativas, mapa de exploração, combate e IA continuam fora desta entr
 
 Detalhes internos em [docs/modules/combat-entities.md](docs/modules/combat-entities.md).
 
-- **Combat:** `CombatManager` implementa o contrato `CombatSystem` sem alterá-lo (melee em arco, projétil com sweep, facções, eventos `combat:*`). É o padrão em `composeApp` quando nenhuma fábrica é injetada.
+- **Combat:** `CombatManager` implementa o contrato `CombatSystem` sem alterá-lo (melee em arco, projétil com sweep, facções, eventos `combat:*`). É o padrão em `composeApp` quando nenhuma fábrica é injetada e desenha os projéteis (`ProjectileVisuals`) na cena recebida.
 - **IA:** cada inimigo tem um `EnemyBrain` (parado → perseguindo → atacando → morto) com A* na grade do World (`GridPathfinder`), deslizamento nas paredes, recálculo escalonado e cooldown próprio. Valores provisórios em `ZOMBIE_AI`/`SLIME_AI`. Na vista elevada os inimigos continuam ativos e podem atacar.
 - **Texturas:** pele e roupa do zumbi e gel do slime (`public/textures/enemies/`, procedurais e periódicas, recriadas por `node scripts/textures/generate-enemy-textures.mjs`), com UVs em escala de mundo e relevo, reagindo às três luzes da entrega anterior. Texturas de cenário pertencem a World.
 - **Demonstração UV:** abra a aplicação com `?uv-checker` para ver o padrão xadrez nos inimigos; `node scripts/textures/export-uv-layouts.mjs` gera as figuras das UVs em `docs/entrega-04/uv/` (local).
 - **Contratos:** nenhum alterado. `composeApp.ts` passou a criar o Player antes do retorno e a injetar `target`/`combat`/`uvChecker` no `EntitiesManager`; o substituto de Combat de `tests/browser.html` conta só ataques do Player.
 
-Na verificação desta entrega (Node 24.14.1), `npm test` passou com 54 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram.
+Na verificação desta entrega (Node 24.14.1), `npm test` passou com 57 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram.

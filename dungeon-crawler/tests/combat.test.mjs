@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Vector3 } from "three";
+import { Group, Vector3 } from "three";
 import { CombatManager } from "../src/combat/CombatManager.ts";
 import { EventBus } from "../src/core/EventBus.ts";
 
@@ -167,4 +167,56 @@ test("projétil disparado continua válido se o atacante morrer; reset limpa tud
   assert.deepEqual(combat.attack(melee("player", new Vector3(), new Vector3(1, 0, 0))), {
     accepted: false, reason: "attacker-unavailable",
   });
+});
+
+test("projéteis são desenhados na cena, aparecem após sair da câmera e mostram o impacto", () => {
+  const scene = new Group();
+  const events = new EventBus();
+  const combat = new CombatManager(events, wallAt(6), { scene });
+  combat.registerTarget(target("player", "player", 0, 0));
+  const root = scene.getObjectByName("combat-projectiles");
+  assert.ok(root, "grupo próprio adicionado à cena");
+  combat.attack(projectile("player", new Vector3(0, 1.6, 0), new Vector3(1, 0, 0)));
+  const bolt = root.getObjectByName("projectile");
+  assert.equal(bolt.visible, false, "oculto enquanto está junto da câmera");
+  combat.update(0.02); // 0,2 u
+  assert.equal(bolt.visible, false);
+  combat.update(0.05); // 0,7 u
+  assert.equal(bolt.visible, true);
+  assert.ok(Math.abs(bolt.position.x - 0.7) < 1e-6, "acompanha a posição lógica");
+  combat.update(1); // atinge a parede em x = 6
+  assert.deepEqual(combat.visualCounts, { projectiles: 0, impacts: 1 });
+  combat.update(0.3);
+  assert.deepEqual(combat.visualCounts, { projectiles: 0, impacts: 0 }, "impacto some após 0,25 s");
+});
+
+test("visuais reaproveitam malhas, somem no reset e liberam recursos no dispose", () => {
+  const scene = new Group();
+  const combat = new CombatManager(new EventBus(), noWalls, { scene });
+  const shooter = target("player", "player", 0, 0);
+  combat.registerTarget(shooter);
+  const fire = () => combat.attack(projectile("player", new Vector3(0, 1.6, 0), new Vector3(1, 0, 0), { maxDistance: 2 }));
+  fire();
+  const first = scene.getObjectByName("projectile");
+  combat.update(1); // distância máxima: some sem impacto
+  assert.deepEqual(combat.visualCounts, { projectiles: 0, impacts: 0 });
+  fire();
+  assert.equal(scene.getObjectByName("projectile"), first, "malha reaproveitada do pool");
+  const disposed = [];
+  scene.traverse((object) => {
+    if (object.isMesh) {
+      object.geometry.addEventListener("dispose", () => disposed.push("geometry"));
+      object.material.addEventListener("dispose", () => disposed.push("material"));
+    }
+  });
+  combat.reset();
+  assert.deepEqual(combat.visualCounts, { projectiles: 0, impacts: 0 });
+  combat.dispose();
+  assert.ok(disposed.includes("geometry") && disposed.includes("material"));
+  assert.equal(scene.children.length, 0, "grupo removido da cena");
+});
+
+test("sem cena, o Combat continua apenas lógico", () => {
+  const { combat } = setup();
+  assert.equal(combat.visualCounts, null);
 });

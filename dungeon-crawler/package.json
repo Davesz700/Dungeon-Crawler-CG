@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "node --test --test-isolation=none tests/*.test.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:browser": "node scripts/check-browser.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.checks.json",
     "build": "tsc && vite build",

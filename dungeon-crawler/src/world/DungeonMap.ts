@@ -50,6 +50,7 @@ export class DungeonMap implements WorldMap {
   readonly width: number;
   readonly height: number;
   readonly cellSize: number;
+  readonly exitRadius: number;
 
   private readonly cells: Uint8Array;
   private readonly blocked: Int32Array;
@@ -61,6 +62,8 @@ export class DungeonMap implements WorldMap {
     this.width = layout.width;
     this.height = layout.height;
     this.cellSize = layout.cellSize;
+    // Mesmo raio externo do marcador desenhado em DungeonGeometry.
+    this.exitRadius = layout.cellSize * 0.4;
     this.cells = layout.cells;
     this.wallHeight = wallHeight;
     this.spawnPoint = this.cellCenter(layout.spawn);

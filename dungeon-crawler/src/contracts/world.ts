@@ -21,6 +21,8 @@ export interface WorldMap extends WorldCollision, CombatWorldQuery {
   readonly width: number;
   readonly height: number;
   readonly cellSize: number;
+  /** Raio horizontal, em unidades de mundo, que conta como chegada à saída. */
+  readonly exitRadius: number;
 
   /** Índices da grade XZ, não coordenadas de mundo. */
   isWalkable(x: number, z: number): boolean;

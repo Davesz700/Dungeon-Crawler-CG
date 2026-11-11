@@ -34,6 +34,16 @@ export class PlayerVitals {
     return { requested, applied, remainingHp: this.currentHp, killed: this.currentHp <= 0 };
   }
 
+  /** Cura até o máximo; morto ou valor inválido não altera nada. Retorna o HP restaurado. */
+  heal(amount: number): number {
+    if (!this.isAlive) return 0;
+    const requested = Number.isFinite(amount) ? Math.max(0, amount) : 0;
+    if (requested === 0) return 0;
+    const applied = Math.min(this.hpLimit - this.currentHp, requested);
+    this.currentHp += applied;
+    return applied;
+  }
+
   /** Gasta o recurso apenas se houver o suficiente. */
   spend(cost: number): boolean {
     if (this.currentResource < cost) return false;

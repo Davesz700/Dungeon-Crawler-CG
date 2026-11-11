@@ -14,7 +14,7 @@ export function App({ store, actions }: { store: Store<UIState>; actions: UIActi
     <>
       {state.screen === "menu" && <MainMenu onStart={actions.startGame} />}
       {(state.screen === "playing" || state.screen === "paused") && (
-        <Hud floor={state.floor} hud={state.hud} playerClass={state.playerClass} onPause={actions.pause} />
+        <Hud floor={state.floor} seed={state.seed} hud={state.hud} playerClass={state.playerClass} onPause={actions.pause} />
       )}
       {state.screen === "playing" && <SceneControls state={state} actions={actions} />}
       {state.screen === "paused" && (

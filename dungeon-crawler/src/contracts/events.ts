@@ -1,6 +1,7 @@
 import type { Vector3 } from "three";
 import type { HitResult } from "./combat";
 import type { GameState, PlayerClass } from "./game";
+import type { ItemType } from "./items";
 import type { CameraMode, LightId, LightingState } from "./presentation";
 
 export type ProjectileEndReason = "entity-hit" | "world-hit" | "max-distance";
@@ -31,6 +32,8 @@ export interface GameEvents {
   };
   "entity:died": { entityId: string };
   "player:health-changed": { hp: number; maxHp: number };
+  "item:collected": { itemId: string; name: string; type: ItemType };
   "game:state-changed": { state: GameState };
-  "game:floor-changed": { floor: number };
+  /** seed é a semente usada para gerar o andar; null quando não há World. */
+  "game:floor-changed": { floor: number; seed: number | null };
 }

@@ -4,6 +4,7 @@ import type { CombatSystem } from "../contracts/combat";
 import { DungeonWorld } from "../world/DungeonWorld";
 import { CombatManager } from "../combat/CombatManager";
 import { EntitiesManager } from "../entities/EntitiesManager";
+import { ItemsManager, DEFAULT_POTION_HEAL } from "../items/ItemsManager";
 import { Player } from "../player/Player";
 import type { CombatWorldQuery, WorldCollision } from "../contracts/world";
 import { GameUI } from "./GameUI";
@@ -52,21 +53,34 @@ export function composeApp(
       combat,
       pointerElement: renderer.domElement,
     });
+    const items = new ItemsManager({
+      scene,
+      events,
+      collector: {
+        collect: (item) => {
+          if (item.type !== "potion") return false;
+          // Sem efeito (HP cheio), a poção permanece no chão.
+          return player.heal(DEFAULT_POTION_HEAL) > 0;
+        },
+      },
+      getCollectorPosition: () => player.getPosition(),
+    });
     return {
       world,
       lighting: world,
       combat,
       player,
+      // Sem counts fixos: inimigos escalam com o andar e ocupam células válidas.
       // A IA lê o Player pela interface Damageable e ataca pelo mesmo Combat.
       // `?uv-checker` na URL troca as texturas dos inimigos pelo padrão de inspeção UV.
       enemies: new EntitiesManager(scene, events, {
-        counts: { zombies: 1, slimes: 1 },
         target: player,
         combat,
         uvChecker: new URLSearchParams(window.location.search).has(
           "uv-checker",
         ),
       }),
+      items,
       progression: {
         getCurrentFloor: () => floor,
         advanceFloor: () => {

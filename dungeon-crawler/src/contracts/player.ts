@@ -7,5 +7,7 @@ export interface PlayerModule extends Damageable, Initializable, Updatable, Rese
   readonly faction: "player";
   setPlayerClass(playerClass: PlayerClass): void;
   setPosition(position: Vector3): void;
+  /** Cura até o máximo; retorna o HP efetivamente restaurado. */
+  heal(amount: number): number;
   getHUDData(): HUDData;
 }

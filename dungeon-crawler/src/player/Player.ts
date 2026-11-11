@@ -123,6 +123,12 @@ export class Player implements PlayerModule {
     return result;
   }
 
+  heal(amount: number): number {
+    const applied = this.vitals.heal(amount);
+    if (applied > 0) this.emitHealth();
+    return applied;
+  }
+
   getHUDData(): HUDData {
     return {
       hp: Math.ceil(this.vitals.hp),

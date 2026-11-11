@@ -2,7 +2,8 @@ import {
   CircleGeometry, Group, Mesh, MeshBasicMaterial, MeshPhysicalMaterial,
   MeshStandardMaterial, SphereGeometry, TorusGeometry,
 } from "three";
-import { createHitFlash, type EnemyModel } from "./EnemyModel.ts";
+import { createHitFlash, type EnemyModel, prepareUVs, withTexture } from "./EnemyModel.ts";
+import type { EnemyTextures } from "./EnemyTextures.ts";
 
 const RADIUS = 0.45;
 const FLATTEN = 0.75; // elipsoide: achata a esfera em Y
@@ -13,12 +14,13 @@ const HOP_PERIOD = 1.2; // segundos por pulo
  * Slime com corpo translúcido. Hierarquia:
  * root → { puddle, jelly → { squash → [body, core, bubbles, shine], face → [eyes, pupils, mouth] } }.
  * `squash` recebe a escala (deformação); `face` fica fora dela para os olhos não distorcerem.
+ * Com `textures`, o corpo usa slime-gel (cor + relevo das membranas) sob o verniz translúcido.
  */
-export function createSlimeModel(): EnemyModel {
-  const gel = new MeshPhysicalMaterial({
+export function createSlimeModel(textures?: EnemyTextures): EnemyModel {
+  const gel = withTexture(new MeshPhysicalMaterial({
     color: "#4fd16a", roughness: 0.15, clearcoat: 1, transparent: true, opacity: 0.72,
     emissive: "#0f3d18", emissiveIntensity: 0.4,
-  });
+  }), textures, "slimeGel", { tint: "#d4f5d8", repeatsPerUnit: 1.5, bumpScale: 2 });
   const coreMaterial = new MeshStandardMaterial({ color: "#1f6b2e", emissive: "#2aff5c", emissiveIntensity: 0.35 });
   const bubbleMaterial = new MeshStandardMaterial({ color: "#d8ffe0", transparent: true, opacity: 0.5 });
   const white = new MeshStandardMaterial({ color: "#f4fff4", roughness: 0.3 });
@@ -26,7 +28,7 @@ export function createSlimeModel(): EnemyModel {
   const shineMaterial = new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.6 });
   const puddleMaterial = new MeshBasicMaterial({ color: "#3fae57", transparent: true, opacity: 0.35, depthWrite: false });
 
-  const body = new Mesh(new SphereGeometry(RADIUS, 32, 24), gel);
+  const body = new Mesh(prepareUVs(new SphereGeometry(RADIUS, 32, 24), gel), gel);
   body.scale.y = FLATTEN;
   const core = new Mesh(new SphereGeometry(0.13, 16, 12), coreMaterial);
   core.position.y = -0.03;
@@ -71,10 +73,17 @@ export function createSlimeModel(): EnemyModel {
   return {
     root,
     setHitFlash: createHitFlash(root),
-    animate(time) {
-      const wave = Math.sin((time / HOP_PERIOD) * Math.PI * 2);
-      const air = Math.max(0, wave); // metade do ciclo no ar
-      const ground = Math.max(0, -wave); // outra metade achatando no chão
+    animate(time, { gait, attack }) {
+      // Parado, pulinhos baixos; perseguindo, pulos completos e mais rápidos.
+      const period = HOP_PERIOD / (1 + 0.6 * gait);
+      const wave = Math.sin((time / period) * Math.PI * 2);
+      let air = Math.max(0, wave) * (0.35 + 0.65 * gait); // metade do ciclo no ar
+      let ground = Math.max(0, -wave) * (0.5 + 0.5 * gait); // outra metade achatando no chão
+      // Ataque: comprime na preparação e estica num bote no golpe.
+      if (attack > 0) {
+        air = attack >= 1 ? 0.9 : 0;
+        ground = attack >= 1 ? 0 : attack;
+      }
       const stretchY = 1 + 0.15 * air - 0.22 * ground;
       const stretchXZ = 1 / Math.sqrt(stretchY); // conserva o volume aparente
       squash.scale.set(stretchXZ, stretchY, stretchXZ);

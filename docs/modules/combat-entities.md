@@ -1,14 +1,265 @@
 # Módulo Combat & Entities
 
-**Branch:** `feat/combat-entities`
-**Diretórios:** `dungeon-crawler/src/entities/` (implementado), `dungeon-crawler/src/combat/` (pendente)
-**Referências:** [ARCHITECTURE.md](../../ARCHITECTURE.md) §5, §6, §8 e §16; contratos em `src/contracts/entity.ts`, `entities.ts` e `combat.ts`.
+**Branches:** `feat/combat-entities` (Fase 1) e `feat/entrega-04-enemy-ai-textures` (Entrega 04)
+**Diretórios:** `dungeon-crawler/src/entities/` e `dungeon-crawler/src/combat/` (implementados); `dungeon-crawler/scripts/textures/` e `dungeon-crawler/public/textures/enemies/` (texturas)
+**Referências:** [ARCHITECTURE.md](../../ARCHITECTURE.md) §5, §6, §8, §16, §17 e §18.3; contratos em `src/contracts/entity.ts`, `entities.ts` e `combat.ts`.
 
-Este documento registra o que o módulo entrega, como ele é montado por dentro e como o Core deve integrá-lo. Ele é atualizado a cada etapa.
+Este documento registra o que o módulo entrega, como ele é montado por dentro e como o Core deve integrá-lo. Ele é atualizado a cada etapa. A seção da Entrega 04 descreve o estado atual; as seções seguintes são o registro histórico da Fase 1.
+
+## Estrutura atual
+
+```text
+src/combat/
+└── CombatManager.ts         CombatSystem: melee, projéteis, eventos combat:*
+src/entities/
+├── EntitiesManager.ts       EntitiesModule: spawn, IA, mortes, texturas, limpeza
+├── Enemy.ts                 Base: Damageable + EnemyBody (HP, posição, pose)
+├── Zombie.ts / Slime.ts     Stats, perfil de IA (ZOMBIE_AI/SLIME_AI) e modelo
+├── ai/
+│   ├── EnemyAIProfile.ts    Parâmetros de comportamento e EnemyPose
+│   ├── EnemyBrain.ts        Máquina de estados e seguimento de caminho
+│   └── GridPathfinder.ts    A* na grade do World
+└── models/
+    ├── EnemyModel.ts        Interface do modelo, flash, dispose, withTexture/prepareUVs
+    ├── EnemyTextures.ts     Biblioteca de texturas compartilhada
+    ├── uvMapping.ts         UVs em escala de mundo
+    ├── createZombieModel.ts
+    └── createSlimeModel.ts
+scripts/textures/            png.mjs, generate-enemy-textures.mjs, export-uv-layouts.mjs
+```
+
+## Entrega 04 — Combat, IA dos inimigos e texturas
+
+**Branch:** `feat/entrega-04-enemy-ai-textures`. Foco pedido pelo PO: IA dos inimigos. A parte de texturas desta entrega que cabe ao módulo é a dos personagens inimigos. Texturas de cenário pertencem a World.
+
+### Etapa 1 — CombatSystem (`src/combat/CombatManager.ts`)
+
+`CombatManager` implementa `CombatSystem` sem alterar contratos. Ele é construído com `EventBus` e `CombatWorldQuery`; a composição oficial passa a usá-lo quando nenhuma fábrica `createCombat` é informada.
+
+- **Registro:** `Map<id, Damageable>`. O atacante precisa estar registrado e vivo, senão `attacker-unavailable`. Alvos mortos são ignorados, então desregistrar mortos é opcional.
+- **Validação:** origem e direção finitas; direção não nula, normalizada numa cópia, sem alterar a requisição; dano, alcance, velocidade, raio e distância maiores que 0; arco em (0, 2π]. Fora disso, `invalid-request`.
+- **Melee:** setor horizontal no plano XZ. O alvo é atingido se a distância até a borda do cilindro for ≤ `range` e o ângulo até o centro for ≤ `arc/2`, com folga de `asin(raio/distância)`. A altura da origem precisa estar entre a base e o topo do alvo, com tolerância igual ao alcance. Todos os adversários válidos recebem dano uma vez.
+- **Projétil:** recebe o ID `projectile-N` e avança em `update(dt)`. A cada passo, compara o segmento inteiro com `sweepSphere` do World e com uma interseção analítica segmento × cilindro (círculo de raio `alvo + projétil` no plano XZ, conferindo a altura no ponto de entrada). Vence o impacto mais próximo. Termina com `entity-hit`, `world-hit` ou `max-distance`. A facção é guardada no disparo: o projétil continua válido se o atacante morrer.
+- **Eventos:** `combat:hit` e `combat:projectile-ended` vão para uma fila e são publicados depois que todos os danos da operação foram aplicados, com cópias de `Vector3`.
+- **Ciclo de vida:** `reset()` limpa projéteis, registros e fila; `dispose()` faz o mesmo.
+- **Desempenho:** o laço de projéteis reaproveita um `Vector3` de trabalho. Melee percorre os alvos uma vez.
+
+Integração: `src/ui/composeApp.ts` usa `options.createCombat ?? new CombatManager(events, worldQuery)`. Foi a única mudança fora de `src/combat/` e `src/entities/` nesta etapa, no ponto de integração documentado no README. O teste de navegador continua injetando seu substituto.
+
+Limitações conhecidas:
+- Visual do projétil adicionado depois, na etapa 7.
+- A altura no teste segmento × cilindro é conferida apenas no ponto de entrada.
+
+Testes: `tests/combat.test.mjs` (8 casos: arco e alcance, facções, autoacerto, validações, imutabilidade da requisição, primeiro impacto, parede, distância máxima, atacante morto e reset).
+
+### Etapa 2 — Navegação em grade (`src/entities/ai/GridPathfinder.ts`)
+
+A* puro, sem Three.js, sobre a grade XZ do World (ARCHITECTURE §4). Recebe qualquer objeto com `width`, `height` e `isWalkable(x, z)`, e `WorldMap` já satisfaz isso. Portanto funciona com `FixedWorld` e com o World procedural sem conhecer suas classes.
+
+- 8 direções (custos 1 e √2), heurística octil (admissível) e **sem cortar quinas**: uma diagonal exige as duas células ortogonais livres, para o colisor não raspar na quina da parede.
+- `findPath(start, goal)` retorna as células de ponta a ponta, ou `null` se o destino for inalcançável ou estiver bloqueado.
+- **Desempenho:**
+  - A caminhabilidade é copiada uma vez para `Uint8Array`.
+  - `gScore`, `fScore`, pais e heap binário ficam em typed arrays alocados no construtor.
+  - Um contador de geração marca células abertas e fechadas, então não é preciso limpar buffers entre buscas.
+  - Uma instância por andar, criada em `spawn(map)` e descartada no `reset()`; nenhuma referência ao mapa antigo sobrevive.
+
+Testes: `tests/pathfinder.test.mjs` (6 casos: linha reta e diagonal, porta de corredor entre salas, quina diagonal proibida, destino inalcançável ou bloqueado, custo mínimo com buffers reaproveitados, e a sala fixa real do spawn até a saída).
+
+### Etapa 3 — IA dos inimigos (`src/entities/ai/`)
+
+```text
+src/entities/ai/
+├── EnemyAIProfile.ts   Parâmetros por tipo (percepção, velocidade, golpe, cooldown) e EnemyPose
+├── EnemyBrain.ts       Máquina de estados por inimigo + seguimento de caminho
+└── GridPathfinder.ts   A* (etapa 2)
+```
+
+**Máquina de estados** (`EnemyBrain`):
+
+| De | Para | Condição |
+|---|---|---|
+| `idle` | `chase` | Player dentro de `perceptionRadius` **e** com linha de visão (`sweepSphere` na altura dos olhos, conferida a cada 0,25 s), **ou** o inimigo levou dano |
+| `chase` | `attack` | Distância ≤ `attackRange + raio do Player` e cooldown zerado |
+| `attack` | `chase` | Preparação (`windup`) → golpe via `combat.attack()` → recuperação de 0,25 s |
+| `chase`/`attack` | `idle` | Player morto ou além de `loseRadius` (histerese: `loseRadius` > `perceptionRadius`) |
+| qualquer | `dead` | HP = 0: sem movimento, sem novos ataques; uma preparação em curso é abortada |
+
+**Perseguição:**
+- O caminho é recalculado a cada 0,4 s, ou quando o Player troca de célula (mínimo de 0,15 s entre recálculos).
+- Se há passagem livre para o colisor até o Player, vai direto, sem A*. Senão usa o A* da etapa 2 e suaviza o caminho, pulando waypoints com passagem livre (amostras de `canOccupy` com o raio do inimigo).
+- O último ponto do caminho é a posição real do Player.
+- Movimento com `canOccupy` e deslizamento por eixo ao bater em quinas. Se ficar preso, recalcula no frame seguinte.
+- Giro limitado por `turnSpeed`. O golpe sai na direção em que o corpo terminou a preparação, então dá para esquivar para o lado durante a preparação.
+
+**Golpe:** `MeleeAttack` com `attackerId` do inimigo, origem na base, `range = attackRange` e `arcRadians = attackArc`. O CombatManager decide acerto, facção e dano. O cooldown pertence ao próprio inimigo (fecha a pendência da seção 18.3) e é iniciado no golpe, aceito ou não, para que uma recusa não vire tentativa a cada frame.
+
+**Valores provisórios**, definidos em `ZOMBIE_AI` e `SLIME_AI` (ajustáveis sem tocar na lógica):
+
+| | Zumbi | Slime |
+|---|---|---|
+| Percepção / desistência | 8 / 12 | 6 / 12 |
+| Linha de visão para perceber | sim | sim |
+| Velocidade / giro | 1,6 u/s / 4 rad/s | 2,2 u/s / 6 rad/s |
+| Alcance / arco | 1,2 / 90° | 0,9 / 90° |
+| Dano / preparação / cooldown | 10 / 0,45 s / 1,2 s | 6 / 0,35 s / 1,0 s |
+
+Referência: o Player anda a 4 u/s (6,4 u/s correndo), então consegue fugir dos dois.
+
+**Ligação com o resto do jogo**, sem alteração de contratos:
+- `EntitiesManagerOptions` ganhou `target?: AITarget` (`Pick<Damageable, "id" | "isAlive" | "collider" | "getPosition">`) e `combat?: CombatSystem`. O Player satisfaz `AITarget`, e Entities não importa sua classe.
+- `src/ui/composeApp.ts` cria o Player antes do return e passa `target: player, combat` ao `EntitiesManager`.
+- Por andar, `spawn(map)` cria um `GridPathfinder` e um `EnemyBrain` por inimigo. `reset()` descarta mapa, pathfinder e cérebros.
+- Por frame, o gerenciador lê `target.getPosition()` uma única vez, monta o contexto compartilhado e chama `brain.update` antes de `enemy.update`. Inimigos mortos são removidos do Combat (`unregisterTarget`) junto com o `entity:died`.
+- Pausa: o Core não chama `update` fora de `playing`. Na vista elevada os inimigos continuam ativos (ARCHITECTURE §17) e podem atacar o Player.
+- `EnemyBody` é a interface que o cérebro controla, implementada por `Enemy` com `worldPosition` (referência interna), `heading` e `setPose`. Isso permite testar a IA com objetos simples.
+- `EnemyModel.animate(time, pose)` recebe `gait` (0 parado … 1 andando) e `attack` (preparação 0..1, golpe 1):
+  - **Zumbi:** passada proporcional, braços erguidos na preparação, tronco e braços descendo no golpe, boca aberta.
+  - **Slime:** pulinhos curtos parado e completos perseguindo; comprime na preparação e dá um bote no golpe.
+
+**Desempenho:**
+- Recálculos escalonados entre inimigos (`stagger`).
+- Linha de visão limitada a 4 vezes por segundo.
+- Pose e vetores de trabalho reaproveitados.
+- Uma cópia de posição do alvo por frame, compartilhada.
+- Nenhum timer ou loop próprio.
+
+**Teste de navegador:** o substituto de Combat em `tests/browser.html` passou a contar só ataques do Player, porque a IA também usa o Combat injetado. É uma mudança de uma linha em arquivo do Core, necessária para manter o critério "vista elevada bloqueia ataques do Player".
+
+Testes: `tests/enemy-ai.test.mjs` (6 casos):
+- Percepção e permanência parado.
+- Linha de visão bloqueada e reação a dano.
+- Navegação na sala fixa sem entrar no cenário até o alcance.
+- Preparação, golpe pelo CombatManager e cooldown.
+- Desistência por morte ou distância, e inimigo morto inerte.
+- Integração no `EntitiesManager` com Combat real, desregistro e limpeza do andar.
+
+### Etapa 4 — Texturas dos inimigos
+
+**Imagens** (`public/textures/enemies/`, PNG 256 × 256, servidas pelo Vite e copiadas para `dist/` no build):
+
+| Arquivo | Uso | Conteúdo |
+|---|---|---|
+| `zombie-skin.png` | Pele do zumbi (cor + relevo) | Verde doentio manchado, hematomas arroxeados, veias e poros |
+| `zombie-cloth.png` | Camisa e calça do zumbi, tingidas pelo material | Trama de tecido clara com manchas de sujeira |
+| `slime-gel.png` | Corpo do slime (cor + relevo) | Membranas celulares, bolhas e variação de densidade |
+| `uv-checker.png` | Inspeção de UV (etapa 5) | Xadrez 8 × 8; vermelho cresce com U, verde com V; origem branca, canto U = 1 amarelo |
+
+As imagens são **procedurais e reproduzíveis**: `node scripts/textures/generate-enemy-textures.mjs` as recria a partir de ruído de valor (fBm) e Worley **periódicos**, sem imagens de terceiros, sem dependências e sem problema de licença. O script usa um codificador PNG mínimo (`scripts/textures/png.mjs`, `zlib` nativo). Por serem periódicas, as bordas continuam umas nas outras, o que permite `RepeatWrapping` sem emenda.
+
+**Código:**
+
+```text
+src/entities/models/
+├── EnemyTextures.ts   EnemyTextureLibrary: carrega cada imagem uma vez, configura e libera
+├── uvMapping.ts       applyWorldUVs: UV em escala de mundo para Box, Cylinder e Sphere
+└── EnemyModel.ts      withTexture (aplica mapa, tinta e relevo) e prepareUVs (reescreve UVs)
+```
+
+- **Biblioteca** (`EnemyTextureLibrary`):
+  - Criada pelo `EntitiesManager` e compartilhada por todos os inimigos e andares. Carrega sob demanda com `TextureLoader` e mantém um cache por arquivo e espaço de cor.
+  - Configuração: mapas de cor em `SRGBColorSpace`, relevo em `NoColorSpace`, `RepeatWrapping` e anisotropia 4 (o renderer limita ao máximo da GPU).
+  - Sem DOM (testes em Node), o carregador é `null` e os modelos ficam com as cores sólidas de antes.
+- **Propriedade dos recursos:** materiais continuam por instância (o flash de dano altera `emissive`) e são descartados com o inimigo. Texturas são compartilhadas e `material.dispose()` não as libera. Por isso pertencem à biblioteca e saem só em `EntitiesManager.dispose()`, sem recarregar na troca de andar.
+- **Mapeamento UV** (`applyWorldUVs`): as UVs padrão das primitivas são normalizadas em [0, 1] por face, então uma caixa de 0,1 × 0,45 esticaria a textura. As UVs são reescritas em **unidades de mundo × repetições por unidade**:
+  - **Box:** projeção planar pelo eixo dominante da normal de cada face.
+  - **Cylinder:** lateral com U = comprimento do arco e V = altura; tampas com projeção XZ.
+  - **Sphere:** U = ângulo × raio e V = ângulo polar × raio. A convergência nos polos é inerente à parametrização e foi aceita no corpo do slime.
+  
+  Resultado: densidade de texels igual em todas as peças, sem distorção.
+- **Materiais:**
+
+  | Peça | Textura | Repetições/u | Tinta | Relevo |
+  |---|---|---|---|---|
+  | Pele | skin | 2 | `#ffffff` | 1,5 |
+  | Pele escura (mãos, pés, mandíbula) | skin | 2 | `#a9b49a` | 1,5 |
+  | Camisa | cloth | 3 | `#647896` | 1 |
+  | Calça | cloth | 3 | `#58483a` | 1 |
+  | Corpo do slime (`MeshPhysicalMaterial` translúcido com clearcoat) | gel | 1,5 | `#d4f5d8` | 2 |
+
+  Olhos, ferida, cabelo, boca e núcleo permanecem sem textura (cor e emissivo).
+- **Iluminação:** todos os materiais texturizados seguem PBR (`MeshStandardMaterial`/`MeshPhysicalMaterial`), então reagem às três luzes da entrega anterior. O relevo (`bumpMap` da própria imagem) evidencia a direção da luz. Os olhos emissivos continuam visíveis com as luzes apagadas.
+
+Testes: `tests/enemy-textures.test.mjs` (8 casos):
+- PNGs presentes e válidos.
+- Densidade de UV em Box, Cylinder e Sphere.
+- Cache, espaço de cor, repetição e liberação da biblioteca.
+- Cores sólidas sem DOM.
+- Três texturas diferentes compartilhadas entre instâncias, com materiais por instância.
+- Modo xadrez sem relevo.
+- Reaproveitamento entre andares sem recarregar.
+- Materiais PBR.
+
+Verificação visual (Chrome headless, capturas locais em `docs/entrega-04/img/`): com e sem textura, xadrez UV, cada luz isolada e a partida real. Na partida, o slime perseguiu e golpeou o Player (Vida 120 → 114) após o Player se aproximar.
+
+### Etapa 5 — Demonstração das coordenadas UV
+
+- **No jogo:** abrir a aplicação com `?uv-checker` na URL (ex.: `http://localhost:5173/?uv-checker`). `composeApp` repassa a flag ao `EntitiesManager` e todas as peças texturizadas passam a usar `uv-checker.png`, sem tinta e sem relevo.
+  - Quadrados de mesmo tamanho em todas as peças comprovam a densidade uniforme.
+  - O gradiente vermelho/verde mostra a orientação de U/V.
+  - Sem a flag, a aplicação não muda.
+  - A vista elevada (**C**) e o painel de luzes permitem observar o padrão sob cada luz.
+- **Figuras para o relatório:** `node scripts/textures/export-uv-layouts.mjs [pasta]` gera, para peças reais (tronco e coxa do zumbi em Box, braço em Cylinder, corpo do slime em Sphere), uma imagem com as UVs padrão do Three.js à esquerda e as UVs em escala de mundo à direita.
+  - Cada grupo de faces aparece lado a lado na mesma escala.
+  - Linhas cinza marcam onde a textura recomeça.
+  - Saída padrão: `docs/entrega-04/uv/`, local e ignorada pelo Git, como as capturas.
+
+### Etapa 6 — Integração, verificação e pendências
+
+Verificação final da branch (Node 24.14.1, Windows):
+
+| Comando | Resultado |
+|---|---|
+| `npm test` | 57 testes passando (26 anteriores + 11 Combat + 6 pathfinder + 6 IA + 8 texturas) |
+| `npm run typecheck` | sem erros |
+| `npm run build` | ok, com os mesmos avisos de antes (`use client` do MUI e chunk > 500 kB) |
+| `npm run test:browser` | PASS. Em uma das execuções, a limpeza do perfil temporário do Chrome falhou no Windows (`lockfile`) antes do teste começar, e a nova execução passou. Isso é do script do Core, não desta entrega |
+
+Teste manual sugerido para a PR:
+1. `npm run dev` e iniciar como Guerreiro. Andar em direção ao slime (à direita do spawn): ele acorda, pula até o Player, comprime (preparação) e dá o bote. A HUD perde 6 de vida por golpe.
+2. Recuar correndo (Shift): o slime não acompanha a 6,4 u/s. Além de 12 u, desiste.
+3. Atacar o zumbi com a espada: ele pisca, acorda mesmo de costas e persegue contornando caixotes. Morre no 3º golpe (25 de dano, 60 de HP) e some.
+4. Mago: o projétil (esfera clara com halo azul) sai do cajado, acerta o inimigo ou a parede à frente e mostra um breve impacto.
+5. **C** na vista elevada mostra os inimigos texturizados e o painel de luzes. Os inimigos continuam ativos nesse modo.
+6. Abrir com `?uv-checker` para o xadrez UV.
+7. **Esc** congela a IA. Trocar de andar ou reiniciar recria os inimigos sem recarregar texturas.
+
+Fora do escopo desta entrega, deliberadamente:
+- Texturas de cenário (World).
+- Itens e progressão (Items & Progression, adiado pelo PO).
+- Chefe.
+
+Pontos para alinhamento com o Core:
+- `composeApp.ts` recebeu três mudanças pequenas: Combat padrão; Player criado antes do retorno e injetado como alvo; flag `?uv-checker`.
+- `tests/browser.html` recebeu um filtro de uma linha no contador de ataques.
+- ARCHITECTURE §16/§18 ainda descreve CombatSystem e IA como pendentes; a atualização fica a critério do responsável pelo documento.
+
+### Etapa 7 — Visual do projétil (`src/combat/ProjectileVisuals.ts`)
+
+O `CombatManager` é o único que conhece as posições dos projéteis, então ele também os desenha quando recebe `options.scene`. A composição oficial passa a cena; sem ela, como nos testes em Node, o Combat continua só lógico. Nenhum contrato muda.
+
+- **Aparência:** esfera clara com halo aditivo pulsante (`MeshBasicMaterial`), visível mesmo com todas as luzes apagadas. Azul para projéteis do Player e laranja para inimigos (nenhum inimigo dispara ainda).
+- **Nascimento:** o projétil sai dos olhos, então só fica visível após 0,6 u de trajeto, para não cobrir a câmera.
+- **Fim:** `entity-hit` e `world-hit` mostram um impacto que cresce e some em 0,25 s; `max-distance` apenas some.
+- **Ciclo de vida:** grupo `combat-projectiles` adicionado à cena no construtor. `reset()` limpa projéteis e impactos (troca de andar e reinício) e `dispose()` libera geometria e materiais e remove o grupo. Na pausa tudo congela, porque o Core não chama `update`.
+- **Desempenho:** uma geometria compartilhada, materiais por facção compartilhados e malhas de projétil reaproveitadas num pool. Só o material do impacto (opacidade própria) é criado por impacto e liberado ao terminar.
+
+Testes: 3 casos novos em `tests/combat.test.mjs` (visibilidade após sair da câmera, posição sincronizada, impacto e expiração, pool, reset, dispose, modo sem cena). Verificação visual no jogo real como Mago: `docs/entrega-04/img/10-mago-projetil.png`.
+
+### Ideias futuras (para o notebook da equipe)
+
+- **Projétil:** rastro (trail) e partículas no impacto; luz pontual opcional acompanhando o projétil (com limite de luzes simultâneas, por desempenho).
+- **Feedback de dano no Player:** vinheta vermelha na HUD a partir de `player:health-changed`.
+- **IA em grupo:** separação leve entre inimigos (boids) para não se sobreporem; "alerta" que acorda vizinhos ao ver o Player.
+- **Variações por andar:** escalar velocidade, dano e percepção com o andar nos perfis de IA; slime que se divide ao morrer (spawn durante a partida, já previsto em `registerTarget`).
+- **Chefe:** reaproveitar `EnemyBrain` com estados extras (investida, ataque em área) e um perfil próprio.
+- **Texturas:** mapa de rugosidade e emissivo (olhos e núcleo do slime com textura), variações de pele por instância via `offset` da textura, normal map gerado pelo mesmo script.
+- **Morte:** animação de queda do zumbi e poça que some no slime, em vez do encolhimento provisório.
+- **Ferramentas:** página de pré-visualização dos inimigos (luzes, xadrez UV, poses) para capturas do relatório.
 
 ## Estado da integração atual
 
-A aplicação oficial usa `src/ui/composeApp.ts`, UI React/MUI, Player em primeira pessoa e `src/world/FixedWorld.ts`. Entities está integrado à aplicação com `counts: { zombies: 1, slimes: 1 }`: um zumbi e um slime animados por andar, recriados no reinício e na troca de andar. A tecla K não está habilitada na composição oficial. CombatSystem e IA de combate continuam pendentes. Os arquivos `composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. O teste de World passou a `tests/fixed-world.test.mjs`; o teste de navegador agora cobre o fluxo oficial com Player real e React.
+A aplicação oficial usa `src/ui/composeApp.ts`, UI React/MUI, Player em primeira pessoa e `src/world/FixedWorld.ts`. Entities está integrado à aplicação com `counts: { zombies: 1, slimes: 1 }`: um zumbi e um slime animados por andar, recriados no reinício e na troca de andar. A tecla K não está habilitada na composição oficial. Desde a Entrega 04, CombatManager, IA e texturas estão integrados (ver acima). Os arquivos `composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. O teste de World passou a `tests/fixed-world.test.mjs`; o teste de navegador agora cobre o fluxo oficial com Player real e React.
 
 As seções abaixo registram a entrega histórica da Fase 1. Referências à demonstração orbital, à tecla K e aos testes antigos não descrevem a aplicação atual. Os contratos, modelos e APIs de Entities continuam disponíveis; a composição oficial já usa o gerenciador com um zumbi e um slime.
 

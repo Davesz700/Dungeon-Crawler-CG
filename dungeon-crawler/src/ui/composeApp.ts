@@ -1,4 +1,4 @@
-import { Color } from "three";
+import { EquirectangularReflectionMapping, SRGBColorSpace, TextureLoader } from "three";
 import type { ComposeModules, GameServices } from "../core/GameModules";
 import type { CombatSystem } from "../contracts/combat";
 import { DungeonWorld } from "../world/DungeonWorld";
@@ -26,7 +26,11 @@ export function composeApp(
 ): ComposeModules {
   return (services) => {
     const { scene, camera, renderer, events, input } = services;
-    scene.background = new Color("#131e26");
+    const sky = new TextureLoader().load("/textures/scenery/milky-way.jpg");
+    sky.mapping = EquirectangularReflectionMapping;
+    sky.colorSpace = SRGBColorSpace;
+    scene.background = sky;
+    scene.backgroundRotation.set(0, 0, Math.PI / 2);
     camera.position.set(20, 12, 23);
     camera.lookAt(10, 0, 10);
     const world = new DungeonWorld();

@@ -1,34 +1,27 @@
 import {
-  BoxGeometry,
-  Color,
-  DoubleSide,
-  Group,
-  InstancedMesh,
-  Matrix4,
-  Mesh,
-  MeshStandardMaterial,
-  PlaneGeometry,
-  RingGeometry,
+  BoxGeometry, Color, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, PlaneGeometry, RingGeometry,
 } from "three";
 import type { BufferGeometry, Material } from "three";
 import type { DungeonLayout } from "./decodeGenome.ts";
+import { loadTexture } from "../shared/loadTexture.ts";
 
 export interface BuiltLevel {
   readonly group: Group;
   dispose(): void;
 }
 
+
 /** Constrói a geometria do andar. Não conhece renderer, loop nem câmera. */
 export function buildDungeonGeometry(layout: DungeonLayout, wallHeight: number): BuiltLevel {
   const group = new Group();
   group.name = "dungeon-level";
-
+  const floorTexture = loadTexture("scenery/dungeon-floor.jpg", layout.width, layout.height);
   const totalWidth = layout.width * layout.cellSize;
   const totalHeight = layout.height * layout.cellSize;
 
   const floorGeometry = new PlaneGeometry(totalWidth, totalHeight);
   const floorMaterial = new MeshStandardMaterial({
-    color: new Color("#2f3b35"),
+    map:floorTexture,
     roughness: 0.95,
     metalness: 0.05,
   });
@@ -46,10 +39,13 @@ export function buildDungeonGeometry(layout: DungeonLayout, wallHeight: number):
     }
   }
 
+  const wallTexture = loadTexture("scenery/dungeon-wall.jpeg", wallHeight, wallHeight);
+
   if (wallPositions.length > 0) {
     const wallGeometry = new BoxGeometry(layout.cellSize, wallHeight, layout.cellSize);
     const wallMaterial = new MeshStandardMaterial({
-      color: new Color("#55635b"),
+      map: wallTexture,
+       color: new Color("#cde1ff"),
       roughness: 0.88,
       metalness: 0.04,
     });

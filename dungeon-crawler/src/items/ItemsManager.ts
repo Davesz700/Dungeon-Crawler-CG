@@ -2,6 +2,7 @@ import { CylinderGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Obje
 import type { EventBus } from "../contracts/event-bus";
 import type { Item, ItemCollector, ItemsModule } from "../contracts/items";
 import type { WorldMap } from "../contracts/world";
+import { loadTexture } from "../shared/loadTexture.ts";
 
 /** Cura aplicada por uma poção no coletor padrão da composição. */
 export const DEFAULT_POTION_HEAL = 25;
@@ -60,13 +61,32 @@ export class ItemsManager implements ItemsModule {
   private readonly seedForFloor: (floor: number) => number;
   private readonly pickupRadiusOption?: number;
   private readonly root = new Group();
-  private readonly bodyGeometry = new CylinderGeometry(0.16, 0.21, 0.4, 12);
-  private readonly neckGeometry = new CylinderGeometry(0.08, 0.08, 0.12, 8);
+  private readonly glassBodyGeometry = new CylinderGeometry(0.16, 0.21, 0.4, 12);
+  private readonly liquidGeometry = new CylinderGeometry(0.17, 0.198, 0.24, 12);
+  private readonly glassNeckGeometry = new CylinderGeometry(0.075, 0.075, 0.1, 12);
+  private readonly capGeometry = new CylinderGeometry(0.085, 0.085, 0.07, 12);
+  private readonly liquidTexture = loadTexture("items/liquid.png", 3.9, 0.8);
+  private readonly capTexture = loadTexture("weapons/wood.jpg", 1.8, 0.23);
   private readonly potionMaterial = new MeshStandardMaterial({
     color: 0xd9463f,
+    map: this.liquidTexture,
     emissive: 0x7a1d18,
+    emissiveMap: this.liquidTexture,
     emissiveIntensity: 0.9,
     roughness: 0.35,
+  });
+  private readonly capMaterial = new MeshStandardMaterial({
+    map: this.capTexture,
+    roughness: 0.9,
+  });
+
+  private readonly glassMaterial = new MeshStandardMaterial({
+    color: 0xd8ecff,
+    roughness: 0.05,
+    metalness: 0,
+    transparent: true,
+    opacity: 0.25,
+    depthWrite: false,
   });
   private pickups: Pickup[] = [];
   private pickupRadius = 1;
@@ -158,20 +178,30 @@ export class ItemsManager implements ItemsModule {
 
   dispose(): void {
     this.reset();
-    this.bodyGeometry.dispose();
-    this.neckGeometry.dispose();
+    this.glassBodyGeometry.dispose();
+    this.liquidGeometry.dispose();
+    this.glassNeckGeometry.dispose();
+    this.capGeometry.dispose();
     this.potionMaterial.dispose();
+    this.capMaterial.dispose();
+    this.glassMaterial.dispose();
+    this.liquidTexture?.dispose();
+    this.capTexture?.dispose();
     this.root.removeFromParent();
   }
 
   private createBottle(): Group {
     const bottle = new Group();
     bottle.name = "potion";
-    const body = new Mesh(this.bodyGeometry, this.potionMaterial);
-    body.position.y = 0.24;
-    const neck = new Mesh(this.neckGeometry, this.potionMaterial);
-    neck.position.y = 0.5;
-    bottle.add(body, neck);
+    const liquid = new Mesh(this.liquidGeometry, this.potionMaterial);
+    liquid.position.y = 0.172;
+    const glassBody = new Mesh(this.glassBodyGeometry, this.glassMaterial);
+    glassBody.position.y = 0.24;
+    const glassNeck = new Mesh(this.glassNeckGeometry, this.glassMaterial);
+    glassNeck.position.y = 0.49;
+    const cap = new Mesh(this.capGeometry, this.capMaterial);
+    cap.position.y = 0.57;
+    bottle.add(liquid, glassBody, glassNeck, cap);
     return bottle;
   }
 

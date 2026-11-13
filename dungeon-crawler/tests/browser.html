@@ -41,7 +41,11 @@
       let renderedCamera;
       let attackRequests = 0;
       const combat = {
-        attack: () => { attackRequests++; return { accepted: false, reason: "invalid-request" }; },
+        // Conta só ataques do Player: a IA dos inimigos também usa este Combat.
+        attack: (request) => {
+          if (request.attackerId === modules?.player?.id) attackRequests++;
+          return { accepted: false, reason: "invalid-request" };
+        },
         registerTarget: (target) => targets.set(target.id, target),
         unregisterTarget: (id) => targets.delete(id),
         update: () => { combatUpdates++; },

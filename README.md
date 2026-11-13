@@ -91,13 +91,13 @@ npm run build
 npm run test:browser
 ```
 
-Os testes usam `node:test` e a leitura nativa de TypeScript pelo Node; foram executados com Node **25.2.1**. A infraestrutura de testes não adiciona dependências próprias; a aplicação usa as dependências declaradas em `package.json`. O teste de navegador requer o executável `google-chrome` no PATH: inicia Vite em `127.0.0.1:5174`, usa Chrome headless/DevTools e encerra ambos no final. A porta precisa estar disponível. Alternativamente, com `npm run dev`, abra `/tests/browser.html` e confira o resultado `PASS`.
+Os testes usam `node:test` e a leitura nativa de TypeScript pelo Node; foram executados com Node **25.2.1**. A infraestrutura de testes não adiciona dependências próprias; a aplicação usa as dependências declaradas em `package.json`. O teste de navegador requer o executável `google-chrome` no PATH: inicia Vite em `127.0.0.1:5174`, usa Chrome headless/DevTools e encerra ambos no final. A porta precisa estar disponível. Alternativamente, com `npm run dev`, abra `/tests/browser.html` (apresentação) e `/tests/combat-browser.html` (combate real), conferindo `PASS` em ambas.
 
-Os testes automatizados cobrem EventBus, loop, estados, entrada, sessão, entidades e o World fixo. O teste de navegador usa a composição oficial para verificar UI React, classes, Player real, câmera em primeira pessoa, movimento, HUD, pausa, troca de andar, preservação de HP, reinício, estados finais, resize e descarte. Transições de andar e vitória são solicitadas pelo próprio teste, pois as regras de progressão ainda estão pendentes.
+Os testes automatizados cobrem EventBus, loop, estados, entrada, sessão, entidades, combate, navegação, texturas e World fixo. O comando de navegador executa duas páginas: `browser.html` preserva a verificação de apresentação/injeção; `combat-browser.html` usa Player, CombatManager, IA, World e UI reais para testar espada, magia, ataques inimigos, derrota, HUD, pausa, transição, reinício e descarte. O segundo teste usa um relógio controlado no GameLoop para independer do FPS. Transições de andar e vitória ainda são solicitadas pelos serviços do Core, pois saída e objetivo final não foram implementados.
 
-Na verificação da entrega de câmeras e iluminação, `npm test` passou com 26 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram. O build emitiu avisos de diretivas `use client` do MUI e de chunk acima de 500 kB.
+Na revisão de integração de combate e IA, `npm test` passou com 61 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram. O build emitiu avisos de diretivas `use client` do MUI e de chunk acima de 500 kB.
 
-O Pointer Lock real e a sensação do mouse exigem teste manual. Combate, IA e texturas dos inimigos têm testes próprios (ver Entrega 04); o teste de navegador usa um substituto de Combat e não valida dano.
+O Pointer Lock real e a sensação do mouse exigem teste manual. A captura é simulada nos testes de navegador, mas a segunda página usa as regras reais de dano e IA e carrega as texturas por HTTP.
 
 Os arquivos antigos `src/demo/composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. O cenário mínimo pertence a `src/world/FixedWorld.ts`, e a única UI da aplicação é React/MUI.
 
@@ -137,14 +137,15 @@ o mapa antes de sua geração. A mesma instância é injetada no Player e retorn
 que registra Player/inimigos, atualiza, pausa, reinicia e descarta Combat.
 
 Sem fábrica, a composição usa `CombatManager` (`src/combat/`).
-O teste de navegador injeta um substituto para verificar composição, registros, pausa,
-consulta do mapa após transição e descarte; isso não valida dano ou projéteis.
+O teste de apresentação injeta um substituto para verificar composição e registros.
+O teste adicional de combate usa a implementação padrão e valida dano, projéteis,
+IA, HUD, transição e descarte.
 Entities recebe o mesmo Combat e o Player (como leitura `Damageable`) para a IA.
 
 ## Entrega 03 — Câmeras, perspectiva e iluminação
 
 - **C** alterna entre primeira pessoa (FOV 60°) e vista oblíqua elevada (FOV 50°), ambas em perspectiva.
-- A vista elevada é apenas para observação. Inimigos continuam animados; Player não se move, olha ou ataca.
+- A vista elevada é apenas para observação. Inimigos continuam ativos e podem atacar/matar o Player; seus controles de movimento, olhar e ataque ficam desativados.
 - O painel da vista elevada liga/desliga as luzes hemisférica, direcional e pontual individualmente; **Restaurar iluminação** liga todas.
 - Pausa/retomada preserva a vista; nova partida/reinício restaura primeira pessoa e luzes ligadas.
 - Dois caixotes iguais em `(9, 0.45, 9)` e `(9, 0.45, 3)` permitem comparar tamanho aparente com distância.
@@ -170,3 +171,12 @@ Detalhes internos em [docs/modules/combat-entities.md](docs/modules/combat-entit
 - **Contratos:** nenhum alterado. `composeApp.ts` passou a criar o Player antes do retorno e a injetar `target`/`combat`/`uvChecker` no `EntitiesManager`; o substituto de Combat de `tests/browser.html` conta só ataques do Player.
 
 Na verificação desta entrega (Node 24.14.1), `npm test` passou com 57 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram.
+
+
+## Revisão de integração pelo Core
+
+- O sweep da sala fixa considera chão, altura das paredes e altura/rotação dos caixotes. Projéteis podem passar sobre obstáculos baixos. A consulta é contínua contra caixas expandidas pelo raio e conservadora nas quinas.
+- Golpes corpo a corpo verificam obstrução pelo cenário. Magia inclinada/vertical também detecta entrada pelo topo/base dos alvos.
+- O teste de combate real comprova golpes das duas classes, IA perseguindo e causando derrota, HUD/contagem, pausa, preservação de HP entre andares e limpeza de projéteis, registros e mapas antigos.
+- World procedural, itens/cura, gatilho da saída e vitória por objetivo de gameplay continuam pendentes. O teste não substitui essas implementações.
+- Relatórios e evidências de entrega ficam locais em `docs/entrega-*/` e `docs/modules/img/entrega-*/`. Texturas usadas pelo jogo continuam em `public/textures/` e são versionadas.

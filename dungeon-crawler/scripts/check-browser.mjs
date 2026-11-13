@@ -77,19 +77,23 @@ try {
   const { sessionId } = await call("Target.attachToTarget", { targetId, flatten: true });
   await call("Page.enable", {}, sessionId);
   await call("Emulation.setFocusEmulationEnabled", { enabled: true }, sessionId);
-  await call("Page.navigate", { url: `${baseUrl}tests/browser.html` }, sessionId);
-  let outcome;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    await delay(100);
-    const { result } = await call("Runtime.evaluate", {
-      expression: "JSON.stringify({status: document.querySelector('#result')?.dataset.status, text: document.querySelector('#result')?.textContent})",
-      returnByValue: true,
-    }, sessionId);
-    outcome = JSON.parse(result.value ?? "{}");
-    if (outcome.status) break;
+  for (const page of ["browser.html", "combat-browser.html"]) {
+    const url = `${baseUrl}tests/${page}`;
+    await call("Page.navigate", { url }, sessionId);
+    let outcome;
+    for (let attempt = 0; attempt < 300; attempt++) {
+      await delay(100);
+      const { result } = await call("Runtime.evaluate", {
+        expression: "JSON.stringify({url: location.href, status: document.querySelector('#result')?.dataset.status, text: document.querySelector('#result')?.textContent})",
+        returnByValue: true,
+      }, sessionId);
+      outcome = JSON.parse(result.value ?? "{}");
+      if (outcome.url === url && outcome.status) break;
+    }
+    assert.equal(outcome?.url, url, `Não abriu ${page}`);
+    assert.equal(outcome?.status, "passed", outcome?.text ?? `Teste ${page} não concluiu.`);
+    console.log(outcome.text);
   }
-  assert.equal(outcome?.status, "passed", outcome?.text ?? "Teste não concluiu.");
-  console.log(outcome.text);
   if (process.argv.includes("--screenshots")) {
     // Captura a aplicação real, sem os substitutos usados pelo teste de integração.
     await call("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }, sessionId);

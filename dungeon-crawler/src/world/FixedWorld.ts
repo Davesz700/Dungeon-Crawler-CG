@@ -1,6 +1,6 @@
 import {
-  BoxGeometry, Color, DirectionalLight, Group, HemisphereLight,
-  Mesh, MeshStandardMaterial, PlaneGeometry, PointLight, Vector3,
+  Box3, BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Matrix4,
+  Mesh, MeshStandardMaterial, PlaneGeometry, PointLight, Ray, Vector3,
   type Light,
 } from "three";
 import type { WorldHit, WorldMap, WorldModule } from "../contracts/world";
@@ -28,7 +28,8 @@ const LAYOUT = [
 
 /**
  * World mínimo com sala fixa, paredes e obstáculos em grade. Não implementa geração procedural.
- * As consultas de colisão são aproximações simples para a sala fixa; geração procedural e colisões mais precisas ficam pendentes.
+ * Movimento usa a grade; projéteis e visão usam os volumes 3D dos objetos.
+ * O sweep expande caixas pelo raio (conservador nas quinas), sem amostragem do trajeto.
  */
 export class FixedWorld implements WorldModule, LightingControls {
   private readonly root = new Group();
@@ -122,15 +123,42 @@ export class FixedWorld implements WorldModule, LightingControls {
       }
       return true;
     };
-    // Amostragem ao longo do segmento: aproximação inicial; não é uma solução contínua exata.
+    // Volumes locais preservam altura e rotação dos caixotes. Escala dos sólidos = 1.
+    const solids: { bounds: Box3; inverse: Matrix4 }[] = [];
+    for (const object of [floor, ...blocks]) {
+      object.updateMatrixWorld(true);
+      object.geometry.computeBoundingBox();
+      const bounds = object.geometry.boundingBox;
+      if (bounds) solids.push({ bounds: bounds.clone(), inverse: object.matrixWorld.clone().invert() });
+    }
+    const localFrom = new Vector3();
+    const localTo = new Vector3();
+    const direction = new Vector3();
+    const intersection = new Vector3();
+    const expanded = new Box3();
+    const ray = new Ray();
+    // Interseção contínua com caixas expandidas: não deixa frames longos atravessarem paredes.
+    // A expansão é conservadora nas arestas; não equivale a um motor de física completo.
     const sweepSphere = (from: Vector3, to: Vector3, radius: number): WorldHit | null => {
+      if (!Number.isFinite(radius) || radius < 0 ||
+        ![from.x, from.y, from.z, to.x, to.y, to.z].every(Number.isFinite)) return null;
       const length = from.distanceTo(to);
-      const step = Math.max(0.05, radius * 0.5);
-      for (let distance = 0; distance <= length + step; distance += step) {
-        const position = from.clone().lerp(to, length === 0 ? 0 : Math.min(distance / length, 1));
-        if (!canOccupy(position, radius)) return { position, distance: Math.min(distance, length) };
+      let closest = Infinity;
+      for (const solid of solids) {
+        localFrom.copy(from).applyMatrix4(solid.inverse);
+        localTo.copy(to).applyMatrix4(solid.inverse);
+        expanded.copy(solid.bounds).expandByScalar(radius);
+        if (expanded.containsPoint(localFrom)) { closest = 0; break; }
+        if (length === 0) continue;
+        direction.subVectors(localTo, localFrom).normalize();
+        ray.set(localFrom, direction);
+        if (ray.intersectBox(expanded, intersection)) {
+          const distance = localFrom.distanceTo(intersection);
+          if (distance <= length && distance < closest) closest = distance;
+        }
       }
-      return null;
+      if (!Number.isFinite(closest)) return null;
+      return { position: from.clone().lerp(to, length === 0 ? 0 : closest / length), distance: closest };
     };
 
     this.map = {

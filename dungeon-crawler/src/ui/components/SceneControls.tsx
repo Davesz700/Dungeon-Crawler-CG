@@ -27,7 +27,7 @@ export function SceneControls({ state, actions }: { state: UIState; actions: UIA
         {overview ? "Visão oblíqua elevada" : "Visão em primeira pessoa"}
       </Typography>
       <Typography variant="caption" sx={{ display: "block", color: "text.secondary", mb: 1 }}>
-        {overview ? "Observação · movimento e ataques desativados" : "C para observar a sala e controlar as luzes"}
+        {overview ? "Seus controles estão desativados. Inimigos continuam ativos e podem atacar você." : "C para observar a sala e controlar as luzes"}
       </Typography>
       <Button size="small" variant="outlined" fullWidth data-action="toggle-camera" onClick={actions.toggleCamera}>
         {overview ? "Voltar ao jogador · C" : "Vista elevada · C"}

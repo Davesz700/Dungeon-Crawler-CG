@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Group, Vector3 } from "three";
-import { CombatManager } from "../src/combat/CombatManager.ts";
+import { CombatManager, segmentCylinderDistance } from "../src/combat/CombatManager.ts";
 import { EventBus } from "../src/core/EventBus.ts";
+import { FixedWorld } from "../src/world/FixedWorld.ts";
 
 /** Alvo mínimo com regras de HP iguais às do contrato Damageable. */
 function target(id, faction, x, z, { hp = 50, radius = 0.4, height = 1.8 } = {}) {
@@ -219,4 +220,33 @@ test("visuais reaproveitam malhas, somem no reset e liberam recursos no dispose"
 test("sem cena, o Combat continua apenas lógico", () => {
   const { combat } = setup();
   assert.equal(combat.visualCounts, null);
+});
+
+test("golpes não atravessam pilares do World real", () => {
+  const world = new FixedWorld();
+  world.initialize();
+  const { combat, log } = setup(world.getMap());
+  const player = target("player", "player", 5.5, 11);
+  const enemy = target("enemy", "enemy", 8.5, 11);
+  combat.registerTarget(player);
+  combat.registerTarget(enemy);
+  const result = combat.attack(melee(player.id, player.getPosition(), new Vector3(1, 0, 0), { range: 3.5 }));
+  assert.equal(result.accepted, true);
+  assert.deepEqual(result.hits, []);
+  assert.equal(enemy.hp, enemy.maxHp);
+  assert.equal(log.length, 0);
+  combat.dispose();
+  world.dispose();
+});
+
+test("magia vertical e inclinada detecta entrada pelo topo/base do cilindro", () => {
+  const enemy = target("enemy", "enemy", 0, 0, { height: 1, radius: 0.5 });
+  assert.equal(segmentCylinderDistance(new Vector3(0, 3, 0), new Vector3(0, -1, 0), 5, 0.2, enemy), 1.8);
+  assert.equal(segmentCylinderDistance(new Vector3(0, -3, 0), new Vector3(0, 1, 0), 5, 0.2, enemy), 2.8);
+  assert.equal(segmentCylinderDistance(new Vector3(2, 3, 0), new Vector3(0, -1, 0), 5, 0.2, enemy), null);
+  const direction = new Vector3(1, -2, 0).normalize();
+  const distance = segmentCylinderDistance(new Vector3(-1, 3, 0), direction, 5, 0.2, enemy);
+  assert.ok(distance !== null, "entra no círculo acima do alvo e depois cruza o topo");
+  assert.ok(Math.abs(3 + direction.y * distance - 1.2) < 1e-6);
+  assert.equal(segmentCylinderDistance(new Vector3(0, 3, 0), new Vector3(0, -1, 0), 1, 0.2, enemy), null);
 });

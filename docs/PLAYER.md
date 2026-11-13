@@ -78,7 +78,7 @@ new Player({
 
 1. **Esc com Pointer Lock:** o navegador usa o Esc para soltar o mouse e geralmente não repassa a tecla para a página. Para o jogo pausar mesmo assim, o Player emite `ui:pause` quando perde o lock em `playing`. Se a equipe preferir outro evento (por exemplo `player:pointer-unlocked`), a mudança fica só em `Player.update()`.
 2. **Escudo sem direção:** `takeDamage(amount)` não informa de onde veio o golpe, então o escudo reduz o dano de qualquer direção. Bloqueio só frontal exige incluir a origem do ataque no contrato.
-3. **Sem Combat:** o golpe e o disparo animam e gastam recurso, mas não causam dano até o módulo Combat ser integrado.
+3. **Combat opcional:** sem dependência injetada, ataques são apenas visuais. Na composição oficial, CombatManager já é injetado e resolve golpes e projéteis.
 4. **Arma sempre visível:** a arma é desenhada com `depthTest` desligado, por cima do cenário, para não atravessar paredes visualmente.
 
 ## Integração atual
@@ -87,7 +87,7 @@ new Player({
 - `src/world/FixedWorld.ts` oferece a sala fixa com paredes e obstáculos; geração procedural fica pendente.
 - A UI oficial é React/MUI. A HUD recebe os dados do Player e permite cliques na cena para Pointer Lock.
 - A câmera de gameplay é em primeira pessoa, controlada pelo Player. A tecla C seleciona uma segunda câmera perspectiva oblíqua elevada, controlada pelo Core; nesse modo o Player bloqueia movimento, olhar, escudo e ataques e oculta a arma. O mouse é liberado intencionalmente sem pausar a cena.
-- Os arquivos antigos de demonstração foram removidos. Um zumbi e um slime estão integrados via EntitiesManager; CombatSystem e IA de combate continuam pendentes.
+- Os arquivos antigos de demonstração foram removidos. Um zumbi e um slime estão integrados via EntitiesManager, com CombatManager real e IA de perseguição/ataque. Na vista elevada o Player pode receber dano e morrer; apenas seus controles ficam suspensos.
 
 ## Verificação histórica do módulo
 
@@ -119,3 +119,11 @@ O ambiente usado na implementação não tinha acesso ao npm, então `npm instal
 - `npm run build`: aprovado; avisos de diretivas do MUI e tamanho do bundle.
 - `npm run test:browser`: aprovado no Chrome com UI React e Player real; cobre classes, câmera nos olhos do jogador, movimento WASD, HUD, pausa, andares, HP, estados finais, resize e descarte.
 - Pointer Lock real, visual da arma e sensação de movimento continuam sujeitos à verificação manual. O teste automático substitui somente a solicitação de Pointer Lock para não exigir gesto humano.
+
+
+## Verificação com combate real
+
+`tests/combat-browser.html` usa a composição oficial para verificar espada, magia,
+IA causando dano e derrota, atualização da HUD, contagem nas telas finais, pausa,
+transição e reinício. O tempo é controlado pelo GameLoop e o Pointer Lock é
+simulado; os módulos de gameplay são reais. Executar com `npm run test:browser`.

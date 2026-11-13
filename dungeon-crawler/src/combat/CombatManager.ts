@@ -175,6 +175,11 @@ export class CombatManager implements CombatSystem {
         const tolerance = Math.asin(Math.min(1, radius / distance));
         if (angle > halfArc + tolerance) continue;
       }
+      // Confere obstrução entre os corpos em uma altura comum, sem tocar o chão.
+      const heightOffset = Math.min(attacker.collider.height, height) * 0.5;
+      const from = request.origin.clone().setY(request.origin.y + heightOffset);
+      const to = position.clone().setY(position.y + heightOffset);
+      if (this.world.sweepSphere(from, to, 0.01)) continue;
       const result = target.takeDamage(request.damage);
       if (result.applied <= 0) continue;
       const hit = { targetId: target.id, damageDealt: result.applied, killed: result.killed };
@@ -241,7 +246,8 @@ export class CombatManager implements CombatSystem {
 /**
  * Distância ao longo do segmento (origem + dir·t, t ∈ [0, length]) em que uma esfera
  * de raio `radius` toca o cilindro vertical do alvo; null se não tocar.
- * Plano XZ: interseção raio × círculo de raio (alvo + projétil). Depois confere a altura.
+ * Intersecta os intervalos horizontal e vertical, incluindo entrada pelo topo/base.
+ * A expansão por raio é conservadora nas arestas do cilindro.
  */
 export function segmentCylinderDistance(
   origin: Vector3, direction: Vector3, length: number, radius: number, target: Damageable,
@@ -252,19 +258,27 @@ export function segmentCylinderDistance(
   const oz = origin.z - base.z;
   const a = direction.x * direction.x + direction.z * direction.z;
   const c = ox * ox + oz * oz - reach * reach;
-  let entry: number;
-  if (c <= 0) {
-    entry = 0; // começa dentro do cilindro no plano XZ
+  let entry = 0;
+  let exit = length;
+  if (a < 1e-12) {
+    if (c > 0) return null;
   } else {
-    if (a < 1e-12) return null; // movimento puramente vertical, fora do círculo
     const b = ox * direction.x + oz * direction.z;
     const discriminant = b * b - a * c;
     if (discriminant < 0) return null;
-    entry = (-b - Math.sqrt(discriminant)) / a;
-    if (entry < 0 || entry > length) return null;
+    const root = Math.sqrt(discriminant);
+    entry = Math.max(entry, (-b - root) / a);
+    exit = Math.min(exit, (-b + root) / a);
   }
-  // Altura no ponto de entrada; a esfera conta com seu raio acima/abaixo do cilindro.
-  const y = origin.y + direction.y * entry;
-  if (y < base.y - radius || y > base.y + target.collider.height + radius) return null;
-  return entry;
+  const minY = base.y - radius;
+  const maxY = base.y + target.collider.height + radius;
+  if (Math.abs(direction.y) < 1e-12) {
+    if (origin.y < minY || origin.y > maxY) return null;
+  } else {
+    const first = (minY - origin.y) / direction.y;
+    const second = (maxY - origin.y) / direction.y;
+    entry = Math.max(entry, Math.min(first, second));
+    exit = Math.min(exit, Math.max(first, second));
+  }
+  return entry <= exit ? entry : null;
 }

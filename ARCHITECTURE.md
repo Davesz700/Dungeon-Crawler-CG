@@ -74,7 +74,7 @@ A divisão exata de pastas pode seguir a estrutura já existente no repositório
 
 1. Player (ou inimigo, se tiver ataque melee) solicita ataque com `attackerId`, origem, direção, dano, alcance e arco em radianos.
 2. CombatSystem valida e resolve imediatamente o ataque.
-3. **Todos os alvos adversários válidos dentro do alcance e do arco recebem dano**, uma vez por ataque. Não interromper no primeiro alvo.
+3. **Todos os alvos adversários válidos dentro do alcance e do arco recebem dano**, uma vez por ataque, desde que não haja obstrução pelo cenário. Não interromper no primeiro alvo. A consulta entre os corpos usa uma altura comum dentro dos colisores e um sweep de raio 0,01; não parte do chão.
 4. `attack()` retorna imediatamente os impactos e danos efetivamente aplicados.
 5. Publicar `combat:hit` por alvo atingido.
 
@@ -331,7 +331,7 @@ Não criar arquivos vazios ou estruturas redundantes apenas para espelhar esta �
 - Há pontos de extensão claros para troca de andar e limpeza, sem assumir módulos ainda não implementados.
 - Build e verificação de tipos passam.
 
-**Combate (entrega futura do módulo responsável):**
+**Combate (implementado; manter estes critérios na integração):**
 - Melee acerta **todos** os inimigos válidos no arco e no alcance.
 - Personagens não bloqueiam deslocamento entre si.
 - Projétil recebe ID, percorre trajetória e acerta apenas o **primeiro** alvo/parede.
@@ -372,9 +372,9 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 - O teclado central usa `KeyboardEvent.code`, com consulta de tecla mantida e pressão no frame. Escape controla pausa/retomada; perda de foco ou aba oculta pausa automaticamente. Pointer Lock, movimento e mouse ficam para o módulo Player.
 - O EventBus ignora, na emissão atual, listeners removidos antes de sua vez; novos listeners participam da próxima emissão. Cada inscrição tem desinscrição própria. Exceções dos listeners propagam ao emissor.
 - A composição oficial `src/ui/composeApp.ts` instancia `FixedWorld`, Player, EntitiesManager (um zumbi e um slime) e UI React/MUI, além do contador provisório de andar. A câmera de primeira pessoa pertence ao Player. O Core seleciona entre ela e uma câmera perspectiva oblíqua elevada; não há controle orbital concorrente.
-- `src/world/FixedWorld.ts` implementa uma sala fixa mínima com paredes, obstáculos, consultas de ocupação e sweep aproximado por amostragem. Seu `cellSize = 2` é local; geração procedural e consultas de projétil mais precisas continuam pendentes.
+- `src/world/FixedWorld.ts` implementa uma sala fixa com paredes, obstáculos e ocupação em grade. O sweep usa o segmento contínuo contra os volumes 3D do chão, paredes e caixotes, incluindo suas rotações. A expansão das caixas pelo raio é conservadora nas quinas; não é uma colisão exata com arestas arredondadas. Seu `cellSize = 2` é local; geração procedural continua pendente.
 - `src/demo/composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. `tests/browser.html` usa a composição oficial com UI React e Player real.
-- EntitiesManager aceita quantidades fixas opcionais em `counts`; sem configuração, mantém a quantidade por andar. O Core gerencia spawn, atualização, reinício e descarte dos inimigos integrados. CombatSystem, IA de combate, Items e regras de progressão continuam pendentes. A transição de andar preserva o estado do Player conforme o ciclo de vida existente; a saída da sala ainda não a solicita automaticamente.
+- EntitiesManager aceita quantidades fixas opcionais em `counts`; sem configuração, mantém a quantidade por andar. O Core gerencia spawn, atualização, reinício e descarte dos inimigos integrados. CombatManager, IA de perseguição/ataque e texturas estão implementados e conectados; Items e regras de progressão continuam pendentes. A transição de andar preserva o estado do Player conforme o ciclo de vida existente; a saída da sala ainda não a solicita automaticamente.
 
 ## 17. Entrega de câmeras e iluminação
 
@@ -389,7 +389,7 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 
 ## 18. Próxima etapa — geração procedural, itens, IA e combate
 
-**Status:** diretrizes de desenvolvimento aceitas para a próxima etapa; funcionalidades ainda não implementadas. Esta seção registra decisões de escopo e integração, não aprova novas assinaturas de contratos nem fixa valores de balanceamento. A entrega de câmeras e iluminação permanece prioritária nesta semana.
+**Status:** diretrizes de desenvolvimento aceitas. Desde a Entrega 04, Combat, navegação A*, IA dos inimigos e texturas estão implementados e conectados à composição oficial. World procedural, itens, saída funcional e progressão continuam pendentes. Esta seção preserva o planejamento; o estado de integração e as verificações atuais estão na seção 19. Valores de balanceamento permanecem provisórios.
 
 ### 18.1 Meta de integração e sequência
 
@@ -426,7 +426,7 @@ Antes da tarefa de geração: fechar dimensões, quantidade e tamanho das salas,
 - Morte interrompe perseguição e novas solicitações de ataque. Entities deve remover o registro do alvo no Combat quando apropriado e registrar inimigos criados durante a partida; o Core continua registrando os participantes iniciais de cada andar.
 - IA usa o loop existente e fica suspensa na pausa. Não introduzir timers ou loops globais independentes. A inspeção elevada mantém a atualização dos inimigos, conforme a seção 17.
 
-Antes da tarefa de IA: fechar percepção, eventual necessidade de linha de visão, perda de alvo, alcance, dano, velocidade, cooldown, responsável por controlar o cooldown dos inimigos e frequência/algoritmo de recálculo de caminho. Os cooldowns atuais do Player não definem os cooldowns da IA.
+A IA atual define percepção, perda de alvo, velocidade, alcance, dano, preparação e cooldown nos perfis `ZOMBIE_AI`/`SLIME_AI`. O cooldown pertence ao EnemyBrain. Há linha de visão via World, A* com 8 vizinhos sem corte de quinas e recálculo periódico/escalonado. Valores são provisórios e devem ser balanceados, sem rediscutir a propriedade do cooldown. Os cooldowns do Player continuam independentes.
 
 ### 18.4 Itens e efeitos no Player
 
@@ -465,4 +465,32 @@ Cada tarefa distribuída deve registrar resultado observável, responsável, dep
 
 As três próximas responsabilidades do Core são fechar as dependências na composição oficial, validar o ciclo de início/troca/reinício e acrescentar uma verificação do ciclo jogável com implementações reais. Verificar especialmente referências ao mapa atual, registros do Combat após cada spawn, solicitações repetidas de transição, liberação dos recursos do andar anterior e sincronização da HUD.
 
-Os testes atuais de infraestrutura e apresentação não comprovam geração procedural, combate, IA ou coleta. Cada módulo deve entregar suas verificações e um caminho de teste manual; a integração deve executar os scripts disponíveis e demonstrar o ciclo completo antes de considerar esta etapa concluída.
+Os testes de infraestrutura, combate, navegação e IA são complementados pelo teste de navegador com sistemas reais descrito na seção 19. Ainda não comprovam geração procedural, coleta nem vitória por objetivo de gameplay. Cada novo módulo deve entregar suas verificações e um caminho de teste manual; o ciclo completo permanece pendente dessas implementações.
+
+
+## 19. Integração de Combat, Entities, Player e UI
+
+### 19.1 Composição e ciclo de vida
+
+- A composição oficial cria `CombatManager(events, worldQuery, { scene })`, depois Player, e injeta a mesma instância de Combat em Player e EntitiesManager. A fábrica opcional `createCombat` continua disponível para testes e alternativas.
+- Entities recebe apenas a leitura necessária do Player como alvo, recria o GridPathfinder a cada `spawn(map, floor)`, desregistra mortos e publica `entity:died` uma vez por inimigo. Core registra os participantes iniciais após cada spawn.
+- GameSession mantém Player → Entities → Combat → Items; fora de `playing` não atualiza gameplay. Morte do Player via Combat publica `entity:died` e aciona `game-over` pelo Core.
+- Antes de trocar/reiniciar, Core limpa Combat (registros, projéteis e impactos), depois inimigos, itens e cenário. Novo andar recebe os novos registros e preserva HP do Player. Reinício restaura atributos/classe, andar e apresentação. Texturas são reutilizadas entre andares e liberadas no descarte do gerenciador.
+- A vista elevada desativa somente os controles do Player. Inimigos continuam percebendo, perseguindo e atacando, inclusive podendo causar derrota. A UI comunica esse comportamento; inspeção não equivale a pausa.
+
+### 19.2 Colisões e limitações
+
+- World mantém `canOccupy` conservador por células para movimento. Para visão, golpes e projéteis, `sweepSphere` considera os volumes 3D dos objetos, permitindo passar acima de caixotes e detectando chão/parede no primeiro contato do trajeto, sem amostragem.
+- As caixas dos sólidos são transformadas para seu espaço local, incluindo rotação dos caixotes. O raio expande cada eixo da caixa; há margem conservadora em quinas. Essa implementação assume sólidos estáticos com escala unitária e a origem do mapa definida na seção 4.
+- Melee verifica obstrução em uma altura comum aos corpos, além de alcance, arco e facção. Isso bloqueia golpes através de paredes; não simula o volume completo de uma espada animada.
+- Projéteis com trajetória inclinada ou vertical intersectam os intervalos horizontal e vertical dos cilindros. Entrada pelo topo/base também conta; a expansão dos cilindros é conservadora nas bordas.
+- World procedural deverá manter essas semânticas de consulta quando substituir a sala fixa. Mudanças dinâmicas de cenário exigirão reconstruir/atualizar os volumes e a navegação.
+
+### 19.3 Verificação integrada
+
+- `tests/browser.html` mantém o teste de apresentação e injeção com Combat substituto.
+- `tests/combat-browser.html`/`combat-browser.mjs` usam a composição oficial com Player, CombatManager, EntitiesManager, World e UI reais. O relógio é injetado pelo FrameScheduler do GameLoop; não há substituição das regras de dano/IA. Pointer Lock é simulado para dispensar gesto humano.
+- O teste cobre espada e magia, perseguição, dano inimigo e derrota na inspeção, eventos de vida/morte, contagem nas telas finais, texturas carregadas por HTTP, pausa de IA/projéteis, mudança de mapa sem consultas ao anterior, rejeição de atacantes antigos, limpeza de projéteis no reinício/transição e descarte de recursos.
+- Troca de andar e vitória ainda são solicitadas pelo serviço do Core no teste, pois não existe gatilho de saída/objetivo final no gameplay. O resultado não deve ser apresentado como validação de geração procedural, itens ou progressão completa.
+- `npm run test:browser` executa as duas páginas. `npm run typecheck`, `npm test` e `npm run build` continuam os demais critérios. Captura real do mouse requer teste manual.
+- Evidências e relatórios em `docs/entrega-*/` e `docs/modules/img/entrega-*/` permanecem locais e ignorados pelo Git; os arquivos de textura de runtime em `public/textures/` continuam versionados.

@@ -87,3 +87,38 @@ test("sweepSphere do World fixo encontra a parede no segmento e ignora caminho l
   assert.equal(map.sweepSphere(new Vector3(9, 1, 15), new Vector3(9, 1, 13), 0.2), null);
   world.dispose();
 });
+
+test("sweep 3D passa sobre caixotes, colide na lateral e no chão e não atravessa paredes", () => {
+  const world = new FixedWorld();
+  world.initialize();
+  const map = world.getMap();
+  // Caixote alinhado: centro (9, 0.45, 9), altura 0.9 e largura 1.6.
+  assert.equal(map.sweepSphere(new Vector3(9, 1.6, 12), new Vector3(9, 1.6, 7), 0.25), null);
+  const side = map.sweepSphere(new Vector3(9, 0.5, 12), new Vector3(9, 0.5, 7), 0.25);
+  assert.ok(side && Math.abs(side.position.z - 10.05) < 1e-6);
+  const down = map.sweepSphere(new Vector3(11, 1.6, 15), new Vector3(11, -2, 15), 0.25);
+  assert.ok(down && Math.abs(down.position.y - 0.25) < 1e-6);
+  const wall = map.sweepSphere(new Vector3(11, 1.6, 15), new Vector3(11, 1.6, -200), 0.25);
+  assert.ok(wall && Math.abs(wall.position.z - 2.25) < 1e-6);
+  assert.equal(map.sweepSphere(new Vector3(11, 3, 3), new Vector3(11, 3, -3), 0.1), null);
+  assert.equal(map.sweepSphere(new Vector3(11, 1, 15), new Vector3(11, 1, 15), 0.2), null);
+  const inside = map.sweepSphere(new Vector3(1, 1, 1), new Vector3(1, 1, 1), 0.2);
+  assert.equal(inside?.distance, 0);
+  world.dispose();
+});
+
+test("sweep respeita rotação do caixote e escolhe a primeira superfície", () => {
+  const world = new FixedWorld();
+  world.initialize();
+  const crate = world.getRoot().getObjectByName("crate-2-3");
+  const from = crate.localToWorld(new Vector3(0, 0, 1.5));
+  const to = crate.localToWorld(new Vector3(0, 0, -1.5));
+  const hit = world.getMap().sweepSphere(from, to, 0.1);
+  assert.ok(hit);
+  const local = crate.worldToLocal(hit.position.clone());
+  assert.ok(Math.abs(local.z - 0.9) < 1e-6);
+  assert.ok(Math.abs(hit.distance - 0.6) < 1e-6);
+  const top = world.getMap().sweepSphere(new Vector3(9, 3, 9), new Vector3(9, -1, 9), 0.1);
+  assert.ok(top && Math.abs(top.position.y - 1) < 1e-6, "toca primeiro o caixote, não o chão");
+  world.dispose();
+});

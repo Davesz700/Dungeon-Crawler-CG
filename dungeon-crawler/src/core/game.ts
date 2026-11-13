@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import type { GameState, PlayerClass } from "../contracts/game";
 import { EventBus } from "./EventBus.ts";
-import { GameLoop } from "./GameLoop.ts";
+import { GameLoop, type FrameScheduler } from "./GameLoop.ts";
 import type { ComposeModules, GameModules } from "./GameModules";
 import { GameSession } from "./GameSession.ts";
 import { GameStateManager } from "./GameState.ts";
@@ -17,7 +17,7 @@ export class Game {
   private readonly events = new EventBus();
   private readonly states = new GameStateManager(this.events);
   private readonly input = new InputManager();
-  private readonly loop = new GameLoop((deltaTime) => this.update(deltaTime));
+  private readonly loop: GameLoop;
   private readonly container: HTMLElement;
   private readonly subscriptions: (() => void)[] = [];
   private readonly resizeObserver: ResizeObserver;
@@ -26,8 +26,10 @@ export class Game {
   private playerClass: PlayerClass = "warrior";
   private disposed = false;
 
-  constructor(container: HTMLElement, compose: ComposeModules) {
+  constructor(container: HTMLElement, compose: ComposeModules, scheduler?: FrameScheduler) {
     this.container = container;
+    // Permite verificar o loop real com tempo controlado; padrão = requestAnimationFrame.
+    this.loop = new GameLoop((deltaTime) => this.update(deltaTime), scheduler);
     this.resizeObserver = new ResizeObserver(() => this.resize());
     try {
       this.renderer.domElement.setAttribute("aria-label", "Cena 3D do Dungeon Crawler");

@@ -38,17 +38,17 @@ scripts/textures/            png.mjs, generate-enemy-textures.mjs, export-uv-lay
 
 - **Registro:** `Map<id, Damageable>`. O atacante precisa estar registrado e vivo, senão `attacker-unavailable`. Alvos mortos são ignorados, então desregistrar mortos é opcional.
 - **Validação:** origem e direção finitas; direção não nula, normalizada numa cópia, sem alterar a requisição; dano, alcance, velocidade, raio e distância maiores que 0; arco em (0, 2π]. Fora disso, `invalid-request`.
-- **Melee:** setor horizontal no plano XZ. O alvo é atingido se a distância até a borda do cilindro for ≤ `range` e o ângulo até o centro for ≤ `arc/2`, com folga de `asin(raio/distância)`. A altura da origem precisa estar entre a base e o topo do alvo, com tolerância igual ao alcance. Todos os adversários válidos recebem dano uma vez.
-- **Projétil:** recebe o ID `projectile-N` e avança em `update(dt)`. A cada passo, compara o segmento inteiro com `sweepSphere` do World e com uma interseção analítica segmento × cilindro (círculo de raio `alvo + projétil` no plano XZ, conferindo a altura no ponto de entrada). Vence o impacto mais próximo. Termina com `entity-hit`, `world-hit` ou `max-distance`. A facção é guardada no disparo: o projétil continua válido se o atacante morrer.
+- **Melee:** setor horizontal no plano XZ. O alvo é atingido se a distância até a borda do cilindro for ≤ `range` e o ângulo até o centro for ≤ `arc/2`, com folga de `asin(raio/distância)`. A altura da origem precisa estar entre a base e o topo do alvo, com tolerância igual ao alcance. Todos os adversários válidos recebem dano uma vez. Na revisão de integração, foi acrescentada a consulta de obstrução entre os corpos para bloquear golpes através do cenário.
+- **Projétil:** recebe o ID `projectile-N` e avança em `update(dt)`. A cada passo, compara o segmento inteiro com `sweepSphere` do World e com uma interseção analítica segmento × cilindro (círculo de raio `alvo + projétil` no plano XZ, intersectando o intervalo vertical para incluir entrada pelo topo/base). Vence o impacto mais próximo. Termina com `entity-hit`, `world-hit` ou `max-distance`. A facção é guardada no disparo: o projétil continua válido se o atacante morrer.
 - **Eventos:** `combat:hit` e `combat:projectile-ended` vão para uma fila e são publicados depois que todos os danos da operação foram aplicados, com cópias de `Vector3`.
 - **Ciclo de vida:** `reset()` limpa projéteis, registros e fila; `dispose()` faz o mesmo.
 - **Desempenho:** o laço de projéteis reaproveita um `Vector3` de trabalho. Melee percorre os alvos uma vez.
 
-Integração: `src/ui/composeApp.ts` usa `options.createCombat ?? new CombatManager(events, worldQuery)`. Foi a única mudança fora de `src/combat/` e `src/entities/` nesta etapa, no ponto de integração documentado no README. O teste de navegador continua injetando seu substituto.
+Integração: `src/ui/composeApp.ts` usa `options.createCombat ?? new CombatManager(events, worldQuery)`. Foi a única mudança fora de `src/combat/` e `src/entities/` nesta etapa, no ponto de integração documentado no README. O teste de apresentação continua injetando seu substituto; `combat-browser.html` acrescenta a verificação com os sistemas reais.
 
 Limitações conhecidas:
 - Visual do projétil adicionado depois, na etapa 7.
-- A altura no teste segmento × cilindro é conferida apenas no ponto de entrada.
+- A limitação original de conferir altura apenas na entrada horizontal foi corrigida na revisão de integração: o teste agora intersecta intervalos horizontal e vertical. As bordas continuam conservadoras por expansão do raio.
 
 Testes: `tests/combat.test.mjs` (8 casos: arco e alcance, facções, autoacerto, validações, imutabilidade da requisição, primeiro impacto, parede, distância máxima, atacante morto e reset).
 
@@ -232,7 +232,7 @@ Fora do escopo desta entrega, deliberadamente:
 Pontos para alinhamento com o Core:
 - `composeApp.ts` recebeu três mudanças pequenas: Combat padrão; Player criado antes do retorno e injetado como alvo; flag `?uv-checker`.
 - `tests/browser.html` recebeu um filtro de uma linha no contador de ataques.
-- ARCHITECTURE §16/§18 ainda descreve CombatSystem e IA como pendentes; a atualização fica a critério do responsável pelo documento.
+- ARCHITECTURE §16/§18/§19 registra CombatSystem e IA como integrados, incluindo ciclo de vida e verificação com os sistemas reais.
 
 ### Etapa 7 — Visual do projétil (`src/combat/ProjectileVisuals.ts`)
 
@@ -461,3 +461,21 @@ Ficam fora de `entities/`, precisam da revisão do responsável pelo Core e não
 - A tecla `K` é exclusivamente de depuração e deve sair na Fase 2.
 - Cada inimigo cria seus próprios materiais. Isso é necessário enquanto o flash de dano altera `emissive` por instância. Otimização possível na Fase 5: compartilhar geometrias.
 - O personagem do jogador (primeira pessoa) é da frente Player. Confirmar com o grupo se a entrega exige um modelo dele.
+
+
+## Revisão de integração pelo Core
+
+A consulta do World fixo passou a considerar altura, rotação e primeiro impacto
+contra volumes 3D. Golpes verificam obstrução entre os corpos; projéteis verticais
+ou inclinados também detectam entrada pelo topo/base dos alvos. As expansões por
+raio são conservadoras nas quinas e bordas, conforme ARCHITECTURE §19.
+
+O teste `tests/combat-browser.html` usa Combat, Player, Entities e UI reais,
+complementando o teste de apresentação que injeta um substituto. A captura de
+Pointer Lock continua simulada. Evidências de entrega ficam locais; a remoção
+das imagens de `docs/modules/img/entrega-04/` do índice não apaga seus arquivos.
+
+
+Verificação desta revisão: `npm run typecheck`, `npm test` (61 testes),
+`npm run build` e as duas páginas de `npm run test:browser` aprovados. O build
+mantém os avisos de diretivas do MUI e tamanho do bundle.

@@ -1,9 +1,10 @@
-import { Color } from "three";
+import { EquirectangularReflectionMapping, SRGBColorSpace, TextureLoader } from "three";
 import type { ComposeModules, GameServices } from "../core/GameModules";
 import type { CombatSystem } from "../contracts/combat";
+import { DungeonWorld } from "../world/DungeonWorld";
 import { CombatManager } from "../combat/CombatManager";
-import { FixedWorld } from "../world/FixedWorld";
 import { EntitiesManager } from "../entities/EntitiesManager";
+import { ItemsManager, DEFAULT_POTION_HEAL } from "../items/ItemsManager";
 import { Player } from "../player/Player";
 import type { CombatWorldQuery, WorldCollision } from "../contracts/world";
 import { GameUI } from "./GameUI";
@@ -13,45 +14,84 @@ export interface AppIntegrationOptions {
    * Constrói Combat uma vez; não consultar o mapa antes de generate().
    * Sem fábrica, usa o CombatManager do módulo Combat.
    */
-  createCombat?: (services: GameServices, worldQuery: CombatWorldQuery) => CombatSystem;
+  createCombat?: (
+    services: GameServices,
+    worldQuery: CombatWorldQuery,
+  ) => CombatSystem;
 }
 
-export function composeApp(uiHost: HTMLElement, options: AppIntegrationOptions = {}): ComposeModules {
+export function composeApp(
+  uiHost: HTMLElement,
+  options: AppIntegrationOptions = {},
+): ComposeModules {
   return (services) => {
     const { scene, camera, renderer, events, input } = services;
-    scene.background = new Color("#131e26");
+    const sky = new TextureLoader().load("/textures/scenery/milky-way.jpg");
+    sky.mapping = EquirectangularReflectionMapping;
+    sky.colorSpace = SRGBColorSpace;
+    scene.background = sky;
+    scene.backgroundRotation.set(0, 0, Math.PI / 2);
     camera.position.set(20, 12, 23);
     camera.lookAt(10, 0, 10);
     const uvChecker = new URLSearchParams(window.location.search).has("uv-checker");
-    const world = new FixedWorld({ uvChecker });
+    const world = new DungeonWorld({ uvChecker });
     const collision: WorldCollision = {
-      canOccupy: (position, radius) => world.getMap().canOccupy(position, radius),
+      canOccupy: (position, radius) =>
+        world.getMap().canOccupy(position, radius),
     };
     const worldQuery: CombatWorldQuery = {
-      sweepSphere: (from, to, radius) => world.getMap().sweepSphere(from, to, radius),
+      sweepSphere: (from, to, radius) =>
+        world.getMap().sweepSphere(from, to, radius),
     };
-    const createCombat = options.createCombat ?? ((received, query) => new CombatManager(received.events, query, { scene: received.scene }));
+    const createCombat =
+      options.createCombat ??
+      ((received, query) =>
+        new CombatManager(received.events, query, { scene: received.scene }));
     const combat = createCombat(services, worldQuery);
     let floor = 1;
     const player = new Player({
-      camera, scene, input, collision, events, combat,
+      camera,
+      scene,
+      input,
+      collision,
+      events,
+      combat,
       pointerElement: renderer.domElement,
+    });
+    const items = new ItemsManager({
+      scene,
+      events,
+      collector: {
+        collect: (item) => {
+          if (item.type !== "potion") return false;
+          // Sem efeito (HP cheio), a poção permanece no chão.
+          return player.heal(DEFAULT_POTION_HEAL) > 0;
+        },
+      },
+      getCollectorPosition: () => player.getPosition(),
     });
     return {
       world,
       lighting: world,
       combat,
       player,
+      // Sem counts fixos: inimigos escalam com o andar e ocupam células válidas.
       // A IA lê o Player pela interface Damageable e ataca pelo mesmo Combat.
       // `?uv-checker` na URL troca as texturas dos inimigos pelo padrão de inspeção UV.
       enemies: new EntitiesManager(scene, events, {
-        counts: { zombies: 1, slimes: 1 }, target: player, combat,
+        target: player,
+        combat,
         uvChecker,
       }),
+      items,
       progression: {
         getCurrentFloor: () => floor,
-        advanceFloor: () => { floor++; },
-        reset: () => { floor = 1; },
+        advanceFloor: () => {
+          floor++;
+        },
+        reset: () => {
+          floor = 1;
+        },
       },
       ui: new GameUI(uiHost, events),
     };

@@ -46,6 +46,8 @@ try {
   const baseUrl = await waitForOutput(server, /(http:\/\/127\.0\.0\.1:\d+\/)/);
   browser = spawn(findChrome(), [
     "--headless", "--disable-gpu", "--disable-background-networking",
+    // WebGL em headless usa SwiftShader; Chrome recente exige opt-in explícito.
+    "--enable-unsafe-swiftshader", "--use-angle=swiftshader",
     `--user-data-dir=${profile}`, "--remote-debugging-port=0", "about:blank",
   ]);
   const endpoint = await waitForOutput(browser, /DevTools listening on (ws:\/\/\S+)/);
@@ -119,7 +121,7 @@ try {
     };
     await open(false);
     const summaries = { normal: await evaluate("window.textureEvidence.summary") };
-    for (const [name, view] of [["01-cena-texturizada.png", "overview"], ["02-primeira-pessoa.png", "first-person"], ["03-personagens.png", "enemies"], ["04-caixote.png", "crate"], ["05-piso.png", "floor"], ["06-parede.png", "wall"]]) await capture(name, view);
+    for (const [name, view] of [["01-cena-texturizada.png", "overview"], ["02-primeira-pessoa.png", "first-person"], ["03-personagens.png", "enemies"], ["04-piso.png", "floor"], ["05-parede.png", "wall"]]) await capture(name, view);
     for (const id of ["hemisphere", "directional", "point"]) await evaluate(`window.textureEvidence.light('${id}', false)`);
     await capture("07-luzes-desligadas.png", "enemies");
     for (const [id, name] of [["hemisphere", "08-hemisferica.png"], ["directional", "09-direcional.png"], ["point", "10-pontual.png"]]) {
@@ -130,9 +132,8 @@ try {
     await open(true);
     summaries.checker = await evaluate("window.textureEvidence.summary");
     await capture("11-uv-personagens.png", "enemies");
-    await capture("12-uv-caixote.png", "crate");
-    await capture("13-uv-piso.png", "floor");
-    await capture("14-uv-parede.png", "wall");
+    await capture("12-uv-piso.png", "floor");
+    await capture("13-uv-parede.png", "wall");
     await writeFile(new URL("verificacao-texturas.json", directory), JSON.stringify(summaries, null, 2));
     console.log("Evidências de texturas salvas em docs/entrega-04/img/.");
   }

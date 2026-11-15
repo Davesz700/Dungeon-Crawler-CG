@@ -259,9 +259,9 @@ Testes: 3 casos novos em `tests/combat.test.mjs` (visibilidade após sair da câ
 
 ## Estado da integração atual
 
-A aplicação oficial usa `src/ui/composeApp.ts`, UI React/MUI, Player em primeira pessoa e `src/world/FixedWorld.ts`. Entities está integrado à aplicação com `counts: { zombies: 1, slimes: 1 }`: um zumbi e um slime animados por andar, recriados no reinício e na troca de andar. A tecla K não está habilitada na composição oficial. Desde a Entrega 04, CombatManager, IA e texturas estão integrados (ver acima). Os arquivos `composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. O teste de World passou a `tests/fixed-world.test.mjs`; o teste de navegador agora cobre o fluxo oficial com Player real e React.
+A aplicação oficial usa `src/ui/composeApp.ts`, UI React/MUI, Player em primeira pessoa e `DungeonWorld` (dungeon procedural). Entities está integrado sem quantidades fixas: `spawn(map, floor)` escala zumbis e slimes com o andar, recriados no reinício e na troca de andar. A tecla K não está habilitada na composição oficial. Desde a Entrega 04, CombatManager, IA e texturas estão integrados (ver acima). Os arquivos `composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. `FixedWorld` permanece apenas como cenário previsível de testes (`tests/fixed-world.test.mjs`); o teste de navegador cobre o fluxo oficial com Player real e React.
 
-As seções abaixo registram a entrega histórica da Fase 1. Referências à demonstração orbital, à tecla K e aos testes antigos não descrevem a aplicação atual. Os contratos, modelos e APIs de Entities continuam disponíveis; a composição oficial já usa o gerenciador com um zumbi e um slime.
+As seções abaixo registram a entrega histórica da Fase 1. Referências à demonstração orbital, à tecla K e aos testes antigos não descrevem a aplicação atual. Os contratos, modelos e APIs de Entities continuam disponíveis; a composição oficial usa o gerenciador com quantidades escaladas pelo andar.
 
 ## 1. Status histórico da Fase 1
 
@@ -472,8 +472,9 @@ raio são conservadoras nas quinas e bordas, conforme ARCHITECTURE §19.
 
 O teste `tests/combat-browser.html` usa Combat, Player, Entities e UI reais,
 complementando o teste de apresentação que injeta um substituto. A captura de
-Pointer Lock continua simulada. Evidências de entrega ficam locais; a remoção
-das imagens de `docs/modules/img/entrega-04/` do índice não apaga seus arquivos.
+Pointer Lock continua simulada. Evidências de entrega ficam locais em
+`docs/entrega-04/`; o antigo `docs/modules/img/entrega-04/` não existe mais no
+repositório.
 
 
 Verificação desta revisão: `npm run typecheck`, `npm test` (61 testes),

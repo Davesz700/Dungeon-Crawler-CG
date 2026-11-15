@@ -92,6 +92,8 @@
         assert(modules.player instanceof Player && modules.player.maxHp === 80, "Player real e classe Mago");
         assert(viewport.querySelectorAll("canvas").length === 1, "canvas único");
         await waitFor(() => ui.textContent.includes("80 / 80") && ui.textContent.includes("Cajado"), "HUD do Player");
+        assert(ui.textContent.includes("Seed"), "HUD mostra a seed do andar");
+        assert(services.scene.getObjectByName("items")?.children.length === 1, "poção do andar 1 na cena");
         const [zombie] = modules.enemies.getTargets();
         assert(modules.combat === combat && targets.get(modules.player.id) === modules.player && targets.get(zombie.id) === zombie, "Combat recebe Player e zumbi reais");
         assert(combatUpdates > 0, "Combat atualizado pelo loop");
@@ -104,7 +106,7 @@
           assert(expected && actual && actual.position.equals(expected.position) && actual.distance === expected.distance, "Combat consulta mapa atual");
         };
         verifyCurrentMapQuery();
-        assert(modules.enemies.getTargets().length === 2 && zombie instanceof Zombie && modules.enemies.getTargets()[1] instanceof Slime, "zumbi e slime integrados");
+        assert(modules.enemies.getTargets().length === 5 && zombie instanceof Zombie && modules.enemies.getTargets()[1] instanceof Zombie && modules.enemies.getTargets()[2] instanceof Slime, "inimigos escalam por andar");
         assert(services.scene.getObjectByName("entities").children[0] === zombie.object3D, "zumbi na cena");
         assert(modules.world.getMap().canOccupy(zombie.getPosition(), zombie.collider.radius), "zumbi em posição livre");
         const base = modules.player.getPosition();
@@ -190,9 +192,9 @@
         assert(modules.progression.getCurrentFloor() === 2 && modules.player.hp === 67, "andar preserva HP");
         assert(geometries.size > 0 && disposedGeometries.size === geometries.size, "libera cenário anterior");
         assert(modules.player.getPosition().equals(modules.world.getMap().getSpawnPoint()), "spawn no novo mapa");
-        assert(modules.enemies.getTargets().length === 2 && modules.enemies.getTargets()[0] !== zombie, "novo andar recria zumbi e slime");
+        assert(modules.enemies.getTargets().length === 7 && modules.enemies.getTargets()[0] !== zombie, "novo andar recria inimigos escalados");
         assert(zombie.object3D.parent === null, "zumbi anterior removido");
-        assert(targets.size === 3 && ![...targets.values()].includes(zombie), "transição substitui registros Combat");
+        assert(targets.size === 8 && ![...targets.values()].includes(zombie), "transição substitui registros Combat");
         assert(!modules.lighting.getLightingState().point && !modules.world.getRoot().getObjectByName("light-point").visible, "novo mapa preserva luzes");
         verifyCurrentMapQuery();
         modules.player.takeDamage(1000);

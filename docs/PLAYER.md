@@ -83,8 +83,8 @@ new Player({
 
 ## Integração atual
 
-- `src/ui/composeApp.ts` instancia o Player real com câmera, cena, entrada central, eventos, canvas e um adaptador de colisões que consulta o mapa atual do `FixedWorld` a cada chamada.
-- `src/world/FixedWorld.ts` oferece a sala fixa com paredes e obstáculos; geração procedural fica pendente.
+- `src/ui/composeApp.ts` instancia o Player real com câmera, cena, entrada central, eventos, canvas e um adaptador de colisões que consulta o mapa atual do `DungeonWorld` a cada chamada.
+- `src/world/DungeonWorld.ts` oferece a dungeon procedural com paredes e obstáculos; `FixedWorld` permanece como cenário fixo de testes.
 - A UI oficial é React/MUI. A HUD recebe os dados do Player e permite cliques na cena para Pointer Lock.
 - A câmera de gameplay é em primeira pessoa, controlada pelo Player. A tecla C seleciona uma segunda câmera perspectiva oblíqua elevada, controlada pelo Core; nesse modo o Player bloqueia movimento, olhar, escudo e ataques e oculta a arma. O mouse é liberado intencionalmente sem pausar a cena.
 - Os arquivos antigos de demonstração foram removidos. Um zumbi e um slime estão integrados via EntitiesManager, com CombatManager real e IA de perseguição/ataque. Na vista elevada o Player pode receber dano e morrer; apenas seus controles ficam suspensos.

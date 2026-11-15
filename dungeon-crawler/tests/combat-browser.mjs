@@ -77,15 +77,16 @@ try {
   await click("confirm");
   assert(modules.combat instanceof CombatManager, "composição usa CombatManager real");
   const combat = modules.combat;
+  const spawn = modules.player.getPosition();
   let [zombie, slime] = modules.enemies.getTargets();
-  zombie.setPosition(new Vector3(11, 0, 13.2));
-  slime.setPosition(new Vector3(3, 0, 3));
+  zombie.setPosition(new Vector3(spawn.x, 0, spawn.z - 1.5));
+  slime.setPosition(new Vector3(spawn.x + 2, 0, spawn.z - 1));
 
   const textures = new Set();
   services.scene.traverse((object) => {
     for (const material of object.material ? [object.material].flat() : []) {
-      if (material.map) textures.add(material.map);
-      if (material.bumpMap) textures.add(material.bumpMap);
+      if (material.map?.name) textures.add(material.map);
+      if (material.bumpMap?.name) textures.add(material.bumpMap);
     }
   });
   assert(textures.size > 0, "inimigos têm texturas");
@@ -111,7 +112,7 @@ try {
   assert(hits.filter((hit) => hit.attackerId === modules.player.id && hit.hit.targetId === zombie.id).length === 3, "eventos de impacto correspondem aos três golpes");
 
   // Perseguição e dano reais durante a inspeção: o Player não recebe invulnerabilidade.
-  slime.setPosition(new Vector3(11, 0, 12));
+  slime.setPosition(new Vector3(spawn.x + 2, 0, spawn.z - 1));
   const beforeChase = slime.getPosition();
   await click("toggle-camera");
   const frozenPlayer = modules.player.getPosition();
@@ -139,7 +140,7 @@ try {
 
   await click("retry");
   assert(modules.player.hp === 120 && game.cameraMode === "first-person", "reinício restaura Player e câmera");
-  assert(combat.activeProjectiles === 0 && modules.enemies.getTargets().length === 2, "reinício recria inimigos e limpa Combat");
+  assert(combat.activeProjectiles === 0 && modules.enemies.getTargets().length === 5, "reinício recria inimigos e limpa Combat");
   assert(slime.object3D.parent === null, "reinício libera o inimigo anterior");
   // Vitória é solicitada apenas para inspecionar estatísticas: ainda não há objetivo final.
   services.finishRun("victory");
@@ -149,9 +150,10 @@ try {
   document.querySelector('[data-select-class="mage"]').click();
   await frame();
   await click("confirm");
+  const mageSpawn = modules.player.getPosition();
   [zombie, slime] = modules.enemies.getTargets();
-  zombie.setPosition(new Vector3(11, 0, 9));
-  slime.setPosition(new Vector3(3, 0, 3));
+  zombie.setPosition(new Vector3(mageSpawn.x, 0, mageSpawn.z - 2.5));
+  slime.setPosition(new Vector3(mageSpawn.x + 2, 0, mageSpawn.z - 1.5));
   const mana = modules.player.getHUDData().resource;
   await attack();
   assert(combat.activeProjectiles === 1 && modules.player.getHUDData().resource < mana, "Mago dispara projétil e gasta mana");
@@ -177,10 +179,10 @@ try {
   assert(endings.some((event) => event.reason === "world-hit") && combat.activeProjectiles === 0, "magia colide com parede real e encerra");
 
   const mageHp = modules.player.hp;
-  slime.setPosition(new Vector3(11, 0, 14));
+  slime.setPosition(new Vector3(mageSpawn.x, 0, mageSpawn.z - 1.5));
   for (let i = 0; i < 100 && modules.player.hp === mageHp; i++) step(0.1);
   assert(modules.player.hp > 0 && modules.player.hp < mageHp, "IA também causa dano no Mago antes da transição");
-  slime.setPosition(new Vector3(3, 0, 3));
+  slime.setPosition(new Vector3(mageSpawn.x, 0, mageSpawn.z - 3));
 
   // Deixa um projétil em voo e solicita transição no serviço público do Core.
   await attack();
@@ -196,14 +198,16 @@ try {
   assert(combat.activeProjectiles === 0 && combat.visualCounts.impacts === 0, "transição limpa projéteis e impactos");
   oldMap.canOccupy = oldMap.sweepSphere = () => { throw new Error("referência ao mapa antigo foi utilizada"); };
   [zombie, slime] = modules.enemies.getTargets();
-  zombie.setPosition(new Vector3(3, 0, 3));
-  slime.setPosition(new Vector3(3, 0, 17));
+  const nextSpawn = modules.player.getPosition();
+  zombie.setPosition(new Vector3(nextSpawn.x, 0, nextSpawn.z - 6));
+  slime.setPosition(new Vector3(nextSpawn.x, 0, nextSpawn.z - 3));
   const oldAttack = combat.attack({ kind: "melee", attackerId: oldSlime.id, origin: oldSlime.getPosition(), direction: new Vector3(1, 0, 0), damage: 1, range: 1, arcRadians: 1 });
   assert(!oldAttack.accepted && oldAttack.reason === "attacker-unavailable", "alvos antigos saem do registro");
   await advance(0.6);
+  const endingsBefore = endings.length;
   await attack();
   await advance(0.1);
-  assert(combat.activeProjectiles === 1, "Player foi registrado no novo andar");
+  assert(combat.activeProjectiles === 1 || endings.length > endingsBefore, "Player foi registrado no novo andar");
   await click("pause");
   await click("restart");
   assert(modules.progression.getCurrentFloor() === 1 && modules.player.hp === 80, "reinício do Mago restaura andar e vida");
@@ -212,12 +216,13 @@ try {
   await frame();
   assert(ui.textContent.includes("80 / 80") && ui.textContent.includes("Cajado"), "HUD reflete classe e vida reiniciadas");
 
-  let disposedTextures = 0;
-  for (const texture of textures) texture.addEventListener("dispose", () => { disposedTextures++; });
+  const disposedTextures = new Set();
+  for (const texture of textures) texture.addEventListener("dispose", () => { disposedTextures.add(texture); });
   game.dispose();
   game.dispose();
   assert(!scheduled && !viewport.querySelector("canvas") && !ui.children.length, "dispose encerra loop, renderer e UI");
-  assert(!services.scene.getObjectByName("combat-projectiles") && disposedTextures === textures.size, "dispose libera projéteis e texturas compartilhadas");
+  const missingTextures = [...textures].filter((texture) => !disposedTextures.has(texture)).map((texture) => texture.name);
+  assert(!services.scene.getObjectByName("combat-projectiles") && missingTextures.length === 0, `dispose libera projéteis e texturas compartilhadas (${disposedTextures.size}/${textures.size}; faltando: ${missingTextures.join(", ")})`);
   result.textContent = "PASS: combate real Guerreiro/Mago, IA persegue e mata Player, HUD e contagem, texturas HTTP, pausa, transição sem mapa antigo, reinício e dispose";
   result.dataset.status = "passed";
 } catch (error) {

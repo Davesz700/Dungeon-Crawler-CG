@@ -5,6 +5,8 @@ import type { CameraMode, LightId, LightingState } from "../contracts/presentati
 export interface UIState {
   screen: GameState;
   floor: number;
+  /** Semente do andar atual; null fora de uma partida com World. */
+  seed: number | null;
   playerClass: PlayerClass;
   hud: HUDData | null;
   kills: number;
@@ -15,6 +17,7 @@ export interface UIState {
 export const initialUIState: UIState = {
   screen: "menu",
   floor: 1,
+  seed: null,
   playerClass: "warrior",
   hud: null,
   kills: 0,

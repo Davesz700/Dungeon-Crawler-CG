@@ -1,8 +1,8 @@
 import {
-  BoxGeometry, Camera, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry,
-  type BufferGeometry,
+  BoxGeometry, Camera, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, Texture, type BufferGeometry,
 } from "three";
 import type { PlayerClass } from "../contracts/game";
+import { loadTexture } from "../shared/loadTexture.ts";
 
 const SWING_TIME = 0.3; // duração da animação de ataque, em segundos
 const BOB_SPEED = 10;
@@ -67,23 +67,26 @@ export class PlayerViewModel {
   }
 
   private buildWarrior(): void {
-    const steel = this.material("#c9d1d9", 0.3, 0.8);
-    const leather = this.material("#5a3a22", 0.9, 0);
-    const gold = this.material("#d4a73a", 0.4, 0.7);
-    const wood = this.material("#7a4b2a", 0.8, 0);
     // Espada: pivô na mão; lâmina para cima.
-    this.mesh(this.hand, new BoxGeometry(0.035, 0.55, 0.012), steel, 0, 0.33, 0);
-    this.mesh(this.hand, new BoxGeometry(0.17, 0.025, 0.04), gold, 0, 0.05, 0);
-    this.mesh(this.hand, new CylinderGeometry(0.016, 0.016, 0.1, 8), leather, 0, -0.01, 0);
+    const blade = this.material("#e6ebf0", 0.3, 0.8, loadTexture("weapons/metal.jpg", 0.12, 1.8));
+    const guard = this.material("#d4a73a", 0.4, 0.7, loadTexture("weapons/metal.jpg", 0.6, 0.1));
+    const grip = this.material("#ffffff", 0.9, 0, loadTexture("weapons/leather.avif", 0.33, 0.33));
+    this.mesh(this.hand, new BoxGeometry(0.035, 0.55, 0.012), blade, 0, 0.33, 0);
+    this.mesh(this.hand, new BoxGeometry(0.17, 0.025, 0.04), guard, 0, 0.05, 0);
+    this.mesh(this.hand, new CylinderGeometry(0.016, 0.016, 0.1, 8), grip, 0, -0.01, 0);
     // Escudo redondo virado para a câmera.
-    const shield = this.mesh(this.offHand, new CylinderGeometry(0.2, 0.2, 0.035, 20), wood, 0, 0, 0);
+    const rim = this.material("#ffffff", 0.8, 0, loadTexture("weapons/wood.jpg", 4.2, 0.12));
+    const face = this.material("#ffffff", 0.8, 0, loadTexture("weapons/wood.jpg", 1.33, 1.33));
+    const shield = this.mesh(this.offHand, new CylinderGeometry(0.2, 0.2, 0.035, 20), [rim, face, face], 0, 0, 0);
     shield.rotation.x = Math.PI / 2;
-    const boss = this.mesh(this.offHand, new CylinderGeometry(0.06, 0.06, 0.05, 12), steel, 0, 0, 0.01);
+    const knob = this.material("#e6ebf0", 0.35, 0.4, loadTexture("weapons/metal.jpg", 0.4, 0.4));
+
+    const boss = this.mesh(this.offHand, new CylinderGeometry(0.06, 0.06, 0.05, 12), knob, 0, 0, 0.01);
     boss.rotation.x = Math.PI / 2;
   }
 
   private buildMage(): void {
-    const wood = this.material("#6b4423", 0.85, 0);
+    const wood = this.material("#ffffff", 0.85, 0, loadTexture("weapons/wood.jpg", 0.42, 3));
     const orb = this.material("#7fc8ff", 0.2, 0);
     orb.emissive = new Color("#3aa0ff");
     orb.emissiveIntensity = 1;
@@ -110,17 +113,17 @@ export class PlayerViewModel {
     if (this.orb) this.orb.emissiveIntensity = 1 + 3 * t;
   }
 
-  private material(color: string, roughness: number, metalness: number): MeshStandardMaterial {
-    const material = new MeshStandardMaterial({ color: new Color(color), roughness, metalness });
+  private material(color: string, roughness: number, metalness: number, map: Texture | null = null): MeshStandardMaterial {
+    const material = new MeshStandardMaterial({ color: new Color(color), roughness, metalness, map });
     material.depthTest = false;
     material.depthWrite = false;
+    material.transparent = true;
     this.materials.push(material);
     return material;
   }
 
   private mesh(
-    parent: Group, geometry: BufferGeometry, material: MeshStandardMaterial, x: number, y: number, z: number,
-  ): Mesh {
+ parent: Group, geometry: BufferGeometry, material: MeshStandardMaterial | MeshStandardMaterial[], x: number, y: number, z: number,  ): Mesh {
     const mesh = new Mesh(geometry, material);
     mesh.position.set(x, y, z);
     mesh.renderOrder = 1000 + this.geometries.length; // desenhada por cima do cenário
@@ -138,4 +141,5 @@ export class PlayerViewModel {
     this.hand.clear();
     this.offHand.clear();
   }
+
 }

@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BoxGeometry, NoColorSpace, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Texture } from "three";
+import { DungeonWorld } from "../src/world/DungeonWorld.ts";
 import { FixedWorld } from "../src/world/FixedWorld.ts";
 import { WorldTextureLibrary } from "../src/world/WorldTextures.ts";
 import { applyPlanarWorldUVs } from "../src/world/worldUVs.ts";
+
+const FAST_CONFIG = { populationSize: 8, generations: 4, stagnationLimit: 2 };
 
 test("UVs de piso/caixote preservam densidade por unidade em superfícies retangulares", () => {
   for (const geometry of [new PlaneGeometry(20, 20), new BoxGeometry(1.6, 0.9, 1.6)]) {
@@ -58,4 +61,37 @@ test("modo UV usa um checker compartilhado sem relevo; Node pode trabalhar sem D
   const headless = new WorldTextureLibrary({ load: null });
   assert.equal(headless.color("floor"), null);
   headless.dispose();
+});
+
+test("World procedural reutiliza texturas entre andares e as descarta no dispose", () => {
+  const loaded = [];
+  const world = new DungeonWorld({ ...FAST_CONFIG, load: (url) => {
+    const texture = new Texture();
+    loaded.push({ url, texture });
+    return texture;
+  } });
+  world.generate(123);
+  const floor = world.getRoot().getObjectByName("floor");
+  const walls = world.getRoot().getObjectByName("walls");
+  assert.ok(floor?.material.map);
+  assert.ok(floor.material.bumpMap);
+  assert.ok(walls?.material.map);
+  assert.ok(walls.material.bumpMap);
+  const maps = [floor.material.map, floor.material.bumpMap, walls.material.map, walls.material.bumpMap];
+  assert.equal(new Set(maps).size, 4);
+  assert.equal(loaded.length, 4);
+  assert.ok(loaded.every(({ url }) => url.includes("/textures/world/")));
+  assert.equal(floor.material.map.colorSpace, SRGBColorSpace);
+  assert.equal(floor.material.bumpMap.colorSpace, NoColorSpace);
+  assert.equal(floor.material.map.wrapS, RepeatWrapping);
+
+  let disposed = 0;
+  for (const { texture } of loaded) texture.addEventListener("dispose", () => { disposed++; });
+  world.generate(124);
+  assert.equal(disposed, 0);
+  assert.equal(loaded.length, 4);
+  assert.equal(world.getRoot().getObjectByName("floor").material.map, floor.material.map);
+  world.dispose();
+  world.dispose();
+  assert.equal(disposed, 4);
 });

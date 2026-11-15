@@ -34,8 +34,9 @@ const panelSx: SxProps<Theme> = {
   width: "fit-content",
 };
 
-export function Hud({ floor, hud, playerClass, onPause }: {
+export function Hud({ floor, seed, hud, playerClass, onPause }: {
   floor: number;
+  seed: number | null;
   hud: HUDData | null;
   playerClass: PlayerClass;
   onPause: () => void;
@@ -51,6 +52,9 @@ export function Hud({ floor, hud, playerClass, onPause }: {
       <Stack sx={{ position: "absolute", top: 20, left: 20 }} spacing={1.25}>
         <Typography variant="h3" sx={{ ...panelSx, fontSize: 18 }}>
           Andar <Box component="span" sx={{ color: "primary.main" }}>{floor}</Box>
+        </Typography>
+        <Typography variant="caption" data-seed={seed ?? "none"} sx={{ ...panelSx, color: "text.secondary" }}>
+          Seed {seed ?? "—"}
         </Typography>
         <Button
           variant="outlined"

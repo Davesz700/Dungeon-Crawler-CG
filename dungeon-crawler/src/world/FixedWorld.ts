@@ -174,6 +174,7 @@ export class FixedWorld implements WorldModule, LightingControls {
       width: size,
       height: size,
       cellSize: CELL_SIZE,
+      exitRadius: CELL_SIZE * 0.4,
       isWalkable: (x, z) => Number.isInteger(x) && Number.isInteger(z) && !blocked(x, z),
       canOccupy,
       sweepSphere,

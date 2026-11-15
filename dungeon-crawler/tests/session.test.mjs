@@ -3,24 +3,44 @@ import test from "node:test";
 import { Vector3 } from "three";
 import { EventBus } from "../src/core/EventBus.ts";
 import { GameSession } from "../src/core/GameSession.ts";
+import { deriveFloorSeed } from "../src/core/seeds.ts";
 
 function fixture() {
   const calls = [];
+  const generateSeeds = [];
+  const floorEvents = [];
   const events = new EventBus();
+  const playerPosition = new Vector3(1, 0, 2);
   const lifecycle = (name) => ({
     initialize: () => calls.push(`${name}:initialize`),
     update: () => calls.push(`${name}:update`),
     reset: () => calls.push(`${name}:reset`),
     dispose: () => calls.push(`${name}:dispose`),
   });
-  const map = { getSpawnPoint: () => new Vector3(1, 0, 2) };
+  const map = {
+    getSpawnPoint: () => new Vector3(1, 0, 2),
+    getExitPoint: () => new Vector3(10, 0, 10),
+    exitRadius: 1,
+  };
   let floor = 1;
   const modules = {
-    world: { ...lifecycle("world"), generate: () => calls.push("world:generate"), getMap: () => map },
+    world: {
+      ...lifecycle("world"),
+      generate: (seed) => {
+        generateSeeds.push(seed);
+        calls.push("world:generate");
+      },
+      getMap: () => map,
+    },
     player: {
-      ...lifecycle("player"), id: "player", hp: 37,
+      ...lifecycle("player"), id: "player", hp: 37, isAlive: true,
+      collider: { radius: 0.35, height: 1.7 },
+      getPosition: () => playerPosition.clone(),
       setPlayerClass: (value) => calls.push(`class:${value}`),
-      setPosition: (value) => calls.push(`position:${value.toArray()}`),
+      setPosition: (value) => {
+        playerPosition.copy(value);
+        calls.push(`position:${value.toArray()}`);
+      },
       getHUDData: () => ({ hp: 37 }),
     },
     enemies: { ...lifecycle("enemies"), spawn: () => calls.push("enemies:spawn"), getTargets: () => [{ id: "enemy" }] },
@@ -33,9 +53,12 @@ function fixture() {
       advanceFloor: () => { floor++; calls.push("progression:advance"); },
     },
   };
-  events.on("game:floor-changed", ({ floor }) => calls.push(`floor:${floor}`));
-  const session = new GameSession(modules, events);
-  return { session, calls, modules };
+  events.on("game:floor-changed", ({ floor, seed }) => {
+    floorEvents.push({ floor, seed });
+    calls.push(`floor:${floor}`);
+  });
+  const session = new GameSession(modules, events, { createRunSeed: () => 123 });
+  return { session, calls, modules, playerPosition, generateSeeds, floorEvents };
 }
 
 test("inicializa uma vez e prepara a partida com spawn, registro e evento", () => {
@@ -99,4 +122,38 @@ test("reinício volta ao andar 1; descarte é idempotente", () => {
   session.dispose();
   session.dispose();
   assert.deepEqual(calls, ["ui:dispose", "items:dispose", "combat:dispose", "enemies:dispose", "player:dispose", "world:dispose"]);
+});
+
+test("sementes da partida e do andar são determinísticas e publicadas", () => {
+  const { session, generateSeeds, floorEvents } = fixture();
+  session.start("warrior");
+  assert.equal(session.getRunSeed(), 123);
+  assert.equal(session.getFloorSeed(), deriveFloorSeed(123, 1));
+  assert.deepEqual(generateSeeds, [deriveFloorSeed(123, 1)]);
+  assert.deepEqual(floorEvents.at(-1), { floor: 1, seed: deriveFloorSeed(123, 1) });
+
+  session.requestNextFloor();
+  session.update(0.016, () => true);
+  assert.equal(session.getFloorSeed(), deriveFloorSeed(123, 2));
+  assert.deepEqual(generateSeeds, [deriveFloorSeed(123, 1), deriveFloorSeed(123, 2)]);
+  assert.deepEqual(floorEvents.at(-1), { floor: 2, seed: deriveFloorSeed(123, 2) });
+});
+
+test("chegar à saída solicita a troca de andar automaticamente", () => {
+  const { session, playerPosition, modules } = fixture();
+  session.start("warrior");
+  playerPosition.set(10, 0, 10);
+  session.update(0.016, () => true);
+  assert.equal(modules.progression.getCurrentFloor(), 2);
+  // A transição reposiciona o Player no spawn; a saída não dispara de novo.
+  session.update(0.016, () => true);
+  assert.equal(modules.progression.getCurrentFloor(), 2);
+});
+
+test("fora do raio da saída não troca de andar", () => {
+  const { session, playerPosition, modules } = fixture();
+  session.start("warrior");
+  playerPosition.set(10, 0, 12.5);
+  session.update(0.016, () => true);
+  assert.equal(modules.progression.getCurrentFloor(), 1);
 });

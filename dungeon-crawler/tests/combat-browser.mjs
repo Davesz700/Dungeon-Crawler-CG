@@ -121,7 +121,11 @@ try {
   await frame();
   assert(modules.player.hp > 0 && modules.player.hp < 120, "golpe da IA causa dano sem encerrar imediatamente");
   assert(ui.textContent.includes(`${Math.ceil(modules.player.hp)} / 120`), "HUD acompanha a vida após dano real");
-  for (let i = 0; i < 500 && game.state === "playing"; i++) step(0.1);
+  for (let i = 0; i < 500 && game.state === "playing"; i++) {
+    step(0.1);
+    // Libera o navegador periodicamente durante a simulação acelerada em software.
+    if (i % 10 === 9) await frame();
+  }
   assert(game.state === "game-over", `IA não concluiu combate: ${JSON.stringify({ state: game.state, hp: modules.player.hp, ai: modules.enemies.getAIState(slime.id), slime: slime.getPosition().toArray(), player: modules.player.getPosition().toArray(), hits: hits.filter((hit) => hit.attackerId === slime.id).length })}`);
   // Dialog do MUI usa portal em document.body, fora do host da HUD.
   await waitFor(() => document.querySelector('[role="dialog"]')?.textContent.includes("Game Over"), "ataques da IA levam à tela de derrota");

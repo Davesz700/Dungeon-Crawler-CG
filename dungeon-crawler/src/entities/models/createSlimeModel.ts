@@ -20,7 +20,7 @@ export function createSlimeModel(textures?: EnemyTextures): EnemyModel {
   const gel = withTexture(new MeshPhysicalMaterial({
     color: "#4fd16a", roughness: 0.15, clearcoat: 1, transparent: true, opacity: 0.72,
     emissive: "#0f3d18", emissiveIntensity: 0.4,
-  }), textures, "slimeGel", { tint: "#d4f5d8", repeatsPerUnit: 1.5, bumpScale: 2 });
+  }), textures, "slimeGel", { tint: "#d4f5d8", repeatsPerUnit: 1.5, bumpScale: 0.025 });
   const coreMaterial = new MeshStandardMaterial({ color: "#1f6b2e", emissive: "#2aff5c", emissiveIntensity: 0.35 });
   const bubbleMaterial = new MeshStandardMaterial({ color: "#d8ffe0", transparent: true, opacity: 0.5 });
   const white = new MeshStandardMaterial({ color: "#f4fff4", roughness: 0.3 });

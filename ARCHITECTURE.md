@@ -74,7 +74,7 @@ A divisão exata de pastas pode seguir a estrutura já existente no repositório
 
 1. Player (ou inimigo, se tiver ataque melee) solicita ataque com `attackerId`, origem, direção, dano, alcance e arco em radianos.
 2. CombatSystem valida e resolve imediatamente o ataque.
-3. **Todos os alvos adversários válidos dentro do alcance e do arco recebem dano**, uma vez por ataque. Não interromper no primeiro alvo.
+3. **Todos os alvos adversários válidos dentro do alcance e do arco recebem dano**, uma vez por ataque, desde que não haja obstrução pelo cenário. Não interromper no primeiro alvo. A consulta entre os corpos usa uma altura comum dentro dos colisores e um sweep de raio 0,01; não parte do chão.
 4. `attack()` retorna imediatamente os impactos e danos efetivamente aplicados.
 5. Publicar `combat:hit` por alvo atingido.
 
@@ -331,7 +331,7 @@ Não criar arquivos vazios ou estruturas redundantes apenas para espelhar esta �
 - Há pontos de extensão claros para troca de andar e limpeza, sem assumir módulos ainda não implementados.
 - Build e verificação de tipos passam.
 
-**Combate (entrega futura do módulo responsável):**
+**Combate (implementado; manter estes critérios na integração):**
 - Melee acerta **todos** os inimigos válidos no arco e no alcance.
 - Personagens não bloqueiam deslocamento entre si.
 - Projétil recebe ID, percorre trajetória e acerta apenas o **primeiro** alvo/parede.
@@ -376,6 +376,7 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 - `src/demo/composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. `tests/browser.html` usa a composição oficial com UI React e Player real.
 - EntitiesManager aceita quantidades fixas opcionais em `counts`; sem configuração, escala a quantidade por andar. O Core gerencia spawn, atualização, reinício e descarte dos inimigos integrados. Combat, IA e Items estão implementados; regras de progressão/conclusão continuam pendentes. A transição de andar preserva o estado do Player e a chegada à saída a solicita automaticamente.
 
+
 ## 17. Entrega de câmeras e iluminação
 
 - `CameraViews`, no Core, mantém a seleção entre a câmera do Player (perspectiva, FOV 60°) e uma câmera de observação oblíqua elevada (perspectiva, FOV 50°). Apenas o renderer existente desenha a vista ativa. Resize atualiza ambas as matrizes e reenquadra a sala.
@@ -390,6 +391,7 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 ## 18. Itens, IA, combate e conclusão — estado e pendências
 
 **Status:** World procedural, Combat, IA dos inimigos, poções de cura e o gatilho automático da saída já estão integrados ao `composeApp`. Restam a condição de conclusão/vitória, o chefe, inventário/armas e o balanceamento definitivo. Esta seção registra decisões de escopo e integração, não aprova novas assinaturas de contratos nem fixa valores de balanceamento.
+
 
 ### 18.1 Meta de integração e sequência
 
@@ -426,7 +428,7 @@ Antes da tarefa de geração: fechar dimensões, quantidade e tamanho das salas,
 - Morte interrompe perseguição e novas solicitações de ataque. Entities deve remover o registro do alvo no Combat quando apropriado e registrar inimigos criados durante a partida; o Core continua registrando os participantes iniciais de cada andar.
 - IA usa o loop existente e fica suspensa na pausa. Não introduzir timers ou loops globais independentes. A inspeção elevada mantém a atualização dos inimigos, conforme a seção 17.
 
-Antes da tarefa de IA: fechar percepção, eventual necessidade de linha de visão, perda de alvo, alcance, dano, velocidade, cooldown, responsável por controlar o cooldown dos inimigos e frequência/algoritmo de recálculo de caminho. Os cooldowns atuais do Player não definem os cooldowns da IA.
+A IA atual define percepção, perda de alvo, velocidade, alcance, dano, preparação e cooldown nos perfis `ZOMBIE_AI`/`SLIME_AI`. O cooldown pertence ao EnemyBrain. Há linha de visão via World, A* com 8 vizinhos sem corte de quinas e recálculo periódico/escalonado. Valores são provisórios e devem ser balanceados, sem rediscutir a propriedade do cooldown. Os cooldowns do Player continuam independentes.
 
 ### 18.4 Itens e efeitos no Player
 
@@ -463,4 +465,43 @@ Cada tarefa distribuída deve registrar resultado observável, responsável, dep
 
 Com a composição fechada, o Core valida o ciclo de início/troca/reinício e mantém a verificação do ciclo jogável com implementações reais. Verificar especialmente referências ao mapa atual, registros do Combat após cada spawn, solicitações repetidas de transição, liberação dos recursos do andar anterior e sincronização da HUD.
 
-Os testes atuais cobrem geração procedural, mapa, lifecycle, apresentação, Combat, IA, texturas, itens e sementes. Ainda falta uma verificação integrada do ciclo completo com coleta e condição de conclusão; a regra de vitória segue pendente e deve ser definida antes de considerar o ciclo jogável encerrado.
+Os testes de infraestrutura, combate, navegação e IA são complementados pelo teste de navegador com sistemas reais descrito na seção 19. Ainda não comprovam geração procedural, coleta nem vitória por objetivo de gameplay. Cada novo módulo deve entregar suas verificações e um caminho de teste manual; o ciclo completo permanece pendente dessas implementações.
+
+
+## 19. Integração de Combat, Entities, Player e UI
+
+### 19.1 Composição e ciclo de vida
+
+- A composição oficial cria `CombatManager(events, worldQuery, { scene })`, depois Player, e injeta a mesma instância de Combat em Player e EntitiesManager. A fábrica opcional `createCombat` continua disponível para testes e alternativas.
+- Entities recebe apenas a leitura necessária do Player como alvo, recria o GridPathfinder a cada `spawn(map, floor)`, desregistra mortos e publica `entity:died` uma vez por inimigo. Core registra os participantes iniciais após cada spawn.
+- GameSession mantém Player → Entities → Combat → Items; fora de `playing` não atualiza gameplay. Morte do Player via Combat publica `entity:died` e aciona `game-over` pelo Core.
+- Antes de trocar/reiniciar, Core limpa Combat (registros, projéteis e impactos), depois inimigos, itens e cenário. Novo andar recebe os novos registros e preserva HP do Player. Reinício restaura atributos/classe, andar e apresentação. Texturas são reutilizadas entre andares e liberadas no descarte do gerenciador.
+- A vista elevada desativa somente os controles do Player. Inimigos continuam percebendo, perseguindo e atacando, inclusive podendo causar derrota. A UI comunica esse comportamento; inspeção não equivale a pausa.
+
+### 19.2 Colisões e limitações
+
+- World mantém `canOccupy` conservador por células para movimento. Para visão, golpes e projéteis, `sweepSphere` considera os volumes 3D dos objetos, permitindo passar acima de caixotes e detectando chão/parede no primeiro contato do trajeto, sem amostragem.
+- As caixas dos sólidos são transformadas para seu espaço local, incluindo rotação dos caixotes. O raio expande cada eixo da caixa; há margem conservadora em quinas. Essa implementação assume sólidos estáticos com escala unitária e a origem do mapa definida na seção 4.
+- Melee verifica obstrução em uma altura comum aos corpos, além de alcance, arco e facção. Isso bloqueia golpes através de paredes; não simula o volume completo de uma espada animada.
+- Projéteis com trajetória inclinada ou vertical intersectam os intervalos horizontal e vertical dos cilindros. Entrada pelo topo/base também conta; a expansão dos cilindros é conservadora nas bordas.
+- World procedural deverá manter essas semânticas de consulta quando substituir a sala fixa. Mudanças dinâmicas de cenário exigirão reconstruir/atualizar os volumes e a navegação.
+
+### 19.3 Verificação integrada
+
+- `tests/browser.html` mantém o teste de apresentação e injeção com Combat substituto.
+- `tests/combat-browser.html`/`combat-browser.mjs` usam a composição oficial com Player, CombatManager, EntitiesManager, World e UI reais. O relógio é injetado pelo FrameScheduler do GameLoop; não há substituição das regras de dano/IA. Pointer Lock é simulado para dispensar gesto humano.
+- O teste cobre espada e magia, perseguição, dano inimigo e derrota na inspeção, eventos de vida/morte, contagem nas telas finais, texturas carregadas por HTTP, pausa de IA/projéteis, mudança de mapa sem consultas ao anterior, rejeição de atacantes antigos, limpeza de projéteis no reinício/transição e descarte de recursos.
+- Troca de andar e vitória ainda são solicitadas pelo serviço do Core no teste, pois não existe gatilho de saída/objetivo final no gameplay. O resultado não deve ser apresentado como validação de geração procedural, itens ou progressão completa.
+- `npm run test:browser` executa as páginas de apresentação e combate, mais a verificação de texturas com e sem checker. `npm run typecheck`, `npm test` e `npm run build` continuam os demais critérios. Captura real do mouse requer teste manual.
+- Evidências e relatórios em `docs/entrega-*/` e `docs/modules/img/entrega-*/` permanecem locais e ignorados pelo Git; os arquivos de textura de runtime em `public/textures/` continuam versionados.
+
+
+## 20. Texturas de personagens e cenário
+
+- FixedWorld possui `WorldTextureLibrary`, com mapas de cor sRGB e mapas de altura lineares para piso, paredes/pilares e madeira dos caixotes. Os materiais PBR continuam reagindo às três fontes existentes, sem alterar seus parâmetros.
+- `worldUVs.ts` usa projeção planar por normal, em repetições por unidade: piso e paredes 0,5; caixotes 1. Cada face recebe UVs proporcionais às dimensões da geometria. RepeatWrapping aceita coordenadas fora de [0, 1].
+- `?uv-checker` é lido uma vez na composição e passado a World e Entities. Ambos usam o padrão de inspeção e desativam relevo nesse modo.
+- As texturas são compartilhadas entre malhas e andares; materiais/geometrias saem no reset e texturas no dispose. World pode funcionar sem DOM nos testes com carregamento desativado/injetado.
+- Geradores determinísticos em `scripts/textures/` produzem os PNGs de runtime. O exportador de UVs inclui peças dos personagens e do cenário, além de JSON com os atributos de vértices; esses artefatos de relatório permanecem locais.
+- O relevo do zumbi e do slime foi reduzido para preservar a legibilidade sob iluminação próxima. A parametrização esférica mantém a convergência nos polos e a deformação intencional do slime.
+- `textures-browser.html` usa a composição real e tempo parado para inspeção e capturas reproduzíveis. O runner verifica carga HTTP normal e checker; `--texture-screenshots` exporta evidências locais. Não substitui o teste de gameplay com tempo avançando.

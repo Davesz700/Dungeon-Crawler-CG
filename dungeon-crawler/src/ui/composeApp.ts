@@ -33,7 +33,9 @@ export function composeApp(
     scene.backgroundRotation.set(0, 0, Math.PI / 2);
     camera.position.set(20, 12, 23);
     camera.lookAt(10, 0, 10);
+    const uvChecker = new URLSearchParams(window.location.search).has("uv-checker");
     const world = new DungeonWorld();
+    // const world = new FixedWorld({ uvChecker });
     const collision: WorldCollision = {
       canOccupy: (position, radius) =>
         world.getMap().canOccupy(position, radius),
@@ -83,6 +85,7 @@ export function composeApp(
         uvChecker: new URLSearchParams(window.location.search).has(
           "uv-checker",
         ),
+        counts: { zombies: 1, slimes: 1 }, target: player, combat,
       }),
       items,
       progression: {

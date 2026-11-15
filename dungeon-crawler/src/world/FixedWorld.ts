@@ -1,10 +1,12 @@
 import {
-  BoxGeometry, Color, DirectionalLight, Group, HemisphereLight,
-  Mesh, MeshStandardMaterial, PlaneGeometry, PointLight, Vector3,
+  Box3, BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Matrix4,
+  Mesh, MeshStandardMaterial, PlaneGeometry, PointLight, Ray, Vector3,
   type Light,
 } from "three";
 import type { WorldHit, WorldMap, WorldModule } from "../contracts/world";
 import type { LightId, LightingControls, LightingState } from "../contracts/presentation";
+import { WorldTextureLibrary, type WorldTextureOptions } from "./WorldTextures.ts";
+import { applyPlanarWorldUVs } from "./worldUVs.ts";
 
 const CELL_SIZE = 2;
 const WALL_HEIGHT = 2.5;
@@ -28,13 +30,19 @@ const LAYOUT = [
 
 /**
  * World mínimo com sala fixa, paredes e obstáculos em grade. Não implementa geração procedural.
- * As consultas de colisão são aproximações simples para a sala fixa; geração procedural e colisões mais precisas ficam pendentes.
+ * Movimento usa a grade; projéteis e visão usam os volumes 3D dos objetos.
+ * O sweep expande caixas pelo raio (conservador nas quinas), sem amostragem do trajeto.
  */
 export class FixedWorld implements WorldModule, LightingControls {
   private readonly root = new Group();
   private map: WorldMap | null = null;
   private lighting: Record<LightId, boolean> = { hemisphere: true, directional: true, point: true };
   private lights: Partial<Record<LightId, Light>> = {};
+  private readonly textures: WorldTextureLibrary;
+
+  constructor(options: WorldTextureOptions = {}) {
+    this.textures = new WorldTextureLibrary(options);
+  }
 
   getLightingState(): LightingState { return { ...this.lighting }; }
 
@@ -57,22 +65,24 @@ export class FixedWorld implements WorldModule, LightingControls {
     const size = LAYOUT.length;
     const extent = size * CELL_SIZE;
     const floor = new Mesh(
-      new PlaneGeometry(extent, extent),
-      new MeshStandardMaterial({ color: new Color("#34433c"), roughness: 0.9 }),
+      applyPlanarWorldUVs(new PlaneGeometry(extent, extent), 0.5),
+      new MeshStandardMaterial({ map: this.textures.color("floor"), bumpMap: this.textures.height("floor"), bumpScale: 0.06, roughness: 0.95 }),
     );
+    floor.name = "dungeon-floor";
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(extent / 2, 0, extent / 2);
 
     // Uma geometria/material por tipo, compartilhados entre as células.
-    const wallGeometry = new BoxGeometry(CELL_SIZE, WALL_HEIGHT, CELL_SIZE);
-    const wallMaterial = new MeshStandardMaterial({ color: new Color("#5b5f66"), roughness: 0.95 });
-    const crateGeometry = new BoxGeometry(CELL_SIZE * 0.8, 0.9, CELL_SIZE * 0.8);
-    const crateMaterial = new MeshStandardMaterial({ color: new Color("#8a6236"), roughness: 0.8 });
+    const wallGeometry = applyPlanarWorldUVs(new BoxGeometry(CELL_SIZE, WALL_HEIGHT, CELL_SIZE), 0.5);
+    const wallMaterial = new MeshStandardMaterial({ map: this.textures.color("wall"), bumpMap: this.textures.height("wall"), bumpScale: 0.09, roughness: 0.95 });
+    const crateGeometry = applyPlanarWorldUVs(new BoxGeometry(CELL_SIZE * 0.8, 0.9, CELL_SIZE * 0.8), 1);
+    const crateMaterial = new MeshStandardMaterial({ map: this.textures.color("wood"), bumpMap: this.textures.height("wood"), bumpScale: 0.035, roughness: 0.85 });
     const blocks: Mesh[] = [];
     LAYOUT.forEach((row, z) => [...row].forEach((cell, x) => {
       const center = (index: number) => (index + 0.5) * CELL_SIZE;
       if (cell === "#") {
         const wall = new Mesh(wallGeometry, wallMaterial);
+        wall.name = `wall-${x}-${z}`;
         wall.position.set(center(x), WALL_HEIGHT / 2, center(z));
         blocks.push(wall);
       } else if (cell === "o") {
@@ -122,15 +132,42 @@ export class FixedWorld implements WorldModule, LightingControls {
       }
       return true;
     };
-    // Amostragem ao longo do segmento: aproximação inicial; não é uma solução contínua exata.
+    // Volumes locais preservam altura e rotação dos caixotes. Escala dos sólidos = 1.
+    const solids: { bounds: Box3; inverse: Matrix4 }[] = [];
+    for (const object of [floor, ...blocks]) {
+      object.updateMatrixWorld(true);
+      object.geometry.computeBoundingBox();
+      const bounds = object.geometry.boundingBox;
+      if (bounds) solids.push({ bounds: bounds.clone(), inverse: object.matrixWorld.clone().invert() });
+    }
+    const localFrom = new Vector3();
+    const localTo = new Vector3();
+    const direction = new Vector3();
+    const intersection = new Vector3();
+    const expanded = new Box3();
+    const ray = new Ray();
+    // Interseção contínua com caixas expandidas: não deixa frames longos atravessarem paredes.
+    // A expansão é conservadora nas arestas; não equivale a um motor de física completo.
     const sweepSphere = (from: Vector3, to: Vector3, radius: number): WorldHit | null => {
+      if (!Number.isFinite(radius) || radius < 0 ||
+        ![from.x, from.y, from.z, to.x, to.y, to.z].every(Number.isFinite)) return null;
       const length = from.distanceTo(to);
-      const step = Math.max(0.05, radius * 0.5);
-      for (let distance = 0; distance <= length + step; distance += step) {
-        const position = from.clone().lerp(to, length === 0 ? 0 : Math.min(distance / length, 1));
-        if (!canOccupy(position, radius)) return { position, distance: Math.min(distance, length) };
+      let closest = Infinity;
+      for (const solid of solids) {
+        localFrom.copy(from).applyMatrix4(solid.inverse);
+        localTo.copy(to).applyMatrix4(solid.inverse);
+        expanded.copy(solid.bounds).expandByScalar(radius);
+        if (expanded.containsPoint(localFrom)) { closest = 0; break; }
+        if (length === 0) continue;
+        direction.subVectors(localTo, localFrom).normalize();
+        ray.set(localFrom, direction);
+        if (ray.intersectBox(expanded, intersection)) {
+          const distance = localFrom.distanceTo(intersection);
+          if (distance <= length && distance < closest) closest = distance;
+        }
       }
-      return null;
+      if (!Number.isFinite(closest)) return null;
+      return { position: from.clone().lerp(to, length === 0 ? 0 : closest / length), distance: closest };
     };
 
     this.map = {
@@ -171,6 +208,7 @@ export class FixedWorld implements WorldModule, LightingControls {
 
   dispose(): void {
     this.reset();
+    this.textures.dispose();
     this.root.removeFromParent();
   }
 }

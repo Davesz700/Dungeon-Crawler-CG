@@ -21,11 +21,11 @@ O cenário é uma dungeon procedural gerada por algoritmo genético, com salas, 
 1. **Análise:** aplicação Vite existente, Three.js instalado, contratos antigos e `core/game.ts` vazio. Sem infraestrutura de testes anterior.
 2. **Contratos:** entidades, dano, facções, colisões, ataques, eventos, entrada e interfaces mínimas dos módulos.
 3. **EventBus:** publicação síncrona tipada, ordem de inscrição e função de desinscrição por listener.
-4. **Core:** uma cena/câmera/renderer, loop único, teclado central e gerenciamento dos cinco estados.
+4. **Core:** uma cena, duas câmeras com uma vista ativa, um renderer, loop único, teclado central e gerenciamento dos cinco estados.
 5. **Integração:** composição por fábrica, ciclo de vida e troca de andar coordenada pelo Core.
 6. **Cena inicial:** World procedural (`DungeonWorld`), Player em primeira pessoa e UI React, compostos em `src/ui/composeApp.ts`.
 7. **Validação:** testes de comportamento, testes de tipos, build e verificação automatizada no Chrome.
-8. **Documentação:** decisões de integração registradas na seção 16 da arquitetura e guia abaixo.
+8. **Documentação:** decisões de integração registradas nas seções 16 a 20 da arquitetura e guia abaixo.
 
 ## Contratos para a equipe
 
@@ -47,7 +47,7 @@ Todos estão em `dungeon-crawler/src/contracts/` e importam somente tipos e outr
 
 Os contratos antigos foram atualizados: `takeDamage()` retorna dano efetivo, `attack()` retorna uma união discriminada e `Entity` não exige atualização própria. Comportamentos por frame usam `Updatable` nos módulos pertinentes. `GameState` continua em `game.ts`, sem definição duplicada em eventos.
 
-`Damageable.faction` identifica jogador e inimigos, conforme escolha confirmada. Atacantes precisam estar registrados. A implementação futura do Combat deve validar autoria, impedir autoacertos e ataques à mesma facção, resolver todos os alvos melee e usar sweep no trajeto dos projéteis. Esses comportamentos estão implementados em `src/combat/CombatManager.ts`.
+`Damageable.faction` identifica jogador e inimigos, conforme escolha confirmada. Atacantes precisam estar registrados. `CombatManager` valida autoria, impede autoacertos e ataques à mesma facção, resolve todos os alvos melee válidos e usa sweep no trajeto dos projéteis. Golpes também consultam obstruções do cenário.
 
 ## Integrar um módulo
 
@@ -91,13 +91,13 @@ npm run build
 npm run test:browser
 ```
 
-Os testes usam `node:test` e a leitura nativa de TypeScript pelo Node; o script `test` inclui `--experimental-strip-types` para funcionar também no Node 22. Verificado nesta máquina com Node **22.17.0** (build e typecheck com o mesmo ambiente). A infraestrutura de testes não adiciona dependências próprias; a aplicação usa as dependências declaradas em `package.json`. O teste de navegador requer o executável `google-chrome` no PATH: inicia Vite em `127.0.0.1:5174`, usa Chrome headless/DevTools e encerra ambos no final. A porta precisa estar disponível. Alternativamente, com `npm run dev`, abra `/tests/browser.html` e confira o resultado `PASS`.
+Os testes usam `node:test` e a leitura nativa de TypeScript pelo Node; foram executados com Node **25.2.1**. A infraestrutura de testes não adiciona dependências próprias; a aplicação usa as dependências declaradas em `package.json`. O teste de navegador requer o executável `google-chrome` no PATH: inicia Vite em `127.0.0.1:5174`, usa Chrome headless/DevTools e encerra ambos no final. A porta precisa estar disponível. Alternativamente, com `npm run dev`, abra `/tests/browser.html` (apresentação) e `/tests/combat-browser.html` (combate real), conferindo `PASS` em ambas. Para texturas, abra também `/tests/textures-browser.html` e `/tests/textures-browser.html?uv-checker`.
 
-Os testes automatizados cobrem EventBus, loop, estados, entrada, sessão, entidades, Combat, IA, texturas, geração procedural (determinismo, 100 seeds, fallback), mapa/colisões, lifecycle do World, sementes de partida/andar e itens. O teste de navegador usa a composição oficial para verificar UI React, classes, Player real, câmera em primeira pessoa, movimento, HUD, pausa, troca de andar, preservação de HP, reinício, estados finais, resize e descarte. A condição de vitória continua pendente e é solicitada pelo próprio teste.
+Os testes automatizados cobrem EventBus, loop, estados, entrada, sessão, entidades, combate, navegação, texturas e World fixo. O comando de navegador executa quatro verificações: `browser.html` preserva a verificação de apresentação/injeção; `combat-browser.html` usa Player, CombatManager, IA, World e UI reais para testar espada, magia, ataques inimigos, derrota, HUD, pausa, transição, reinício e descarte. O teste de combate usa um relógio controlado no GameLoop para independer do FPS. `textures-browser.html` verifica texturas de personagens/cenário por HTTP, com e sem `?uv-checker`. Transições de andar e vitória ainda são solicitadas pelos serviços do Core, pois saída e objetivo final não foram implementados.
 
-Na verificação da entrega de câmeras e iluminação, `npm test` passou com 26 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram. O build emitiu avisos de diretivas `use client` do MUI e de chunk acima de 500 kB.
+Na revisão de texturas de personagens e cenário, `npm test` passou com 64 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram. O build emitiu avisos de diretivas `use client` do MUI e de chunk acima de 500 kB.
 
-O Pointer Lock real e a sensação do mouse exigem teste manual. Combate, IA e texturas dos inimigos têm testes próprios (ver Entrega 04); o teste de navegador usa um substituto de Combat e não valida dano.
+O Pointer Lock real e a sensação do mouse exigem teste manual. A captura é simulada nos testes de navegador, mas a segunda página usa as regras reais de dano e IA e carrega as texturas por HTTP.
 
 Os arquivos antigos `src/demo/composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. A aplicação oficial usa `DungeonWorld`; `FixedWorld` permanece apenas como cenário previsível de testes, e a única UI da aplicação é React/MUI.
 
@@ -113,7 +113,7 @@ Essa versão do MUI (`@mui/material` 9.x) também tirou os atalhos de estilo dir
 
 Não foi adicionado `@vitejs/plugin-react` — o Vite já transforma `.tsx` via esbuild lendo o `"jsx": "react-jsx"` do `tsconfig.json`, então não precisou de mais nada no `vite.config`. Isso abre mão do Fast Refresh (hot-reload troca a tela toda em vez de preservar estado), mas evita mais uma dependência.
 
-Custo: o bundle de produção foi de ~547 kB (antes de qualquer UI nova) para ~946 kB (gzip ~137 kB → ~263 kB) por causa de React+ReactDOM+MUI+Emotion — o aviso de chunk grande do Vite já existia antes por causa do Three.js, mas cresceu mais.
+Registro histórico da adoção da UI: o bundle de produção foi de ~547 kB (antes de qualquer UI nova) para ~946 kB (gzip ~137 kB → ~263 kB) por causa de React+ReactDOM+MUI+Emotion — o aviso de chunk grande do Vite já existia antes por causa do Three.js, mas cresceu mais.
 
 Botões/cards importantes mantêm atributos `data-action`/`data-select-class` (ex.: `data-action="play"`), seguindo uma convenção compartilhada de seletores — ajuda tanto em testes automatizados quanto em debug manual pelo DevTools.
 
@@ -137,14 +137,15 @@ o mapa antes de sua geração. A mesma instância é injetada no Player e retorn
 que registra Player/inimigos, atualiza, pausa, reinicia e descarta Combat.
 
 Sem fábrica, a composição usa `CombatManager` (`src/combat/`).
-O teste de navegador injeta um substituto para verificar composição, registros, pausa,
-consulta do mapa após transição e descarte; isso não valida dano ou projéteis.
+O teste de apresentação injeta um substituto para verificar composição e registros.
+O teste adicional de combate usa a implementação padrão e valida dano, projéteis,
+IA, HUD, transição e descarte.
 Entities recebe o mesmo Combat e o Player (como leitura `Damageable`) para a IA.
 
 ## Entrega 03 — Câmeras, perspectiva e iluminação
 
 - **C** alterna entre primeira pessoa (FOV 60°) e vista oblíqua elevada (FOV 50°), ambas em perspectiva.
-- A vista elevada é apenas para observação. Inimigos continuam animados; Player não se move, olha ou ataca.
+- A vista elevada é apenas para observação. Inimigos continuam ativos e podem atacar/matar o Player; seus controles de movimento, olhar e ataque ficam desativados.
 - O painel da vista elevada liga/desliga as luzes hemisférica, direcional e pontual individualmente; **Restaurar iluminação** liga todas.
 - Pausa/retomada preserva a vista; nova partida/reinício restaura primeira pessoa e luzes ligadas.
 - Dois caixotes iguais em `(9, 0.45, 9)` e `(9, 0.45, 3)` permitem comparar tamanho aparente com distância.
@@ -157,7 +158,7 @@ cd dungeon-crawler
 npm run test:browser -- --screenshots
 ```
 
-Tochas interativas, mapa de exploração, combate e IA continuam fora desta entrega.
+Na entrega 03, combate e IA ainda não estavam integrados; passaram a funcionar na entrega 04. Tochas interativas e mapa de exploração continuam pendentes.
 
 ## Entrega 04 — IA dos inimigos e texturas (Combat & Entities)
 
@@ -166,17 +167,36 @@ Detalhes internos em [docs/modules/combat-entities.md](docs/modules/combat-entit
 - **Combat:** `CombatManager` implementa o contrato `CombatSystem` sem alterá-lo (melee em arco, projétil com sweep, facções, eventos `combat:*`). É o padrão em `composeApp` quando nenhuma fábrica é injetada e desenha os projéteis (`ProjectileVisuals`) na cena recebida.
 - **IA:** cada inimigo tem um `EnemyBrain` (parado → perseguindo → atacando → morto) com A* na grade do World (`GridPathfinder`), deslizamento nas paredes, recálculo escalonado e cooldown próprio. Valores provisórios em `ZOMBIE_AI`/`SLIME_AI`. Na vista elevada os inimigos continuam ativos e podem atacar.
 - **Texturas:** pele e roupa do zumbi e gel do slime (`public/textures/enemies/`, procedurais e periódicas, recriadas por `node scripts/textures/generate-enemy-textures.mjs`), com UVs em escala de mundo e relevo, reagindo às três luzes da entrega anterior. Texturas de cenário pertencem a World.
-- **Demonstração UV:** abra a aplicação com `?uv-checker` para ver o padrão xadrez nos inimigos; `node scripts/textures/export-uv-layouts.mjs` gera as figuras das UVs em `docs/entrega-04/uv/` (local).
+- **Demonstração UV:** abra a aplicação com `?uv-checker` para ver o padrão xadrez nos inimigos e no cenário; `node scripts/textures/export-uv-layouts.mjs` gera as figuras das UVs em `docs/entrega-04/uv/` (local).
 - **Contratos:** nenhum alterado. `composeApp.ts` passou a criar o Player antes do retorno e a injetar `target`/`combat`/`uvChecker` no `EntitiesManager`; o substituto de Combat de `tests/browser.html` conta só ataques do Player.
 
-Na verificação desta entrega (Node 24.14.1), `npm test` passou com 57 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram.
+No registro original da entrega 04 (Node 24.14.1, anterior à revisão do Core e às texturas de cenário), `npm test` passou com 57 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram.
 
-## Entrega 05 — Mundo procedural, seeds e itens
 
-- **Geração:** `DungeonWorld` usa o gerador genético de `src/world/` para produzir salas retangulares conectadas por corredores, spawn, saída e colisões exatas (`canOccupy`/`sweepSphere`). `FixedWorld` continua como cenário previsível de testes.
-- **Seed:** o Core cria uma seed de partida (`createRunSeed`) e deriva a seed de cada andar (`deriveFloorSeed`, splitmix32). `DungeonWorld.generate(seed)` recebe essa seed, o evento `game:floor-changed` publica `{ floor, seed }` e a HUD mostra a seed atual. A mesma seed reproduz o mesmo andar.
-- **Saída:** `WorldMap.exitRadius` define o raio de chegada. `GameSession.update` compara a posição XZ do Player com a saída (raio da saída + raio do corpo) e chama `requestNextFloor()` automaticamente; a transição continua consolidada para o fim do frame.
-- **Inimigos:** a composição oficial não fixa mais quantidades; `EntitiesManager` escala zumbis e slimes com o andar, em células livres e longe do spawn/saída.
-- **Itens:** `src/items/ItemsManager.ts` cria poções de cura em células caminháveis, com posições determinísticas por andar e quantidade crescente (limite de 6). A coleta é automática por proximidade via `ItemCollector`; a composição usa `Player.heal`, limitado ao HP máximo, e emite `item:collected`.
-- **Contratos:** adicionados `WorldMap.exitRadius`, `PlayerModule.heal`, `item:collected` e o campo `seed` em `game:floor-changed`. Os demais contratos foram preservados.
-- **Verificação:** Node 22.17.0, `npm test` com 82 testes passando, `npm run typecheck` sem erros, `npm run build` concluído e `npm run test:browser` com `PASS`. O build emitiu apenas avisos de `use client` do MUI e chunk grande. O script `test` passou a incluir `--experimental-strip-types` para funcionar também no Node 22.
+## Revisão de integração pelo Core
+
+- O sweep da sala fixa considera chão, altura das paredes e altura/rotação dos caixotes. Projéteis podem passar sobre obstáculos baixos. A consulta é contínua contra caixas expandidas pelo raio e conservadora nas quinas.
+- Golpes corpo a corpo verificam obstrução pelo cenário. Magia inclinada/vertical também detecta entrada pelo topo/base dos alvos.
+- O teste de combate real comprova golpes das duas classes, IA perseguindo e causando derrota, HUD/contagem, pausa, preservação de HP entre andares e limpeza de projéteis, registros e mapas antigos.
+- World procedural, itens/cura, gatilho da saída e vitória por objetivo de gameplay continuam pendentes. O teste não substitui essas implementações.
+- Relatórios e evidências de entrega ficam locais em `docs/entrega-*/` e `docs/modules/img/entrega-*/`. Texturas usadas pelo jogo continuam em `public/textures/` e são versionadas.
+
+
+## Texturas do cenário e entrega de mapeamento UV
+
+World aplica pedra ao piso, alvenaria a paredes/pilares e madeira aos caixotes,
+com três mapas de cor e três mapas de altura em `public/textures/world/`.
+`WorldTextureLibrary` compartilha recursos entre andares e libera no descarte;
+`worldUVs.ts` projeta UVs em escala proporcional à geometria. O mesmo `?uv-checker`
+inspeciona personagens e cenário. As três luzes e as duas câmeras foram mantidas.
+
+```bash
+node scripts/textures/generate-world-textures.mjs
+node scripts/textures/export-uv-layouts.mjs
+npm run test:browser -- --texture-screenshots
+```
+
+As figuras, coordenadas UV e o relatório ficam em `docs/entrega-04/`, local e
+ignorado pelo Git. O modo de evidências usa a composição oficial com tempo e
+enquadramentos controlados para comparação; o teste de combate verifica o jogo
+em execução. Os PNGs de runtime acompanham os fontes.

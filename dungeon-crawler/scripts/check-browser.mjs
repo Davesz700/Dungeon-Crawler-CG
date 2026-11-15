@@ -77,19 +77,65 @@ try {
   const { sessionId } = await call("Target.attachToTarget", { targetId, flatten: true });
   await call("Page.enable", {}, sessionId);
   await call("Emulation.setFocusEmulationEnabled", { enabled: true }, sessionId);
-  await call("Page.navigate", { url: `${baseUrl}tests/browser.html` }, sessionId);
-  let outcome;
-  for (let attempt = 0; attempt < 100; attempt++) {
-    await delay(100);
-    const { result } = await call("Runtime.evaluate", {
-      expression: "JSON.stringify({status: document.querySelector('#result')?.dataset.status, text: document.querySelector('#result')?.textContent})",
-      returnByValue: true,
-    }, sessionId);
-    outcome = JSON.parse(result.value ?? "{}");
-    if (outcome.status) break;
+  for (const page of ["browser.html", "combat-browser.html", "textures-browser.html", "textures-browser.html?uv-checker"]) {
+    const url = `${baseUrl}tests/${page}`;
+    await call("Page.navigate", { url }, sessionId);
+    let outcome;
+    for (let attempt = 0; attempt < 300; attempt++) {
+      await delay(100);
+      const { result } = await call("Runtime.evaluate", {
+        expression: "JSON.stringify({url: location.href, status: document.querySelector('#result')?.dataset.status, text: document.querySelector('#result')?.textContent})",
+        returnByValue: true,
+      }, sessionId);
+      outcome = JSON.parse(result.value ?? "{}");
+      if (outcome.url === url && outcome.status) break;
+    }
+    assert.equal(outcome?.url, url, `Não abriu ${page}`);
+    assert.equal(outcome?.status, "passed", outcome?.text ?? `Teste ${page} não concluiu.`);
+    console.log(outcome.text);
   }
-  assert.equal(outcome?.status, "passed", outcome?.text ?? "Teste não concluiu.");
-  console.log(outcome.text);
+  if (process.argv.includes("--texture-screenshots")) {
+    const directory = new URL("../../docs/entrega-04/img/", import.meta.url);
+    await mkdir(directory, { recursive: true });
+    await call("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }, sessionId);
+    const evaluate = async (expression) => {
+      const response = await call("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true }, sessionId);
+      if (response.exceptionDetails) throw new Error(JSON.stringify(response.exceptionDetails));
+      return response.result.value;
+    };
+    const open = async (checker) => {
+      const url = `${baseUrl}tests/textures-browser.html${checker ? "?uv-checker" : ""}`;
+      await call("Page.navigate", { url }, sessionId);
+      for (let attempt = 0; attempt < 150; attempt++) {
+        await delay(100);
+        if (await evaluate(`location.href === ${JSON.stringify(url)} && document.querySelector('#result')?.dataset.status === 'passed' && !!window.textureEvidence`)) return;
+      }
+      throw new Error("Timeout ao preparar evidências de texturas");
+    };
+    const capture = async (name, view) => {
+      await evaluate(`window.textureEvidence.show(${JSON.stringify(view)})`);
+      const { data } = await call("Page.captureScreenshot", { format: "png" }, sessionId);
+      await writeFile(new URL(name, directory), Buffer.from(data, "base64"));
+    };
+    await open(false);
+    const summaries = { normal: await evaluate("window.textureEvidence.summary") };
+    for (const [name, view] of [["01-cena-texturizada.png", "overview"], ["02-primeira-pessoa.png", "first-person"], ["03-personagens.png", "enemies"], ["04-caixote.png", "crate"], ["05-piso.png", "floor"], ["06-parede.png", "wall"]]) await capture(name, view);
+    for (const id of ["hemisphere", "directional", "point"]) await evaluate(`window.textureEvidence.light('${id}', false)`);
+    await capture("07-luzes-desligadas.png", "enemies");
+    for (const [id, name] of [["hemisphere", "08-hemisferica.png"], ["directional", "09-direcional.png"], ["point", "10-pontual.png"]]) {
+      await evaluate(`window.textureEvidence.light('${id}', true)`);
+      await capture(name, "enemies");
+      await evaluate(`window.textureEvidence.light('${id}', false)`);
+    }
+    await open(true);
+    summaries.checker = await evaluate("window.textureEvidence.summary");
+    await capture("11-uv-personagens.png", "enemies");
+    await capture("12-uv-caixote.png", "crate");
+    await capture("13-uv-piso.png", "floor");
+    await capture("14-uv-parede.png", "wall");
+    await writeFile(new URL("verificacao-texturas.json", directory), JSON.stringify(summaries, null, 2));
+    console.log("Evidências de texturas salvas em docs/entrega-04/img/.");
+  }
   if (process.argv.includes("--screenshots")) {
     // Captura a aplicação real, sem os substitutos usados pelo teste de integração.
     await call("Emulation.setDeviceMetricsOverride", { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }, sessionId);

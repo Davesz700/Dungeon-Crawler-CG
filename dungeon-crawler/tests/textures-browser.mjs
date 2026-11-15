@@ -25,8 +25,9 @@ try {
   services.events.emit("ui:start-game", { playerClass: "warrior" });
   tick();
   const [zombie, slime] = modules.enemies.getTargets();
-  zombie.setPosition(new Vector3(10, 0, 12));
-  slime.setPosition(new Vector3(11, 0, 13));
+  const spawn = modules.player.getPosition();
+  zombie.setPosition(new Vector3(spawn.x + 0.5, 0, spawn.z - 1.5));
+  slime.setPosition(new Vector3(spawn.x - 0.5, 0, spawn.z - 2.5));
   const textures = new Set();
   services.scene.traverse((object) => {
     for (const material of object.material ? [object.material].flat() : []) {
@@ -37,20 +38,21 @@ try {
   for (let i = 0; i < 180 && ![...textures].every((t) => t.image?.complete && t.image.naturalWidth > 0); i++) await frame();
   assert([...textures].every((t) => t.image?.complete && t.image.naturalWidth > 0), "imagens carregadas via HTTP");
   const checker = new URLSearchParams(location.search).has("uv-checker");
+  const managedTextures = [...textures].filter((texture) => texture.name);
   if (!checker) assert(textures.size >= 12, "três texturas do cenário e três dos personagens, com relevo");
-  else assert([...textures].every((t) => t.name === "uv-checker.png"), "checker aplicado a personagens e cenário");
-  const floor = modules.world.getRoot().getObjectByName("dungeon-floor");
-  assert(floor.geometry.getAttribute("uv").getX(0) === -5, "piso usa UVs proporcionais a 20 unidades");
+  else assert(managedTextures.length > 0 && managedTextures.every((texture) => texture.name === "uv-checker.png"), "checker aplicado a personagens e cenário");
+  const floor = modules.world.getRoot().getObjectByName("floor");
+  const map = modules.world.getMap();
+  assert(floor.geometry.getAttribute("uv").getX(0) === -map.width * map.cellSize * 0.25, "piso usa UVs proporcionais à largura do mapa");
 
   const closeCamera = new PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 200);
   const views = {
-    enemies: [[11.8, 2.6, 17.5], [10.8, 0.9, 12.3]],
-    crate: [[11, 2, 11.6], [9, 0.5, 9]],
-    floor: [[6, 3.8, 15], [7, 0, 15]],
-    wall: [[11, 1.8, 5], [11, 1.3, 1.9]],
+    enemies: [[spawn.x + 1.4, 2.6, spawn.z + 2.2], [spawn.x + 0.4, 0.9, spawn.z - 2]],
+    floor: [[spawn.x, 3.8, spawn.z + 0.01], [spawn.x, 0, spawn.z]],
+    wall: [[spawn.x, 1.8, spawn.z + 0.01], [spawn.x, 1.3, spawn.z - 2]],
   };
   const show = async (view) => {
-    services.scene.getObjectByName("entities").visible = !["crate", "floor", "wall"].includes(view);
+    services.scene.getObjectByName("entities").visible = !["floor", "wall"].includes(view);
     const desired = view === "first-person" ? "first-person" : "overview";
     if (game.cameraMode !== desired) services.events.emit("ui:toggle-camera", undefined);
     tick();

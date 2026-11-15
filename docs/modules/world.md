@@ -2,7 +2,7 @@
 
 **Diretório:** `dungeon-crawler/src/world/`
 **Contratos:** `src/contracts/world.ts`
-**Referências:** [ARCHITECTURE.md](../../ARCHITECTURE.md) §4, §10, §17 e §18.2
+**Referências:** [ARCHITECTURE.md](../../ARCHITECTURE.md) §4, §10, §17, §18.2 e §20
 
 ## Estado atual
 
@@ -17,7 +17,9 @@ src/world/
 ├── fitness.ts                 pontuação de layouts
 ├── SeededRandom.ts            RNG determinístico
 ├── DungeonMap.ts              WorldMap: colisão e sweep exatos
-├── DungeonGeometry.ts         malhas, paredes e marcador de saída
+├── DungeonGeometry.ts         malhas, texturas, paredes e marcador de saída
+├── WorldTextures.ts           biblioteca de texturas de piso/parede/madeira
+├── worldUVs.ts                projeção planar de UVs em escala de mundo
 ├── config.ts                  WorldConfig e normalização
 ├── FixedWorld.ts              cenário fixo de testes
 ├── preview.ts / previewEntry.ts  página isolada de geração
@@ -31,7 +33,7 @@ src/world/
 3. `fitness.ts` pontua cobertura, quantidade/tamanho das salas, distância spawn–saída, conexidade e ciclos.
 4. A seleção usa torneio, elitismo, crossover e mutação; há limite de estagnação e alvo de fitness.
 5. Se o melhor layout for inválido, o gerador tenta reparar as arestas com uma MST; se ainda falhar, usa o fallback válido.
-6. `buildDungeonGeometry` cria piso, paredes e o marcador emissivo da saída; `DungeonMap` indexa as células bloqueadas.
+6. `buildDungeonGeometry` cria piso, paredes e o marcador emissivo da saída, aplicando texturas de pedra/alvenaria e UVs planares; `DungeonMap` indexa as células bloqueadas.
 
 Todas as salas e a saída são alcançáveis a partir do spawn. O layout é determinístico para a mesma seed e configuração.
 
@@ -58,6 +60,15 @@ Todas as salas e a saída são alcançáveis a partir do spawn. O layout é dete
 
 `DungeonMap` resolve `canOccupy` célula a célula e `sweepSphere` por interseção segmento–AABB expandido. `FixedWorld` usa uma aproximação por amostragem.
 
+## Texturas e UVs
+
+- `DungeonWorld` cria uma `WorldTextureLibrary` no construtor e a mantém durante toda a vida do módulo. `generate()` reutiliza as mesmas texturas; trocar de andar não recarrega imagens.
+- `DungeonWorldOptions` estende `Partial<WorldConfig>` com `uvChecker` e `load`. A composição passa `uvChecker` ao World e ao `EntitiesManager`; `load` permite injetar texturas nos testes ou desativar o carregamento sem DOM.
+- `buildDungeonGeometry` usa `textures.color("floor"/"wall")` e `textures.height(...)`, com mapas de altura lineares e `bumpScale` de 0,06 no piso e 0,09 nas paredes.
+- `applyPlanarWorldUVs` projeta UVs por face com 0,5 repetições por unidade no piso e nas paredes. Mapas de cor usam sRGB; mapas de altura usam `NoColorSpace`; ambos usam `RepeatWrapping` e anisotropia 4.
+- `?uv-checker` substitui cor por um checker compartilhado e desativa o relevo, tanto no cenário quanto nos inimigos.
+- Geometrias e materiais do andar são liberados em `reset()`, mas a biblioteca e suas texturas só são liberadas em `dispose()`.
+
 ## Saída e troca de andar
 
 A detecção pertence ao Core, não ao World. Em `GameSession.update`, depois de Player e Items, o Core compara a posição XZ do Player com a saída:
@@ -72,8 +83,8 @@ Se estiver dentro do raio e não houver transição pendente, chama `requestNext
 
 - `initialize()` cria as luzes e mantém `getRoot()` estável.
 - `generate(seed?)` limpa o andar anterior, gera o novo, adiciona a geometria e publica o mapa.
-- `reset()` libera geometria, mapa, estatísticas e seed do andar, mantendo o root e as luzes.
-- `dispose()` faz `reset()` e remove o root da cena.
+- `reset()` libera geometria, mapa, estatísticas e seed do andar, mantendo o root, as luzes e as texturas.
+- `dispose()` faz `reset()`, libera a `WorldTextureLibrary` e remove o root da cena.
 - As luzes hemisférica, direcional e pontual pertencem ao World; `LightingControls` permite ligar/desligar cada uma.
 
 ## Testes
@@ -81,6 +92,8 @@ Se estiver dentro do raio e não houver transição pendente, chama `requestNext
 - `tests/world-generation.test.mjs`: determinismo por seed, 100 seeds válidas e conectadas, fallback, crossover/mutação.
 - `tests/world-map.test.mjs`: grade, colisão, `sweepSphere`, cópias de spawn/saída e `exitRadius`.
 - `tests/world-lifecycle.test.mjs`: root estável, regeneração e descarte idempotente.
+- `tests/world-textures.test.mjs`: biblioteca de texturas, projeção de UVs, reutilização entre andares e descarte; inclui o cenário fixo.
+- `tests/fixed-world.test.mjs`: colisões, sweep e ciclo de vida do cenário de testes.
 - `tests/seeds.test.mjs`: derivação determinística de seeds por partida/andar.
 
 ## Pendências

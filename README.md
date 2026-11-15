@@ -91,11 +91,11 @@ npm run build
 npm run test:browser
 ```
 
-Os testes usam `node:test` e a leitura nativa de TypeScript pelo Node; foram executados com Node **25.2.1**. A infraestrutura de testes não adiciona dependências próprias; a aplicação usa as dependências declaradas em `package.json`. O teste de navegador requer o executável `google-chrome` no PATH: inicia Vite em `127.0.0.1:5174`, usa Chrome headless/DevTools e encerra ambos no final. A porta precisa estar disponível. Alternativamente, com `npm run dev`, abra `/tests/browser.html` (apresentação) e `/tests/combat-browser.html` (combate real), conferindo `PASS` em ambas. Para texturas, abra também `/tests/textures-browser.html` e `/tests/textures-browser.html?uv-checker`.
+Os testes usam `node:test` e a leitura nativa de TypeScript pelo Node; foram executados com Node **26.13.1** (npm 11.20.0). A infraestrutura de testes não adiciona dependências próprias; a aplicação usa as dependências declaradas em `package.json`. O teste de navegador procura o Chrome em `CHROME_PATH`, nos caminhos padrão do Windows e do macOS e, por fim, em `google-chrome` no PATH: inicia Vite em `127.0.0.1:5174`, usa Chrome headless/DevTools e encerra ambos no final. A porta precisa estar disponível. Alternativamente, com `npm run dev`, abra `/tests/browser.html` (apresentação) e `/tests/combat-browser.html` (combate real), conferindo `PASS` em ambas. Para texturas, abra também `/tests/textures-browser.html` e `/tests/textures-browser.html?uv-checker`.
 
-Os testes automatizados cobrem EventBus, loop, estados, entrada, sessão, entidades, combate, navegação, texturas e World fixo. O comando de navegador executa quatro verificações: `browser.html` preserva a verificação de apresentação/injeção; `combat-browser.html` usa Player, CombatManager, IA, World e UI reais para testar espada, magia, ataques inimigos, derrota, HUD, pausa, transição, reinício e descarte. O teste de combate usa um relógio controlado no GameLoop para independer do FPS. `textures-browser.html` verifica texturas de personagens/cenário por HTTP, com e sem `?uv-checker`. Transições de andar e vitória ainda são solicitadas pelos serviços do Core, pois saída e objetivo final não foram implementados.
+Os testes automatizados cobrem EventBus, loop, estados, entrada, sessão, entidades, combate, navegação, texturas e o World procedural e fixo. O comando de navegador executa quatro verificações: `browser.html` preserva a verificação de apresentação/injeção; `combat-browser.html` usa Player, CombatManager, IA, World e UI reais para testar espada, magia, ataques inimigos, derrota, HUD, pausa, transição, reinício e descarte. O teste de combate usa um relógio controlado no GameLoop para independer do FPS. `textures-browser.html` verifica texturas de personagens/cenário por HTTP, com e sem `?uv-checker`. A chegada à saída é detectada automaticamente pelo Core; a condição de vitória por objetivo de gameplay ainda não existe.
 
-Na revisão de texturas de personagens e cenário, `npm test` passou com 64 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram. O build emitiu avisos de diretivas `use client` do MUI e de chunk acima de 500 kB.
+Na revisão de texturas de personagens e cenário, `npm test` passou com 90 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram. O build emitiu avisos de diretivas `use client` do MUI e de chunk acima de 500 kB.
 
 O Pointer Lock real e a sensação do mouse exigem teste manual. A captura é simulada nos testes de navegador, mas a segunda página usa as regras reais de dano e IA e carrega as texturas por HTTP.
 
@@ -148,7 +148,7 @@ Entities recebe o mesmo Combat e o Player (como leitura `Damageable`) para a IA.
 - A vista elevada é apenas para observação. Inimigos continuam ativos e podem atacar/matar o Player; seus controles de movimento, olhar e ataque ficam desativados.
 - O painel da vista elevada liga/desliga as luzes hemisférica, direcional e pontual individualmente; **Restaurar iluminação** liga todas.
 - Pausa/retomada preserva a vista; nova partida/reinício restaura primeira pessoa e luzes ligadas.
-- Dois caixotes iguais em `(9, 0.45, 9)` e `(9, 0.45, 3)` permitem comparar tamanho aparente com distância.
+- No cenário fixo de testes (`FixedWorld`), dois caixotes iguais em `(9, 0.45, 9)` e `(9, 0.45, 3)` permitem comparar tamanho aparente com distância.
 - A projeção é configurada em `src/core/game.ts` e `src/core/CameraViews.ts`; o Core usa a câmera selecionada em `renderer.render()`.
 
 Para executar a verificação no Chrome e regenerar as capturas da aplicação real:
@@ -178,17 +178,13 @@ No registro original da entrega 04 (Node 24.14.1, anterior à revisão do Core e
 - O sweep da sala fixa considera chão, altura das paredes e altura/rotação dos caixotes. Projéteis podem passar sobre obstáculos baixos. A consulta é contínua contra caixas expandidas pelo raio e conservadora nas quinas.
 - Golpes corpo a corpo verificam obstrução pelo cenário. Magia inclinada/vertical também detecta entrada pelo topo/base dos alvos.
 - O teste de combate real comprova golpes das duas classes, IA perseguindo e causando derrota, HUD/contagem, pausa, preservação de HP entre andares e limpeza de projéteis, registros e mapas antigos.
-- World procedural, itens/cura, gatilho da saída e vitória por objetivo de gameplay continuam pendentes. O teste não substitui essas implementações.
-- Relatórios e evidências de entrega ficam locais em `docs/entrega-*/` e `docs/modules/img/entrega-*/`. Texturas usadas pelo jogo continuam em `public/textures/` e são versionadas.
+- World procedural, itens/cura e gatilho da saída já estão implementados e cobertos por testes. A vitória por objetivo de gameplay continua pendente e não é suprida pelo teste de integração.
+- Relatórios e evidências de entrega ficam locais em `docs/entrega-*/`, ignorados pelo Git. O antigo diretório `docs/modules/img/entrega-*/` não existe mais no repositório. Texturas usadas pelo jogo continuam em `public/textures/` e são versionadas.
 
 
 ## Texturas do cenário e entrega de mapeamento UV
 
-World aplica pedra ao piso, alvenaria a paredes/pilares e madeira aos caixotes,
-com três mapas de cor e três mapas de altura em `public/textures/world/`.
-`WorldTextureLibrary` compartilha recursos entre andares e libera no descarte;
-`worldUVs.ts` projeta UVs em escala proporcional à geometria. O mesmo `?uv-checker`
-inspeciona personagens e cenário. As três luzes e as duas câmeras foram mantidas.
+`DungeonWorld` aplica pedra ao piso e alvenaria às paredes; `FixedWorld` usa a mesma biblioteca no cenário de testes, incluindo madeira dos caixotes. Há três mapas de cor e três mapas de altura em `public/textures/world/`. O `DungeonWorld` possui a `WorldTextureLibrary` usada pela geometria procedural e a mantém entre andares. `worldUVs.ts` projeta UVs em escala proporcional à geometria. O mesmo `?uv-checker` inspeciona personagens e cenário. As três luzes e as duas câmeras foram mantidas.
 
 ```bash
 node scripts/textures/generate-world-textures.mjs

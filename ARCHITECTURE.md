@@ -1,10 +1,12 @@
 # Dungeon Crawler 3D — Arquitetura Técnica
 
-**Status:** decisões arquiteturais aprovadas para a primeira implementação (v1).  
-**Escopo:** jogo single-player em primeira pessoa, desenvolvido em equipe, com prazo aproximado de oito semanas.  
+**Status:** decisões arquiteturais aprovadas para a primeira implementação (v1); integração do ciclo jogável registrada nas seções 16 a 20.
+
+**Escopo:** jogo single-player em primeira pessoa, desenvolvido em equipe, com prazo aproximado de oito semanas.
+
 **Stack:** TypeScript, Three.js, Vite, HTML5 e CSS3.
 
-> Este documento descreve a arquitetura acordada, não afirma que ela já está implementada. Mudanças incompatíveis em contratos compartilhados devem ser discutidas com os responsáveis pelos módulos.
+> Este documento registra a arquitetura acordada e o estado da implementação. As seções 1 a 15 descrevem decisões e contratos-alvo; as seções 16 a 20 registram o que já está integrado. Mudanças incompatíveis em contratos compartilhados devem ser discutidas com os responsáveis pelos módulos.
 
 ## 1. Objetivo e princípios
 
@@ -218,7 +220,7 @@ export interface GameEvents {
   'entity:died': { entityId: string };
   'player:health-changed': { hp: number; maxHp: number };
   'game:state-changed': { state: GameState };
-  'game:floor-changed': { floor: number };
+  'game:floor-changed': { floor: number; seed: number | null };
 }
 ```
 
@@ -294,9 +296,13 @@ O jogador pode preservar classe, HP, recursos e equipamentos conforme regras de 
 ```text
 src/
 ├── core/
-│   ├── Game.ts
+│   ├── game.ts
+│   ├── GameSession.ts
+│   ├── GameModules.ts
 │   ├── GameLoop.ts
 │   ├── GameState.ts
+│   ├── CameraViews.ts
+│   ├── seeds.ts
 │   ├── InputManager.ts
 │   └── EventBus.ts
 ├── contracts/
@@ -465,7 +471,7 @@ Cada tarefa distribuída deve registrar resultado observável, responsável, dep
 
 Com a composição fechada, o Core valida o ciclo de início/troca/reinício e mantém a verificação do ciclo jogável com implementações reais. Verificar especialmente referências ao mapa atual, registros do Combat após cada spawn, solicitações repetidas de transição, liberação dos recursos do andar anterior e sincronização da HUD.
 
-Os testes de infraestrutura, combate, navegação e IA são complementados pelo teste de navegador com sistemas reais descrito na seção 19. Ainda não comprovam geração procedural, coleta nem vitória por objetivo de gameplay. Cada novo módulo deve entregar suas verificações e um caminho de teste manual; o ciclo completo permanece pendente dessas implementações.
+Os testes de infraestrutura, combate, navegação e IA são complementados pelo teste de navegador com sistemas reais descrito na seção 19. `world-generation`, `world-map`, `world-lifecycle`, `items` e `session` comprovam geração procedural determinística, colisões/spawn/saída, ciclo de vida, coleta e transição automática. A vitória por objetivo de gameplay ainda não é comprovada porque essa condição não existe. Cada novo módulo deve entregar suas verificações e um caminho de teste manual; o ciclo completo permanece pendente da condição de vitória.
 
 
 ## 19. Integração de Combat, Entities, Player e UI
@@ -484,24 +490,24 @@ Os testes de infraestrutura, combate, navegação e IA são complementados pelo 
 - As caixas dos sólidos são transformadas para seu espaço local, incluindo rotação dos caixotes. O raio expande cada eixo da caixa; há margem conservadora em quinas. Essa implementação assume sólidos estáticos com escala unitária e a origem do mapa definida na seção 4.
 - Melee verifica obstrução em uma altura comum aos corpos, além de alcance, arco e facção. Isso bloqueia golpes através de paredes; não simula o volume completo de uma espada animada.
 - Projéteis com trajetória inclinada ou vertical intersectam os intervalos horizontal e vertical dos cilindros. Entrada pelo topo/base também conta; a expansão dos cilindros é conservadora nas bordas.
-- World procedural deverá manter essas semânticas de consulta quando substituir a sala fixa. Mudanças dinâmicas de cenário exigirão reconstruir/atualizar os volumes e a navegação.
+- O World procedural mantém essas semânticas de consulta e substituiu a sala fixa na composição oficial. Mudanças dinâmicas de cenário exigirão reconstruir/atualizar os volumes e a navegação.
 
 ### 19.3 Verificação integrada
 
 - `tests/browser.html` mantém o teste de apresentação e injeção com Combat substituto.
 - `tests/combat-browser.html`/`combat-browser.mjs` usam a composição oficial com Player, CombatManager, EntitiesManager, World e UI reais. O relógio é injetado pelo FrameScheduler do GameLoop; não há substituição das regras de dano/IA. Pointer Lock é simulado para dispensar gesto humano.
 - O teste cobre espada e magia, perseguição, dano inimigo e derrota na inspeção, eventos de vida/morte, contagem nas telas finais, texturas carregadas por HTTP, pausa de IA/projéteis, mudança de mapa sem consultas ao anterior, rejeição de atacantes antigos, limpeza de projéteis no reinício/transição e descarte de recursos.
-- Troca de andar e vitória ainda são solicitadas pelo serviço do Core no teste, pois não existe gatilho de saída/objetivo final no gameplay. O resultado não deve ser apresentado como validação de geração procedural, itens ou progressão completa.
+- A troca de andar é exercitada com a saída real do World: o Core detecta a chegada e solicita a transição. A vitória ainda é solicitada pelo serviço do Core no teste, pois não existe objetivo final no gameplay. O resultado não deve ser apresentado como validação da condição de vitória, de geração procedural completa ou de progressão completa.
 - `npm run test:browser` executa as páginas de apresentação e combate, mais a verificação de texturas com e sem checker. `npm run typecheck`, `npm test` e `npm run build` continuam os demais critérios. Captura real do mouse requer teste manual.
-- Evidências e relatórios em `docs/entrega-*/` e `docs/modules/img/entrega-*/` permanecem locais e ignorados pelo Git; os arquivos de textura de runtime em `public/textures/` continuam versionados.
+- Evidências e relatórios em `docs/entrega-*/` permanecem locais e ignorados pelo Git; o antigo `docs/modules/img/entrega-*/` não existe mais. Os arquivos de textura de runtime em `public/textures/` continuam versionados.
 
 
 ## 20. Texturas de personagens e cenário
 
-- FixedWorld possui `WorldTextureLibrary`, com mapas de cor sRGB e mapas de altura lineares para piso, paredes/pilares e madeira dos caixotes. Os materiais PBR continuam reagindo às três fontes existentes, sem alterar seus parâmetros.
+- O `DungeonWorld` possui a `WorldTextureLibrary` usada pela geometria procedural, com mapas de cor sRGB e mapas de altura lineares para piso e paredes; o `FixedWorld` usa a mesma classe no cenário de testes, incluindo a madeira dos caixotes. Os materiais PBR continuam reagindo às três fontes existentes, sem alterar seus parâmetros.
 - `worldUVs.ts` usa projeção planar por normal, em repetições por unidade: piso e paredes 0,5; caixotes 1. Cada face recebe UVs proporcionais às dimensões da geometria. RepeatWrapping aceita coordenadas fora de [0, 1].
-- `?uv-checker` é lido uma vez na composição e passado a World e Entities. Ambos usam o padrão de inspeção e desativam relevo nesse modo.
-- As texturas são compartilhadas entre malhas e andares; materiais/geometrias saem no reset e texturas no dispose. World pode funcionar sem DOM nos testes com carregamento desativado/injetado.
+- `?uv-checker` é lido uma vez na composição, passado ao World (`DungeonWorld({ uvChecker })`) e ao Entities. Ambos usam o padrão de inspeção e desativam relevo nesse modo.
+- As texturas são compartilhadas entre malhas e andares; materiais/geometrias saem no reset e texturas no dispose do World. O `DungeonWorld` pode funcionar sem DOM nos testes com carregamento desativado/injetado.
 - Geradores determinísticos em `scripts/textures/` produzem os PNGs de runtime. O exportador de UVs inclui peças dos personagens e do cenário, além de JSON com os atributos de vértices; esses artefatos de relatório permanecem locais.
 - O relevo do zumbi e do slime foi reduzido para preservar a legibilidade sob iluminação próxima. A parametrização esférica mantém a convergência nos polos e a deformação intencional do slime.
 - `textures-browser.html` usa a composição real e tempo parado para inspeção e capturas reproduzíveis. O runner verifica carga HTTP normal e checker; `--texture-screenshots` exporta evidências locais. Não substitui o teste de gameplay com tempo avançando.

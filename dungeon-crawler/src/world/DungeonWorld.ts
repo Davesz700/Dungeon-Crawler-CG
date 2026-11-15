@@ -6,6 +6,9 @@ import { normalizeWorldConfig } from "./config.ts";
 import { DungeonMap } from "./DungeonMap.ts";
 import { buildDungeonGeometry, type BuiltLevel } from "./DungeonGeometry.ts";
 import { GeneticDungeonGenerator, type GenerationStats } from "./GeneticDungeonGenerator.ts";
+import { WorldTextureLibrary, type WorldTextureOptions } from "./WorldTextures.ts";
+
+export interface DungeonWorldOptions extends Partial<WorldConfig>, WorldTextureOptions {}
 
 function createRandomSeed(): number {
   const cryptoObject = globalThis.crypto;
@@ -21,6 +24,7 @@ function createRandomSeed(): number {
 export class DungeonWorld implements WorldModule, LightingControls {
   private readonly config: WorldConfig;
   private readonly generator: GeneticDungeonGenerator;
+  private readonly textures: WorldTextureLibrary;
   private readonly root = new Group();
   private readonly lighting: Record<LightId, boolean> = { hemisphere: true, directional: true, point: true };
   private readonly lights: Partial<Record<LightId, Light>> = {};
@@ -30,9 +34,11 @@ export class DungeonWorld implements WorldModule, LightingControls {
   private lastSeed: number | null = null;
   private initialized = false;
 
-  constructor(config: Partial<WorldConfig> = {}) {
+  constructor(options: DungeonWorldOptions = {}) {
+    const { uvChecker, load, ...config } = options;
     this.config = normalizeWorldConfig(config);
     this.generator = new GeneticDungeonGenerator(this.config);
+    this.textures = new WorldTextureLibrary({ uvChecker, load });
     this.root.name = "world";
   }
 
@@ -80,7 +86,7 @@ export class DungeonWorld implements WorldModule, LightingControls {
     if (!this.initialized) this.initialize();
     this.reset();
     const result = this.generator.generate(seed ?? createRandomSeed());
-    this.level = buildDungeonGeometry(result.layout, this.config.wallHeight);
+    this.level = buildDungeonGeometry(result.layout, this.config.wallHeight, this.textures);
     this.root.add(this.level.group);
     this.map = new DungeonMap(result.layout, this.config.wallHeight);
     this.stats = result.stats;
@@ -120,6 +126,7 @@ export class DungeonWorld implements WorldModule, LightingControls {
 
   dispose(): void {
     this.reset();
+    this.textures.dispose();
     this.root.removeFromParent();
   }
 }

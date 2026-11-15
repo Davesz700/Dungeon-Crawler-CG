@@ -472,8 +472,9 @@ raio são conservadoras nas quinas e bordas, conforme ARCHITECTURE §19.
 
 O teste `tests/combat-browser.html` usa Combat, Player, Entities e UI reais,
 complementando o teste de apresentação que injeta um substituto. A captura de
-Pointer Lock continua simulada. Evidências de entrega ficam locais; a remoção
-das imagens de `docs/modules/img/entrega-04/` do índice não apaga seus arquivos.
+Pointer Lock continua simulada. Evidências de entrega ficam locais em
+`docs/entrega-04/`; o antigo `docs/modules/img/entrega-04/` não existe mais no
+repositório.
 
 
 Verificação desta revisão: `npm run typecheck`, `npm test` (61 testes),

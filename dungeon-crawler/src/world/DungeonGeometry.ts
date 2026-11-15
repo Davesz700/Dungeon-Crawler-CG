@@ -3,7 +3,8 @@ import {
 } from "three";
 import type { BufferGeometry, Material } from "three";
 import type { DungeonLayout } from "./decodeGenome.ts";
-import { loadTexture } from "../shared/loadTexture.ts";
+import { applyPlanarWorldUVs } from "./worldUVs.ts";
+import type { WorldTextureLibrary } from "./WorldTextures.ts";
 
 export interface BuiltLevel {
   readonly group: Group;
@@ -12,16 +13,21 @@ export interface BuiltLevel {
 
 
 /** Constrói a geometria do andar. Não conhece renderer, loop nem câmera. */
-export function buildDungeonGeometry(layout: DungeonLayout, wallHeight: number): BuiltLevel {
+export function buildDungeonGeometry(
+  layout: DungeonLayout,
+  wallHeight: number,
+  textures: WorldTextureLibrary,
+): BuiltLevel {
   const group = new Group();
   group.name = "dungeon-level";
-  const floorTexture = loadTexture("scenery/dungeon-floor.jpg", layout.width, layout.height);
   const totalWidth = layout.width * layout.cellSize;
   const totalHeight = layout.height * layout.cellSize;
 
-  const floorGeometry = new PlaneGeometry(totalWidth, totalHeight);
+  const floorGeometry = applyPlanarWorldUVs(new PlaneGeometry(totalWidth, totalHeight), 0.5);
   const floorMaterial = new MeshStandardMaterial({
-    map:floorTexture,
+    map: textures.color("floor"),
+    bumpMap: textures.height("floor"),
+    bumpScale: 0.06,
     roughness: 0.95,
     metalness: 0.05,
   });
@@ -39,14 +45,16 @@ export function buildDungeonGeometry(layout: DungeonLayout, wallHeight: number):
     }
   }
 
-  const wallTexture = loadTexture("scenery/dungeon-wall.jpeg", wallHeight, wallHeight);
-
   if (wallPositions.length > 0) {
-    const wallGeometry = new BoxGeometry(layout.cellSize, wallHeight, layout.cellSize);
+    const wallGeometry = applyPlanarWorldUVs(
+      new BoxGeometry(layout.cellSize, wallHeight, layout.cellSize),
+      0.5,
+    );
     const wallMaterial = new MeshStandardMaterial({
-      map: wallTexture,
-       color: new Color("#cde1ff"),
-      roughness: 0.88,
+      map: textures.color("wall"),
+      bumpMap: textures.height("wall"),
+      bumpScale: 0.09,
+      roughness: 0.95,
       metalness: 0.04,
     });
     const walls = new InstancedMesh(wallGeometry, wallMaterial, wallPositions.length);

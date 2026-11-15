@@ -12,8 +12,9 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BoxGeometry, CylinderGeometry, SphereGeometry } from "three";
+import { BoxGeometry, CylinderGeometry, PlaneGeometry, SphereGeometry } from "three";
 import { applyWorldUVs } from "../../src/entities/models/uvMapping.ts";
+import { applyPlanarWorldUVs } from "../../src/world/worldUVs.ts";
 import { encodePng } from "./png.mjs";
 
 const PANEL = 360;
@@ -26,6 +27,9 @@ const PIECES = [
   { name: "zumbi-coxa-box", repeats: 3, make: () => new BoxGeometry(0.22, 0.45, 0.24) },
   { name: "zumbi-braco-cylinder", repeats: 2, make: () => new CylinderGeometry(0.065, 0.06, 0.32, 10) },
   { name: "slime-corpo-sphere", repeats: 1.5, make: () => new SphereGeometry(0.45, 32, 24) },
+  { name: "cenario-piso-plane", repeats: 0.5, make: () => new PlaneGeometry(20, 20), world: true },
+  { name: "cenario-parede-box", repeats: 0.5, make: () => new BoxGeometry(2, 2.5, 2), world: true },
+  { name: "cenario-caixote-box", repeats: 1, make: () => new BoxGeometry(1.6, 0.9, 1.6), world: true },
 ];
 
 function canvas(width, height) {
@@ -84,12 +88,24 @@ function drawPanel(draw, offsetX, geometry) {
 }
 
 await mkdir(out, { recursive: true });
+const coordinates = {};
 for (const piece of PIECES) {
   const width = PANEL * 2;
   const draw = canvas(width, PANEL);
   drawPanel(draw, 0, piece.make());
-  drawPanel(draw, PANEL, applyWorldUVs(piece.make(), piece.repeats));
+  const mapped = (piece.world ? applyPlanarWorldUVs : applyWorldUVs)(piece.make(), piece.repeats);
+  drawPanel(draw, PANEL, mapped);
+  const position = mapped.getAttribute("position");
+  const uv = mapped.getAttribute("uv");
+  coordinates[piece.name] = {
+    repeatsPerUnit: piece.repeats,
+    vertices: Array.from({ length: uv.count }, (_, i) => ({
+      position: [position.getX(i), position.getY(i), position.getZ(i)],
+      uv: [uv.getX(i), uv.getY(i)],
+    })),
+  };
   for (let y = 0; y < PANEL; y++) draw.line(PANEL, y, PANEL, y, [0, 0, 0]);
   await writeFile(resolve(out, `${piece.name}.png`), encodePng(width, PANEL, draw.pixels));
   console.log(`${piece.name}.png`);
 }
+await writeFile(resolve(out, "coordenadas-uv.json"), JSON.stringify(coordinates, null, 2));

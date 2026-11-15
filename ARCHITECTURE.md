@@ -492,5 +492,16 @@ Os testes de infraestrutura, combate, navegação e IA são complementados pelo 
 - `tests/combat-browser.html`/`combat-browser.mjs` usam a composição oficial com Player, CombatManager, EntitiesManager, World e UI reais. O relógio é injetado pelo FrameScheduler do GameLoop; não há substituição das regras de dano/IA. Pointer Lock é simulado para dispensar gesto humano.
 - O teste cobre espada e magia, perseguição, dano inimigo e derrota na inspeção, eventos de vida/morte, contagem nas telas finais, texturas carregadas por HTTP, pausa de IA/projéteis, mudança de mapa sem consultas ao anterior, rejeição de atacantes antigos, limpeza de projéteis no reinício/transição e descarte de recursos.
 - Troca de andar e vitória ainda são solicitadas pelo serviço do Core no teste, pois não existe gatilho de saída/objetivo final no gameplay. O resultado não deve ser apresentado como validação de geração procedural, itens ou progressão completa.
-- `npm run test:browser` executa as duas páginas. `npm run typecheck`, `npm test` e `npm run build` continuam os demais critérios. Captura real do mouse requer teste manual.
+- `npm run test:browser` executa as páginas de apresentação e combate, mais a verificação de texturas com e sem checker. `npm run typecheck`, `npm test` e `npm run build` continuam os demais critérios. Captura real do mouse requer teste manual.
 - Evidências e relatórios em `docs/entrega-*/` e `docs/modules/img/entrega-*/` permanecem locais e ignorados pelo Git; os arquivos de textura de runtime em `public/textures/` continuam versionados.
+
+
+## 20. Texturas de personagens e cenário
+
+- FixedWorld possui `WorldTextureLibrary`, com mapas de cor sRGB e mapas de altura lineares para piso, paredes/pilares e madeira dos caixotes. Os materiais PBR continuam reagindo às três fontes existentes, sem alterar seus parâmetros.
+- `worldUVs.ts` usa projeção planar por normal, em repetições por unidade: piso e paredes 0,5; caixotes 1. Cada face recebe UVs proporcionais às dimensões da geometria. RepeatWrapping aceita coordenadas fora de [0, 1].
+- `?uv-checker` é lido uma vez na composição e passado a World e Entities. Ambos usam o padrão de inspeção e desativam relevo nesse modo.
+- As texturas são compartilhadas entre malhas e andares; materiais/geometrias saem no reset e texturas no dispose. World pode funcionar sem DOM nos testes com carregamento desativado/injetado.
+- Geradores determinísticos em `scripts/textures/` produzem os PNGs de runtime. O exportador de UVs inclui peças dos personagens e do cenário, além de JSON com os atributos de vértices; esses artefatos de relatório permanecem locais.
+- O relevo do zumbi e do slime foi reduzido para preservar a legibilidade sob iluminação próxima. A parametrização esférica mantém a convergência nos polos e a deformação intencional do slime.
+- `textures-browser.html` usa a composição real e tempo parado para inspeção e capturas reproduzíveis. O runner verifica carga HTTP normal e checker; `--texture-screenshots` exporta evidências locais. Não substitui o teste de gameplay com tempo avançando.

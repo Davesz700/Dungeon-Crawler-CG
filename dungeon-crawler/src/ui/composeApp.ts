@@ -22,7 +22,8 @@ export function composeApp(uiHost: HTMLElement, options: AppIntegrationOptions =
     scene.background = new Color("#131e26");
     camera.position.set(20, 12, 23);
     camera.lookAt(10, 0, 10);
-    const world = new FixedWorld();
+    const uvChecker = new URLSearchParams(window.location.search).has("uv-checker");
+    const world = new FixedWorld({ uvChecker });
     const collision: WorldCollision = {
       canOccupy: (position, radius) => world.getMap().canOccupy(position, radius),
     };
@@ -45,7 +46,7 @@ export function composeApp(uiHost: HTMLElement, options: AppIntegrationOptions =
       // `?uv-checker` na URL troca as texturas dos inimigos pelo padrão de inspeção UV.
       enemies: new EntitiesManager(scene, events, {
         counts: { zombies: 1, slimes: 1 }, target: player, combat,
-        uvChecker: new URLSearchParams(window.location.search).has("uv-checker"),
+        uvChecker,
       }),
       progression: {
         getCurrentFloor: () => floor,

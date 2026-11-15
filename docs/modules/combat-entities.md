@@ -171,11 +171,11 @@ src/entities/models/
 
   | Peça | Textura | Repetições/u | Tinta | Relevo |
   |---|---|---|---|---|
-  | Pele | skin | 2 | `#ffffff` | 1,5 |
-  | Pele escura (mãos, pés, mandíbula) | skin | 2 | `#a9b49a` | 1,5 |
-  | Camisa | cloth | 3 | `#647896` | 1 |
-  | Calça | cloth | 3 | `#58483a` | 1 |
-  | Corpo do slime (`MeshPhysicalMaterial` translúcido com clearcoat) | gel | 1,5 | `#d4f5d8` | 2 |
+  | Pele | skin | 2 | `#ffffff` | 0,025 |
+  | Pele escura (mãos, pés, mandíbula) | skin | 2 | `#a9b49a` | 0,025 |
+  | Camisa | cloth | 3 | `#647896` | 0,012 |
+  | Calça | cloth | 3 | `#58483a` | 0,012 |
+  | Corpo do slime (`MeshPhysicalMaterial` translúcido com clearcoat) | gel | 1,5 | `#d4f5d8` | 0,025 |
 
   Olhos, ferida, cabelo, boca e núcleo permanecem sem textura (cor e emissivo).
 - **Iluminação:** todos os materiais texturizados seguem PBR (`MeshStandardMaterial`/`MeshPhysicalMaterial`), então reagem às três luzes da entrega anterior. O relevo (`bumpMap` da própria imagem) evidencia a direção da luz. Os olhos emissivos continuam visíveis com as luzes apagadas.
@@ -479,3 +479,10 @@ das imagens de `docs/modules/img/entrega-04/` do índice não apaga seus arquivo
 Verificação desta revisão: `npm run typecheck`, `npm test` (61 testes),
 `npm run build` e as duas páginas de `npm run test:browser` aprovados. O build
 mantém os avisos de diretivas do MUI e tamanho do bundle.
+
+
+Na finalização da entrega de texturas, World recebeu mapas de pedra e madeira
+com UVs proporcionais; o mesmo modo checker inspeciona personagens e cenário.
+O relevo dos personagens foi reduzido para melhorar a leitura sob as luzes.
+`tests/textures-browser.html` oferece capturas controladas e verificação HTTP;
+`--texture-screenshots` exporta as evidências locais para o relatório.

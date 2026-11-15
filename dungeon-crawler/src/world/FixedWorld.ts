@@ -5,6 +5,8 @@ import {
 } from "three";
 import type { WorldHit, WorldMap, WorldModule } from "../contracts/world";
 import type { LightId, LightingControls, LightingState } from "../contracts/presentation";
+import { WorldTextureLibrary, type WorldTextureOptions } from "./WorldTextures.ts";
+import { applyPlanarWorldUVs } from "./worldUVs.ts";
 
 const CELL_SIZE = 2;
 const WALL_HEIGHT = 2.5;
@@ -36,6 +38,11 @@ export class FixedWorld implements WorldModule, LightingControls {
   private map: WorldMap | null = null;
   private lighting: Record<LightId, boolean> = { hemisphere: true, directional: true, point: true };
   private lights: Partial<Record<LightId, Light>> = {};
+  private readonly textures: WorldTextureLibrary;
+
+  constructor(options: WorldTextureOptions = {}) {
+    this.textures = new WorldTextureLibrary(options);
+  }
 
   getLightingState(): LightingState { return { ...this.lighting }; }
 
@@ -58,22 +65,24 @@ export class FixedWorld implements WorldModule, LightingControls {
     const size = LAYOUT.length;
     const extent = size * CELL_SIZE;
     const floor = new Mesh(
-      new PlaneGeometry(extent, extent),
-      new MeshStandardMaterial({ color: new Color("#34433c"), roughness: 0.9 }),
+      applyPlanarWorldUVs(new PlaneGeometry(extent, extent), 0.5),
+      new MeshStandardMaterial({ map: this.textures.color("floor"), bumpMap: this.textures.height("floor"), bumpScale: 0.06, roughness: 0.95 }),
     );
+    floor.name = "dungeon-floor";
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(extent / 2, 0, extent / 2);
 
     // Uma geometria/material por tipo, compartilhados entre as células.
-    const wallGeometry = new BoxGeometry(CELL_SIZE, WALL_HEIGHT, CELL_SIZE);
-    const wallMaterial = new MeshStandardMaterial({ color: new Color("#5b5f66"), roughness: 0.95 });
-    const crateGeometry = new BoxGeometry(CELL_SIZE * 0.8, 0.9, CELL_SIZE * 0.8);
-    const crateMaterial = new MeshStandardMaterial({ color: new Color("#8a6236"), roughness: 0.8 });
+    const wallGeometry = applyPlanarWorldUVs(new BoxGeometry(CELL_SIZE, WALL_HEIGHT, CELL_SIZE), 0.5);
+    const wallMaterial = new MeshStandardMaterial({ map: this.textures.color("wall"), bumpMap: this.textures.height("wall"), bumpScale: 0.09, roughness: 0.95 });
+    const crateGeometry = applyPlanarWorldUVs(new BoxGeometry(CELL_SIZE * 0.8, 0.9, CELL_SIZE * 0.8), 1);
+    const crateMaterial = new MeshStandardMaterial({ map: this.textures.color("wood"), bumpMap: this.textures.height("wood"), bumpScale: 0.035, roughness: 0.85 });
     const blocks: Mesh[] = [];
     LAYOUT.forEach((row, z) => [...row].forEach((cell, x) => {
       const center = (index: number) => (index + 0.5) * CELL_SIZE;
       if (cell === "#") {
         const wall = new Mesh(wallGeometry, wallMaterial);
+        wall.name = `wall-${x}-${z}`;
         wall.position.set(center(x), WALL_HEIGHT / 2, center(z));
         blocks.push(wall);
       } else if (cell === "o") {
@@ -198,6 +207,7 @@ export class FixedWorld implements WorldModule, LightingControls {
 
   dispose(): void {
     this.reset();
+    this.textures.dispose();
     this.root.removeFromParent();
   }
 }

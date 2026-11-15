@@ -34,13 +34,13 @@ function pivot(x: number, y: number, z: number, ...children: Object3D[]): Group 
  */
 export function createZombieModel(textures?: EnemyTextures): EnemyModel {
   const skin = withTexture(new MeshStandardMaterial({ color: "#7d9a5c", roughness: 0.85 }), textures, "zombieSkin",
-    { tint: "#ffffff", repeatsPerUnit: 2, bumpScale: 1.5 });
+    { tint: "#ffffff", repeatsPerUnit: 2, bumpScale: 0.025 });
   const darkSkin = withTexture(new MeshStandardMaterial({ color: "#5d7a45", roughness: 0.9 }), textures, "zombieSkin",
-    { tint: "#a9b49a", repeatsPerUnit: 2, bumpScale: 1.5 });
+    { tint: "#a9b49a", repeatsPerUnit: 2, bumpScale: 0.025 });
   const shirt = withTexture(new MeshStandardMaterial({ color: "#4d5c70", roughness: 0.95 }), textures, "zombieCloth",
-    { tint: "#647896", repeatsPerUnit: 3, bumpScale: 1 });
+    { tint: "#647896", repeatsPerUnit: 3, bumpScale: 0.012 });
   const pants = withTexture(new MeshStandardMaterial({ color: "#3d3327", roughness: 1 }), textures, "zombieCloth",
-    { tint: "#58483a", repeatsPerUnit: 3, bumpScale: 1 });
+    { tint: "#58483a", repeatsPerUnit: 3, bumpScale: 0.012 });
   const wound = new MeshStandardMaterial({ color: "#5c1515", roughness: 0.6 });
   const hair = new MeshStandardMaterial({ color: "#1f1c18", roughness: 1 });
   const eye = new MeshStandardMaterial({ color: "#e6ff6a", emissive: "#c8ff3a", emissiveIntensity: 1.2 });

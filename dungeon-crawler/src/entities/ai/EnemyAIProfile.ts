@@ -22,6 +22,10 @@ export interface EnemyAIProfile {
   readonly windup: number;
   /** Intervalo mínimo entre golpes, controlado pelo próprio inimigo. */
   readonly cooldown: number;
+  /** Atordoamento ao levar dano: cancela a preparação, sem andar nem atacar. */
+  readonly staggerDuration: number;
+  /** Distância do empurrão ao levar dano, para longe do Player. */
+  readonly knockback: number;
 }
 
 /** Pose pedida pela IA a cada frame; o Enemy suaviza as transições antes de aplicar ao modelo. */

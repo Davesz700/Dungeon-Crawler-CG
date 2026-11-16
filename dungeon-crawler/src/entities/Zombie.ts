@@ -1,4 +1,5 @@
 import type { EnemyAIProfile } from "./ai/EnemyAIProfile.ts";
+import { scaledMaxHp, scaledProfile } from "./ai/difficulty.ts";
 import { Enemy } from "./Enemy.ts";
 import type { EnemyTextures } from "./models/EnemyTextures.ts";
 import { createZombieModel, ZOMBIE_HEIGHT } from "./models/createZombieModel.ts";
@@ -18,11 +19,16 @@ export const ZOMBIE_AI: EnemyAIProfile = {
   damage: 10,
   windup: 0.45,
   cooldown: 1.2,
+  staggerDuration: 0.3,
+  knockback: 0.5,
 };
 
 /** Inimigo lento e resistente. Valores provisórios até o balanceamento (ARCHITECTURE §14). */
 export class Zombie extends Enemy {
-  constructor(id: string, textures?: EnemyTextures) {
-    super(id, { maxHp: 60, collider: ZOMBIE_COLLIDER, ai: ZOMBIE_AI }, createZombieModel(textures));
+  /** `floor` escala HP, dano, velocidade e percepção (andar 1 = valores base). */
+  constructor(id: string, textures?: EnemyTextures, floor = 1) {
+    super(id, {
+      maxHp: scaledMaxHp(60, floor), collider: ZOMBIE_COLLIDER, ai: scaledProfile(ZOMBIE_AI, floor),
+    }, createZombieModel(textures));
   }
 }

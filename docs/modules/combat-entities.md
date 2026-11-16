@@ -161,6 +161,44 @@ Testes: `tests/enemy-animation.test.mjs` (8 casos), um por bug, mais o surgiment
 - A3: zumbi deitado e afundado; slime a menos de 0,06 u do chão.
 - A6: recuo visível que volta em menos de 0,4 s.
 
+### Etapa 4 — Regras e reações de combate
+
+Dão consequência às ações do Player ("atacar", "desviar") e às interações entre personagens.
+
+**Atordoamento e empurrão** (`EnemyBrain.onDamaged`/`updateStagger`):
+- Todo golpe recebido atordoa o inimigo por `staggerDuration`: ele não anda nem ataca.
+- **Uma preparação ainda não desferida é cancelada:** acertar o inimigo durante o aviso interrompe o ataque dele. O golpe já desferido não é desfeito.
+- O empurrão leva o inimigo `knockback` u para longe do Player, na primeira metade do atordoamento, deslizando nas paredes com `canOccupy` e parando ao encostar.
+- Valores: zumbi 0,3 s / 0,5 u; slime 0,45 s / 1 u (o slime é mais leve).
+
+**Separação entre inimigos** (`EntitiesManager.separateEnemies`):
+- Pares de inimigos vivos sobrepostos são afastados metade da invasão para cada lado, com folga de 0,1 u, só onde `canOccupy` permite.
+- Mortos não participam. O Player continua livre para atravessar inimigos (ARCHITECTURE §4).
+
+**Alerta em grupo** (`EnemyBrain.consumeAlert`/`alert` + `EntitiesManager.propagateAlerts`):
+- Um inimigo que acorda sozinho (viu o Player ou levou dano) acorda os vizinhos parados a até 7 u **que ele enxerga** (sweep do World).
+- Quem foi acordado por alerta não repassa, então não há cascata pelo andar.
+
+**Dificuldade por andar** (`src/entities/ai/difficulty.ts`):
+- **Andar 1 usa exatamente os valores base** (o teste de combate real depende disso).
+- A cada andar seguinte, cresce linearmente até um teto:
+
+| Atributo | Por andar | Teto |
+|---|---|---|
+| HP | +15% | ×2,5 |
+| Dano | +10% | ×2 |
+| Velocidade | +4% | ×1,3 |
+| Percepção e desistência | +5% | ×1,4 |
+
+- `Zombie`/`Slime` recebem o andar no construtor; o `EntitiesManager` repassa o andar atual, inclusive para reforços.
+
+Testes: `tests/combat-rules.test.mjs` (5 casos):
+- Golpe na preparação cancela o ataque e atordoa.
+- Empurrão para longe, com a distância do perfil e sem entrar na parede.
+- Separação entre vivos, morto ignorado.
+- Alerta com raio, linha de visão e sem cascata.
+- Escala por andar: andar 1 idêntico, tetos e construtores.
+
 ## Entrega 04 — Combat, IA dos inimigos e texturas
 
 **Branch:** `feat/entrega-04-enemy-ai-textures`. Foco pedido pelo PO: IA dos inimigos. A parte de texturas desta entrega que cabe ao módulo é a dos personagens inimigos. Texturas de cenário pertencem a World.

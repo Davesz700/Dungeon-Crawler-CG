@@ -1,4 +1,5 @@
 import type { EnemyAIProfile } from "./ai/EnemyAIProfile.ts";
+import { scaledMaxHp, scaledProfile } from "./ai/difficulty.ts";
 import { Enemy } from "./Enemy.ts";
 import type { EnemyTextures } from "./models/EnemyTextures.ts";
 import { createSlimeModel } from "./models/createSlimeModel.ts";
@@ -18,11 +19,16 @@ export const SLIME_AI: EnemyAIProfile = {
   damage: 6,
   windup: 0.35,
   cooldown: 1,
+  staggerDuration: 0.45,
+  knockback: 1,
 };
 
 /** Inimigo fraco e baixo. Valores provisórios até o balanceamento (ARCHITECTURE §14). */
 export class Slime extends Enemy {
-  constructor(id: string, textures?: EnemyTextures) {
-    super(id, { maxHp: 30, collider: SLIME_COLLIDER, ai: SLIME_AI }, createSlimeModel(textures));
+  /** `floor` escala HP, dano, velocidade e percepção (andar 1 = valores base). */
+  constructor(id: string, textures?: EnemyTextures, floor = 1) {
+    super(id, {
+      maxHp: scaledMaxHp(30, floor), collider: SLIME_COLLIDER, ai: scaledProfile(SLIME_AI, floor),
+    }, createSlimeModel(textures));
   }
 }

@@ -81,6 +81,11 @@ export class EnemyBrain {
   private pathIndex = 0;
   private gait = 0;
   private readonly pose = { gait: 0, windup: 0, strike: 0 };
+  private staggerLeft = 0;
+  private knockLeft = 0;
+  private knockX = 0;
+  private knockZ = 0;
+  private alertSignal = false;
   private readonly scratch = new Vector3();
   private readonly probe = new Vector3();
 
@@ -94,6 +99,26 @@ export class EnemyBrain {
 
   get state(): EnemyAIState {
     return this.current;
+  }
+
+  /** Atordoado por um golpe recebido: não anda nem ataca. */
+  get staggered(): boolean {
+    return this.staggerLeft > 0;
+  }
+
+  /**
+   * true uma única vez depois que este inimigo acordou sozinho (viu o Player ou levou dano).
+   * O gerenciador usa o sinal para alertar vizinhos; inimigos acordados por alerta não propagam.
+   */
+  consumeAlert(): boolean {
+    const signal = this.alertSignal;
+    this.alertSignal = false;
+    return signal;
+  }
+
+  /** Alerta de um vizinho: acorda e persegue, sem repassar o alerta. */
+  alert(): void {
+    if (this.body.isAlive && this.current === "idle") this.enter("chase");
   }
 
   /** Waypoints restantes (cópias), para depuração e testes. */
@@ -117,21 +142,27 @@ export class EnemyBrain {
     this.sinceRepath += deltaTime;
     const damaged = body.hp < this.lastHp;
     this.lastHp = body.hp;
-
     const target = context.target;
+    if (damaged) this.onDamaged(target);
+
     let moving = false;
     if (!target || !target.alive) {
       if (this.current !== "idle") this.enter("idle");
     } else {
       const distance = this.horizontalDistance(target.position);
       if (this.current === "idle") {
-        if (damaged || this.perceives(target, distance, context.map)) this.enter("chase");
+        if (damaged || this.perceives(target, distance, context.map)) {
+          this.enter("chase");
+          this.alertSignal = true;
+        }
       } else if (distance > body.ai.loseRadius) {
         this.enter("idle");
       }
-      if (this.current === "attack") this.updateAttack(deltaTime, target, context.combat);
+      if (this.staggerLeft > 0) this.updateStagger(deltaTime, context.map);
+      else if (this.current === "attack") this.updateAttack(deltaTime, target, context.combat);
       else if (this.current === "chase") moving = this.updateChase(deltaTime, target, distance, context);
     }
+    if (this.staggerLeft > 0 && (!target || !target.alive)) this.updateStagger(deltaTime, context.map);
 
     // Passada suavizada: evita trocas bruscas de pose entre parar e andar.
     const goal = moving ? 1 : 0;
@@ -141,6 +172,53 @@ export class EnemyBrain {
     this.pose.windup = attacking && !this.struck ? Math.min(1, this.attackTime / Math.max(body.ai.windup, 1e-3)) : 0;
     this.pose.strike = attacking && this.struck ? 1 : 0;
     body.setPose(this.pose);
+  }
+
+  /**
+   * Golpe recebido: atordoa, cancela uma preparação ainda não desferida (o golpe do
+   * Player interrompe o ataque) e empurra para longe do Player.
+   */
+  private onDamaged(target: AITargetSnapshot | null): void {
+    const ai = this.body.ai;
+    if (ai.staggerDuration <= 0) return;
+    this.staggerLeft = ai.staggerDuration;
+    if (this.current === "attack" && !this.struck) this.enter("chase");
+    const position = this.body.worldPosition;
+    let dx = target ? position.x - target.position.x : -Math.sin(this.body.heading);
+    let dz = target ? position.z - target.position.z : -Math.cos(this.body.heading);
+    const length = Math.hypot(dx, dz);
+    if (length < 1e-6) {
+      dx = -Math.sin(this.body.heading);
+      dz = -Math.cos(this.body.heading);
+    } else {
+      dx /= length;
+      dz /= length;
+    }
+    this.knockX = dx;
+    this.knockZ = dz;
+    this.knockLeft = ai.knockback;
+  }
+
+  /** Empurrão concentrado na primeira metade do atordoamento, deslizando nas paredes. */
+  private updateStagger(deltaTime: number, map: WorldMap): void {
+    const ai = this.body.ai;
+    this.staggerLeft = Math.max(0, this.staggerLeft - deltaTime);
+    if (this.knockLeft <= 0) return;
+    const speed = ai.knockback / Math.max(1e-3, ai.staggerDuration * 0.5);
+    const step = Math.min(this.knockLeft, speed * deltaTime);
+    this.knockLeft -= step;
+    const position = this.body.worldPosition;
+    const radius = this.body.collider.radius;
+    const probe = this.probe;
+    if (map.canOccupy(probe.set(position.x + this.knockX * step, position.y, position.z + this.knockZ * step), radius)) {
+      position.copy(probe);
+    } else if (map.canOccupy(probe.set(position.x + this.knockX * step, position.y, position.z), radius)) {
+      position.copy(probe);
+    } else if (map.canOccupy(probe.set(position.x, position.y, position.z + this.knockZ * step), radius)) {
+      position.copy(probe);
+    } else {
+      this.knockLeft = 0; // encostado na parede: o empurrão para
+    }
   }
 
   private enter(state: EnemyAIState): void {

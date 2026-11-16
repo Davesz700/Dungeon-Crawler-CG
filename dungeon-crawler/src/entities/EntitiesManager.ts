@@ -58,6 +58,10 @@ interface Slot {
 }
 
 const DEBUG_DAMAGE = 20;
+/** Raio do alerta: quem vê o Player acorda vizinhos a até esta distância (com linha de visão). */
+const ALERT_RADIUS = 7;
+/** Folga entre colisores de inimigos vizinhos. */
+const SEPARATION_GAP = 0.1;
 const COLLIDERS: Readonly<Record<EnemyKind, { radius: number }>> = { zombie: ZOMBIE_COLLIDER, slime: SLIME_COLLIDER };
 
 /**
@@ -167,9 +171,15 @@ export class EntitiesManager implements EntitiesModule {
       for (const { enemy } of this.slots) enemy.takeDamage(DEBUG_DAMAGE);
     }
     const context = this.createContext();
-    for (const { enemy, brain } of this.slots) {
-      // Reforço surgindo do chão ainda não percebe nem ataca.
-      if (context && !enemy.isEmerging) brain.update(deltaTime, context);
+    if (context) {
+      for (const { enemy, brain } of this.slots) {
+        // Reforço surgindo do chão ainda não percebe nem ataca.
+        if (!enemy.isEmerging) brain.update(deltaTime, context);
+      }
+      this.propagateAlerts(context.map);
+      this.separateEnemies(context.map);
+    }
+    for (const { enemy } of this.slots) {
       enemy.update(deltaTime);
       // entity:died é emitido uma única vez por inimigo; o morto sai do Combat.
       if (!enemy.isAlive && !this.reportedDeaths.has(enemy.id)) {
@@ -220,6 +230,62 @@ export class EntitiesManager implements EntitiesModule {
     return { map: this.map, pathfinder: this.pathfinder, combat: this.combat, target };
   }
 
+  /**
+   * Alerta em grupo: um inimigo que acordou sozinho acorda os vizinhos parados que
+   * consegue ver dentro de ALERT_RADIUS. Os acordados por alerta não repassam (sem cascata pelo andar).
+   */
+  private propagateAlerts(map: WorldMap): void {
+    for (const source of this.slots) {
+      if (!source.brain.consumeAlert() || !source.enemy.isAlive) continue;
+      const from = source.enemy.worldPosition;
+      for (const other of this.slots) {
+        if (other === source || !other.enemy.isAlive || other.enemy.isEmerging || other.brain.state !== "idle") continue;
+        const to = other.enemy.worldPosition;
+        if (Math.hypot(to.x - from.x, to.z - from.z) > ALERT_RADIUS) continue;
+        const eye = from.clone().setY(from.y + 0.5);
+        if (map.sweepSphere(eye, to.clone().setY(to.y + 0.5), 0.05) !== null) continue;
+        other.brain.alert();
+      }
+    }
+  }
+
+  /**
+   * Inimigos vivos não se sobrepõem: cada par sobreposto é afastado metade da invasão para
+   * cada lado, só onde `canOccupy` permite. O Player continua livre (ARCHITECTURE §4).
+   */
+  private separateEnemies(map: WorldMap): void {
+    const alive = this.slots.filter(({ enemy }) => enemy.isAlive).map(({ enemy }) => enemy);
+    for (let i = 0; i < alive.length; i++) {
+      for (let j = i + 1; j < alive.length; j++) {
+        const a = alive[i].worldPosition;
+        const b = alive[j].worldPosition;
+        const minimum = alive[i].collider.radius + alive[j].collider.radius + SEPARATION_GAP;
+        let dx = b.x - a.x;
+        let dz = b.z - a.z;
+        let distance = Math.hypot(dx, dz);
+        if (distance >= minimum) continue;
+        if (distance < 1e-6) {
+          // Exatamente sobrepostos: direção fixa por par, determinística.
+          const angle = (i * 2.399 + j) % (Math.PI * 2);
+          dx = Math.cos(angle);
+          dz = Math.sin(angle);
+          distance = 1;
+        }
+        const push = (minimum - Math.hypot(b.x - a.x, b.z - a.z)) / 2;
+        const nx = dx / distance;
+        const nz = dz / distance;
+        this.tryShift(alive[i], -nx * push, -nz * push, map);
+        this.tryShift(alive[j], nx * push, nz * push, map);
+      }
+    }
+  }
+
+  private tryShift(enemy: Enemy, dx: number, dz: number, map: WorldMap): void {
+    const p = enemy.worldPosition;
+    const next = p.clone().set(p.x + dx, p.y, p.z + dz);
+    if (map.canOccupy(next, enemy.collider.radius)) p.copy(next);
+  }
+
   /** Reforço: só com alvo vivo, dentro das cotas e com célula escondida do Player. */
   private updateReinforcements(deltaTime: number, playerPosition: Vector3): void {
     const director = this.director;
@@ -252,7 +318,7 @@ export class EntitiesManager implements EntitiesModule {
 
   private createEnemy(kind: EnemyKind): Enemy {
     return kind === "zombie"
-      ? new Zombie(`zombie-${this.nextId++}`, this.textures)
-      : new Slime(`slime-${this.nextId++}`, this.textures);
+      ? new Zombie(`zombie-${this.nextId++}`, this.textures, this.floor)
+      : new Slime(`slime-${this.nextId++}`, this.textures, this.floor);
   }
 }

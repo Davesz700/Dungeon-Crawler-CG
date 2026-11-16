@@ -90,6 +90,48 @@ Testes: `tests/enemy-spawn.test.mjs` (6 casos):
 - **40 seeds do mapa procedural**, validando posição livre, distância por caminho, sala inicial, saída e separação, com no máximo 10% em corredores.
 - Determinismo.
 
+### Etapa 2 — Reforços durante a partida (`src/entities/spawn/Reinforcements.ts`)
+
+Inimigos que surgem enquanto o Player explora o andar, criando pressão sem nascer à vista.
+
+**Regras** (`DEFAULT_REINFORCEMENT_RULES`, ajustáveis por `EntitiesManagerOptions.reinforcements`; `false` desliga):
+
+| Regra | Valor | Efeito |
+|---|---|---|
+| `interval` | 20 s | Tempo de jogo entre reforços (só conta em `playing`) |
+| `maxPerFloor` | 3 | Cota por andar; impede inimigos e pontos infinitos |
+| `maxAlive` | 12 | Com tantos vivos, espera alguém morrer |
+| `minDistance` | 10 u | Distância mínima em linha reta até o Player |
+| `minPathCells` | 8 | Distância mínima por caminho até o Player |
+| `minSeparation` | 3 u | Distância mínima até outros inimigos |
+| `exitClearance` | 1 | Raio livre em volta da saída |
+| `emergeDuration` | 0,8 s | Animação de surgimento; a IA só age depois |
+
+**Escolha da célula** (`pickReinforcementCell`):
+- BFS a partir da posição **atual** do Player; células inalcançáveis ou perto demais saem.
+- **Fora da visão:** o sweep do World entre os olhos do Player e o corpo do inimigo precisa encontrar parede. Se não houver célula escondida, não surge.
+- Salas têm preferência sobre corredores.
+- No máximo 80 candidatos por tentativa, para o custo ficar limitado. Sem lugar válido, nova tentativa 1 s depois, sem gastar a cota.
+
+**Tipo:** sorteado na proporção da composição do andar.
+
+**Ciclo de vida:**
+- `ReinforcementDirector` só avança no `update` do gerenciador, então pausa e estados finais congelam o temporizador.
+- `spawn()` e `reset()` zeram a cota e o tempo do andar.
+- Sem alvo, ou com o Player morto, nada surge.
+- O reforço é registrado no Combat pelo próprio Entities, como a seção 16 da arquitetura prevê para spawns posteriores.
+- O gerador é determinístico por andar e mapa.
+
+**Surgimento:** `Enemy.emerge(d)` faz o corpo crescer a partir do chão em `d` segundos (escala Y com leve ultrapassagem no fim). Enquanto `isEmerging`, o `EnemyBrain` não é atualizado, então o inimigo não percebe nem ataca, mas já pode levar dano.
+
+Testes: `tests/reinforcements.test.mjs` (6 casos):
+- Intervalo, cota, teto de vivos e nova tentativa.
+- Proporção do tipo.
+- **30 seeds procedurais**, validando célula escondida, distante, livre e separada.
+- Sala totalmente visível não recebe reforço.
+- Integração: surge escondido, cresce do chão, é registrado no Combat, respeita a cota e zera por andar.
+- Desligado sem alvo, com `false`, sem `update` ou com o Player morto.
+
 ## Entrega 04 — Combat, IA dos inimigos e texturas
 
 **Branch:** `feat/entrega-04-enemy-ai-textures`. Foco pedido pelo PO: IA dos inimigos. A parte de texturas desta entrega que cabe ao módulo é a dos personagens inimigos. Texturas de cenário pertencem a World.

@@ -1,4 +1,4 @@
-import { Group, type Object3D } from "three";
+import { Group, type Object3D, type Vector3 } from "three";
 import type { CombatSystem } from "../contracts/combat";
 import type { EntitiesModule } from "../contracts/entities";
 import type { Damageable } from "../contracts/entity";
@@ -14,6 +14,10 @@ import {
   DEFAULT_SPAWN_RULES, type EnemyKind, floorComposition, planSpawns, seededRandom, type SpawnRequest,
   type SpawnRules, spawnSeed,
 } from "./spawn/EnemySpawner.ts";
+import {
+  DEFAULT_REINFORCEMENT_RULES, pickReinforcementCell, pickReinforcementKind, ReinforcementDirector,
+  type ReinforcementRules,
+} from "./spawn/Reinforcements.ts";
 import { SpawnGrid } from "./spawn/SpawnGrid.ts";
 import { Zombie, ZOMBIE_COLLIDER } from "./Zombie.ts";
 
@@ -25,6 +29,11 @@ export interface EntitiesManagerOptions {
   counts?: Readonly<{ zombies: number; slimes: number }>;
   /** Ajustes das regras de posicionamento (ver DEFAULT_SPAWN_RULES). */
   spawnRules?: Partial<SpawnRules>;
+  /**
+   * Reforços durante a partida (ver DEFAULT_REINFORCEMENT_RULES); `false` desliga.
+   * Exigem `target`: surgem fora da visão do Player e são registrados no `combat`.
+   */
+  reinforcements?: Partial<ReinforcementRules> | false;
   /** Alvo perseguido pela IA (o Player). Sem alvo, os inimigos ficam parados. */
   target?: AITarget;
   /** Usado pelos ataques dos inimigos e para desregistrar mortos. */
@@ -62,6 +71,10 @@ export class EntitiesManager implements EntitiesModule {
   private readonly debugInput?: InputSource;
   private readonly counts?: Readonly<{ zombies: number; slimes: number }>;
   private readonly spawnRules: SpawnRules;
+  private readonly reinforcementRules: ReinforcementRules | null;
+  private readonly director: ReinforcementDirector | null;
+  private reinforcementRandom: () => number = Math.random;
+  private floor = 1;
   private readonly target?: AITarget;
   private readonly combat?: CombatSystem;
   private readonly textures: EnemyTextureLibrary;
@@ -83,6 +96,10 @@ export class EntitiesManager implements EntitiesModule {
     this.target = options.target;
     this.combat = options.combat;
     this.spawnRules = { ...DEFAULT_SPAWN_RULES, ...options.spawnRules };
+    this.reinforcementRules = options.reinforcements === false
+      ? null
+      : { ...DEFAULT_REINFORCEMENT_RULES, ...options.reinforcements };
+    this.director = this.reinforcementRules ? new ReinforcementDirector(this.reinforcementRules) : null;
     this.ownsTextures = !options.textures;
     // Carregamento sob demanda no primeiro spawn; reaproveitada entre andares.
     this.textures = options.textures ?? new EnemyTextureLibrary({ uvChecker: options.uvChecker });
@@ -110,12 +127,15 @@ export class EntitiesManager implements EntitiesModule {
     this.map = map;
     this.pathfinder = new GridPathfinder(map);
     this.spawnGrid = new SpawnGrid(map);
+    this.floor = floor;
     const { zombies, slimes } = this.counts ?? floorComposition(floor, this.spawnRules.maxEnemies);
     const requests: SpawnRequest[] = [
       ...Array.from({ length: zombies }, () => ({ kind: "zombie" as const, radius: COLLIDERS.zombie.radius })),
       ...Array.from({ length: slimes }, () => ({ kind: "slime" as const, radius: COLLIDERS.slime.radius })),
     ];
-    const random = seededRandom(spawnSeed(this.spawnGrid, floor));
+    const seed = spawnSeed(this.spawnGrid, floor);
+    const random = seededRandom(seed);
+    this.reinforcementRandom = seededRandom(seed ^ 0x5bd1e995);
     const planned = planSpawns(this.spawnGrid, map, requests, this.spawnRules, random);
     const playerSpawn = map.getSpawnPoint();
     planned.forEach(({ kind, position }, i) => {
@@ -132,6 +152,11 @@ export class EntitiesManager implements EntitiesModule {
     return this.slots.filter(({ enemy }) => enemy.isAlive).map(({ enemy }) => enemy);
   }
 
+  /** Reforços já surgidos no andar atual (depuração e testes). */
+  get reinforcementsThisFloor(): number {
+    return this.director?.spawnedThisFloor ?? 0;
+  }
+
   /** Estado atual da IA de um inimigo (depuração e testes). */
   getAIState(id: string): EnemyAIState | undefined {
     return this.slots.find(({ enemy }) => enemy.id === id)?.brain.state;
@@ -143,7 +168,8 @@ export class EntitiesManager implements EntitiesModule {
     }
     const context = this.createContext();
     for (const { enemy, brain } of this.slots) {
-      if (context) brain.update(deltaTime, context);
+      // Reforço surgindo do chão ainda não percebe nem ataca.
+      if (context && !enemy.isEmerging) brain.update(deltaTime, context);
       enemy.update(deltaTime);
       // entity:died é emitido uma única vez por inimigo; o morto sai do Combat.
       if (!enemy.isAlive && !this.reportedDeaths.has(enemy.id)) {
@@ -152,6 +178,7 @@ export class EntitiesManager implements EntitiesModule {
         this.events.emit("entity:died", { entityId: enemy.id });
       }
     }
+    if (context?.target) this.updateReinforcements(deltaTime, context.target.position);
     if (this.slots.some(({ enemy }) => enemy.isRemovable)) {
       for (const { enemy } of this.slots) if (enemy.isRemovable) enemy.dispose();
       this.slots = this.slots.filter(({ enemy }) => !enemy.isRemovable);
@@ -166,6 +193,7 @@ export class EntitiesManager implements EntitiesModule {
     this.map = null;
     this.pathfinder = null;
     this.spawnGrid = null;
+    this.director?.reset();
   }
 
   dispose(): void {
@@ -190,6 +218,36 @@ export class EntitiesManager implements EntitiesModule {
       };
     }
     return { map: this.map, pathfinder: this.pathfinder, combat: this.combat, target };
+  }
+
+  /** Reforço: só com alvo vivo, dentro das cotas e com célula escondida do Player. */
+  private updateReinforcements(deltaTime: number, playerPosition: Vector3): void {
+    const director = this.director;
+    const rules = this.reinforcementRules;
+    if (!director || !rules || !this.map || !this.spawnGrid || !this.target?.isAlive) return;
+    const alive = this.slots.filter(({ enemy }) => enemy.isAlive);
+    if (!director.tick(deltaTime, alive.length)) return;
+    const random = this.reinforcementRandom;
+    const kind = pickReinforcementKind(
+      this.counts ?? floorComposition(this.floor, this.spawnRules.maxEnemies), random,
+    );
+    const position = pickReinforcementCell(
+      this.spawnGrid, this.map, playerPosition, alive.map(({ enemy }) => enemy.worldPosition),
+      COLLIDERS[kind].radius, rules, random,
+    );
+    if (!position) {
+      director.retryLater();
+      return;
+    }
+    director.confirm();
+    const enemy = this.createEnemy(kind);
+    enemy.setPosition(position);
+    enemy.faceTowards(playerPosition);
+    enemy.emerge(rules.emergeDuration);
+    this.slots.push({ enemy, brain: new EnemyBrain(enemy, random()) });
+    this.root.add(enemy.object3D);
+    // Spawns posteriores são registrados pelo próprio módulo (ARCHITECTURE §16).
+    this.combat?.registerTarget(enemy);
   }
 
   private createEnemy(kind: EnemyKind): Enemy {

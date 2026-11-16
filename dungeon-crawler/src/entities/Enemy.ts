@@ -32,6 +32,8 @@ export abstract class Enemy implements Damageable, EnemyBody, Updatable, Disposa
   private flash = 0;
   private deathTime = 0;
   private pose: EnemyPose = REST_POSE;
+  private emergeTotal = 0;
+  private emergeLeft = 0;
 
   protected constructor(id: string, stats: EnemyStats, model: EnemyModel) {
     this.id = id;
@@ -51,6 +53,19 @@ export abstract class Enemy implements Damageable, EnemyBody, Updatable, Disposa
 
   get isAlive(): boolean {
     return this.currentHp > 0;
+  }
+
+  /** Surgindo do chão (reforço): a IA ainda não age. */
+  get isEmerging(): boolean {
+    return this.emergeLeft > 0;
+  }
+
+  /** Começa a animação de surgimento: o corpo cresce a partir do chão em `duration` segundos. */
+  emerge(duration: number): void {
+    if (!(duration > 0)) return;
+    this.emergeTotal = duration;
+    this.emergeLeft = duration;
+    this.model.root.scale.set(1, 0.01, 1);
   }
 
   /** Animação de morte terminou; o gerenciador pode remover o inimigo. */
@@ -109,6 +124,13 @@ export abstract class Enemy implements Damageable, EnemyBody, Updatable, Disposa
     if (this.isAlive) {
       this.time += deltaTime;
       this.model.animate(this.time, this.pose);
+      if (this.emergeLeft > 0) {
+        this.emergeLeft = Math.max(0, this.emergeLeft - deltaTime);
+        const k = 1 - this.emergeLeft / this.emergeTotal;
+        // Sobe do chão com leve ultrapassagem no fim (ease-out-back).
+        const eased = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
+        this.model.root.scale.set(1, Math.max(0.01, eased), 1);
+      }
     } else {
       // Morte provisória: encolhe e afunda até sumir.
       this.deathTime = Math.min(this.deathTime + deltaTime, DEATH_DURATION);

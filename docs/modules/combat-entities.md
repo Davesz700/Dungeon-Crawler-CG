@@ -28,6 +28,68 @@ src/entities/
 scripts/textures/            png.mjs, generate-enemy-textures.mjs, export-uv-layouts.mjs
 ```
 
+## Entrega 05 — Spawn, regras de combate e animações
+
+**Branch:** `feat/entrega-05-spawn-gameplay`, a partir da `main` com o mundo procedural (PR #7). Foco pedido pelo PM: **spawn dos inimigos**, dentro do que a entrega "Jogabilidade, interação e pontuação" exige do módulo.
+
+### Etapa 1 — Spawn por andar (`src/entities/spawn/`)
+
+**Problema medido antes:** o spawn herdado da sala fixa escolhia células livres ao acaso, evitando só 2 células em volta do Player. No mapa procedural de 32 × 32:
+- Até 5 de 9 inimigos ficavam em corredores.
+- Inimigos podiam nascer dentro da sala inicial, que a seção 18.2 da arquitetura exige segura (salas têm até 8 células).
+- Não havia distância mínima entre inimigos (pares a 4,5 u).
+- A quantidade crescia sem limite (andar 10 = 23 inimigos).
+
+```text
+src/entities/spawn/
+├── SpawnGrid.ts      Leitura da grade por andar: sala × corredor, salas, sala inicial, distância por caminho
+└── EnemySpawner.ts   Regras, composição por andar, células elegíveis e distribuição determinística
+```
+
+**`SpawnGrid`** (calculado uma vez por andar, só com `WorldMap`, sem mudar o contrato do World):
+- **Sala × corredor:** uma célula é de sala se pertence a um bloco 2 × 2 todo caminhável. Os corredores do World têm 1 célula de largura e nunca formam esses blocos.
+- **Salas:** componentes conexos de células de sala com ao menos 6 células.
+- **Sala inicial:** a que contém o spawn do Player.
+- **Distância por caminho:** BFS desde o spawn do Player. Células inalcançáveis ficam com -1.
+
+**Regras** (`DEFAULT_SPAWN_RULES`, ajustáveis por `EntitiesManagerOptions.spawnRules`):
+
+| Regra | Valor | Efeito |
+|---|---|---|
+| `maxEnemies` | 12 | Teto de inimigos iniciais por andar |
+| `safeCells` | 2 | Raio de Chebyshev livre em volta do Player |
+| `minPathCells` | 4 | Distância mínima por caminho até o Player |
+| `exitClearance` | 1 | Raio livre em volta da saída |
+| `minSeparation` | 3 u | Distância mínima entre dois inimigos |
+| `maxPerRoom` | 3 | Tamanho máximo dos grupos por sala na primeira passada |
+
+**Distribuição** (`planSpawns`):
+1. Células elegíveis: alcançáveis, longe do Player (raio e caminho), longe da saída e **fora da sala inicial** quando há outras salas. Numa sala única, como a `FixedWorld`, valem só as distâncias.
+2. Salas em ordem embaralhada, um inimigo por sala a cada rodada, com célula que respeite `minSeparation` e `canOccupy`.
+3. Se todas as salas chegarem a `maxPerRoom`, uma segunda passada lota salas. **Corredores só recebem inimigos se não houver lugar em nenhuma sala.**
+4. Pedidos sem lugar válido são descartados.
+
+**Composição** (`floorComposition`): mantém a progressão anterior (`1 + andar` zumbis e `2 + andar` slimes; 5 no andar 1, preservando os testes de navegador), reduzida proporcionalmente ao teto. `counts` fixos continuam aceitos.
+
+**Determinismo:** a semente do spawn combina andar, tamanho do mapa e células de spawn e saída. O mesmo mapa e andar geram o mesmo resultado; como o mapa depende da seed da partida, partidas diferentes geram distribuições diferentes.
+
+**Resultado nas mesmas seeds:**
+
+| Seed / andar | Inimigos | Em corredor | Na sala inicial | Salas usadas | Menor distância entre inimigos |
+|---|---|---|---|---|---|
+| 123 / 1 | 5 | 0 | 0 | 5 de 10 | 14,6 u |
+| 999 / 1 | 5 | 0 | 0 | 5 de 9 | 12,6 u |
+| 123 / 3 | 9 | 0 | 0 | 9 de 10 | 10,0 u |
+| 123 / 10 | 12 (teto) | 0 | 0 | 9 de 10 | 4,5 u |
+
+Testes: `tests/enemy-spawn.test.mjs` (6 casos):
+- Classificação sala × corredor, sala inicial e BFS num mapa feito à mão.
+- Exclusões de sala inicial, saída e células inalcançáveis.
+- Distribuição por salas com separação.
+- Composição e teto.
+- **40 seeds do mapa procedural**, validando posição livre, distância por caminho, sala inicial, saída e separação, com no máximo 10% em corredores.
+- Determinismo.
+
 ## Entrega 04 — Combat, IA dos inimigos e texturas
 
 **Branch:** `feat/entrega-04-enemy-ai-textures`. Foco pedido pelo PO: IA dos inimigos. A parte de texturas desta entrega que cabe ao módulo é a dos personagens inimigos. Texturas de cenário pertencem a World.

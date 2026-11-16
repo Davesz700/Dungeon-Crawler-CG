@@ -1,4 +1,4 @@
-import { Group, type Object3D, Vector3 } from "three";
+import { Group, type Object3D } from "three";
 import type { CombatSystem } from "../contracts/combat";
 import type { EntitiesModule } from "../contracts/entities";
 import type { Damageable } from "../contracts/entity";
@@ -9,15 +9,22 @@ import { type AIContext, type AITargetSnapshot, EnemyBrain, type EnemyAIState } 
 import { GridPathfinder } from "./ai/GridPathfinder.ts";
 import type { Enemy } from "./Enemy.ts";
 import { EnemyTextureLibrary } from "./models/EnemyTextures.ts";
-import { Slime } from "./Slime.ts";
-import { Zombie } from "./Zombie.ts";
+import { Slime, SLIME_COLLIDER } from "./Slime.ts";
+import {
+  DEFAULT_SPAWN_RULES, type EnemyKind, floorComposition, planSpawns, seededRandom, type SpawnRequest,
+  type SpawnRules, spawnSeed,
+} from "./spawn/EnemySpawner.ts";
+import { SpawnGrid } from "./spawn/SpawnGrid.ts";
+import { Zombie, ZOMBIE_COLLIDER } from "./Zombie.ts";
 
 /** Leitura do alvo da IA. O Player satisfaz esta forma; Entities não importa sua classe. */
 export type AITarget = Pick<Damageable, "id" | "isAlive" | "collider" | "getPosition">;
 
 export interface EntitiesManagerOptions {
-  /** Quantidades fixas opcionais; sem configuração, escalam com o andar. */
+  /** Quantidades fixas opcionais; sem configuração, escalam com o andar (até `spawnRules.maxEnemies`). */
   counts?: Readonly<{ zombies: number; slimes: number }>;
+  /** Ajustes das regras de posicionamento (ver DEFAULT_SPAWN_RULES). */
+  spawnRules?: Partial<SpawnRules>;
   /** Alvo perseguido pela IA (o Player). Sem alvo, os inimigos ficam parados. */
   target?: AITarget;
   /** Usado pelos ataques dos inimigos e para desregistrar mortos. */
@@ -42,19 +49,7 @@ interface Slot {
 }
 
 const DEBUG_DAMAGE = 20;
-const SPAWN_SAFE_CELLS = 2; // distância mínima, em células, do spawn do jogador
-
-/** Gerador pseudoaleatório determinístico (mulberry32): mesmo andar → mesmo layout. */
-function seededRandom(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+const COLLIDERS: Readonly<Record<EnemyKind, { radius: number }>> = { zombie: ZOMBIE_COLLIDER, slime: SLIME_COLLIDER };
 
 /**
  * Cria, atualiza e remove os inimigos de um andar. Cada inimigo tem um EnemyBrain;
@@ -66,6 +61,7 @@ export class EntitiesManager implements EntitiesModule {
   private readonly events: EventBus;
   private readonly debugInput?: InputSource;
   private readonly counts?: Readonly<{ zombies: number; slimes: number }>;
+  private readonly spawnRules: SpawnRules;
   private readonly target?: AITarget;
   private readonly combat?: CombatSystem;
   private readonly textures: EnemyTextureLibrary;
@@ -78,6 +74,7 @@ export class EntitiesManager implements EntitiesModule {
   /** Serviços do andar atual; nulos fora de um andar para não reter o mapa antigo. */
   private map: WorldMap | null = null;
   private pathfinder: GridPathfinder | null = null;
+  private spawnGrid: SpawnGrid | null = null;
 
   constructor(scene: Object3D, events: EventBus, options: EntitiesManagerOptions = {}) {
     this.scene = scene;
@@ -85,6 +82,7 @@ export class EntitiesManager implements EntitiesModule {
     this.debugInput = options.debugInput;
     this.target = options.target;
     this.combat = options.combat;
+    this.spawnRules = { ...DEFAULT_SPAWN_RULES, ...options.spawnRules };
     this.ownsTextures = !options.textures;
     // Carregamento sob demanda no primeiro spawn; reaproveitada entre andares.
     this.textures = options.textures ?? new EnemyTextureLibrary({ uvChecker: options.uvChecker });
@@ -102,34 +100,32 @@ export class EntitiesManager implements EntitiesModule {
     this.scene.add(this.root);
   }
 
+  /**
+   * Posiciona os inimigos do andar com o EnemySpawner: salas fora da sala inicial,
+   * longe do Player e da saída, espalhados e sem sobreposição; corredores só como recurso.
+   * Determinístico para o mesmo mapa e andar.
+   */
   spawn(map: WorldMap, floor: number): void {
     this.reset();
     this.map = map;
     this.pathfinder = new GridPathfinder(map);
-    const random = seededRandom(floor * 7919 + 5);
-    const slimes = this.counts?.slimes ?? 2 + floor;
-    const zombies = this.counts?.zombies ?? 1 + floor;
-    const cells = this.freeCells(map);
-    // Fisher–Yates: embaralha as células e usa as primeiras.
-    for (let i = cells.length - 1; i > 0; i--) {
-      const j = Math.floor(random() * (i + 1));
-      [cells[i], cells[j]] = [cells[j], cells[i]];
-    }
+    this.spawnGrid = new SpawnGrid(map);
+    const { zombies, slimes } = this.counts ?? floorComposition(floor, this.spawnRules.maxEnemies);
+    const requests: SpawnRequest[] = [
+      ...Array.from({ length: zombies }, () => ({ kind: "zombie" as const, radius: COLLIDERS.zombie.radius })),
+      ...Array.from({ length: slimes }, () => ({ kind: "slime" as const, radius: COLLIDERS.slime.radius })),
+    ];
+    const random = seededRandom(spawnSeed(this.spawnGrid, floor));
+    const planned = planSpawns(this.spawnGrid, map, requests, this.spawnRules, random);
     const playerSpawn = map.getSpawnPoint();
-    const total = Math.min(slimes + zombies, cells.length);
-    for (let i = 0; i < total; i++) {
-      const enemy = i < zombies ? new Zombie(`zombie-${this.nextId++}`, this.textures)
-        : new Slime(`slime-${this.nextId++}`, this.textures);
-      if (!map.canOccupy(cells[i], enemy.collider.radius)) {
-        enemy.dispose();
-        continue;
-      }
-      enemy.setPosition(cells[i]);
+    planned.forEach(({ kind, position }, i) => {
+      const enemy = this.createEnemy(kind);
+      enemy.setPosition(position);
       enemy.faceTowards(playerSpawn);
       // Escalona recálculos de caminho entre inimigos para não concentrar A* no mesmo frame.
-      this.slots.push({ enemy, brain: new EnemyBrain(enemy, total > 0 ? i / total : 0) });
+      this.slots.push({ enemy, brain: new EnemyBrain(enemy, i / Math.max(1, planned.length)) });
       this.root.add(enemy.object3D);
-    }
+    });
   }
 
   getTargets(): readonly Damageable[] {
@@ -169,6 +165,7 @@ export class EntitiesManager implements EntitiesModule {
     this.root.clear();
     this.map = null;
     this.pathfinder = null;
+    this.spawnGrid = null;
   }
 
   dispose(): void {
@@ -195,21 +192,9 @@ export class EntitiesManager implements EntitiesModule {
     return { map: this.map, pathfinder: this.pathfinder, combat: this.combat, target };
   }
 
-  /** Centros de células caminháveis, longe do spawn do jogador e da saída. */
-  private freeCells(map: WorldMap): Vector3[] {
-    const s = map.cellSize;
-    const toCell = (p: Vector3) => ({ x: Math.floor(p.x / s), z: Math.floor(p.z / s) });
-    const spawn = toCell(map.getSpawnPoint());
-    const exit = toCell(map.getExitPoint());
-    const cells: Vector3[] = [];
-    for (let x = 0; x < map.width; x++) {
-      for (let z = 0; z < map.height; z++) {
-        if (!map.isWalkable(x, z)) continue;
-        const nearSpawn = Math.max(Math.abs(x - spawn.x), Math.abs(z - spawn.z)) <= SPAWN_SAFE_CELLS;
-        const atExit = Math.max(Math.abs(x - exit.x), Math.abs(z - exit.z)) <= 1;
-        if (!nearSpawn && !atExit) cells.push(new Vector3((x + 0.5) * s, 0, (z + 0.5) * s));
-      }
-    }
-    return cells;
+  private createEnemy(kind: EnemyKind): Enemy {
+    return kind === "zombie"
+      ? new Zombie(`zombie-${this.nextId++}`, this.textures)
+      : new Slime(`slime-${this.nextId++}`, this.textures);
   }
 }

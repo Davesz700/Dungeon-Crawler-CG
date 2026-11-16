@@ -1,4 +1,5 @@
 import type { Object3D, Vector3 } from "three";
+import type { EnemyKind } from "../contracts/entities";
 import type { Collider, Damageable, DamageResult } from "../contracts/entity";
 import type { Disposable, Updatable } from "../contracts/game";
 import { type EnemyAIProfile, type EnemyPose, REST_POSE } from "./ai/EnemyAIProfile.ts";
@@ -6,6 +7,9 @@ import type { EnemyBody } from "./ai/EnemyBrain.ts";
 import { disposeObject3D, type EnemyModel } from "./models/EnemyModel.ts";
 
 export interface EnemyStats {
+  readonly kind: EnemyKind;
+  /** Pontos ao ser derrotado (publicados em enemy:defeated). */
+  readonly points: number;
   readonly maxHp: number;
   readonly collider: Collider;
   readonly ai: EnemyAIProfile;
@@ -40,6 +44,8 @@ function approach(current: number, target: number, rate: number, deltaTime: numb
 export abstract class Enemy implements Damageable, EnemyBody, Updatable, Disposable {
   readonly id: string;
   readonly faction = "enemy" as const;
+  readonly kind: EnemyKind;
+  readonly points: number;
   readonly maxHp: number;
   readonly collider: Collider;
   readonly ai: EnemyAIProfile;
@@ -57,6 +63,8 @@ export abstract class Enemy implements Damageable, EnemyBody, Updatable, Disposa
 
   protected constructor(id: string, stats: EnemyStats, model: EnemyModel) {
     this.id = id;
+    this.kind = stats.kind;
+    this.points = stats.points;
     this.maxHp = stats.maxHp;
     this.collider = stats.collider;
     this.ai = stats.ai;

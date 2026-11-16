@@ -7,6 +7,9 @@ import { createSlimeModel } from "./models/createSlimeModel.ts";
 /** Cilindro de colisão do slime (base em y = 0). */
 export const SLIME_COLLIDER = { radius: 0.45, height: 0.7 } as const;
 
+/** Pontos ao derrotar um slime (valor provisório). */
+export const SLIME_POINTS = 10;
+
 /** Ágil e frágil: percebe menos, anda mais rápido e golpeia com pouco dano. */
 export const SLIME_AI: EnemyAIProfile = {
   perceptionRadius: 6,
@@ -28,7 +31,7 @@ export class Slime extends Enemy {
   /** `floor` escala HP, dano, velocidade e percepção (andar 1 = valores base). */
   constructor(id: string, textures?: EnemyTextures, floor = 1) {
     super(id, {
-      maxHp: scaledMaxHp(30, floor), collider: SLIME_COLLIDER, ai: scaledProfile(SLIME_AI, floor),
+      kind: "slime", points: SLIME_POINTS, maxHp: scaledMaxHp(30, floor), collider: SLIME_COLLIDER, ai: scaledProfile(SLIME_AI, floor),
     }, createSlimeModel(textures));
   }
 }

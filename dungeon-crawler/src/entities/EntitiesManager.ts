@@ -79,6 +79,11 @@ export class EntitiesManager implements EntitiesModule {
   private readonly director: ReinforcementDirector | null;
   private reinforcementRandom: () => number = Math.random;
   private floor = 1;
+  /** Autor do golpe fatal de cada alvo, lido de combat:hit (para enemy:defeated). */
+  private readonly killers = new Map<string, string>();
+  private unsubscribeHits: (() => void) | null = null;
+  private defeatedThisFloor = 0;
+  private floorCleared = false;
   private readonly target?: AITarget;
   private readonly combat?: CombatSystem;
   private readonly textures: EnemyTextureLibrary;
@@ -119,6 +124,9 @@ export class EntitiesManager implements EntitiesModule {
 
   initialize(): void {
     this.scene.add(this.root);
+    this.unsubscribeHits ??= this.events.on("combat:hit", ({ attackerId, hit }) => {
+      if (hit.killed) this.killers.set(hit.targetId, attackerId);
+    });
   }
 
   /**
@@ -181,12 +189,26 @@ export class EntitiesManager implements EntitiesModule {
     }
     for (const { enemy } of this.slots) {
       enemy.update(deltaTime);
-      // entity:died é emitido uma única vez por inimigo; o morto sai do Combat.
+      // entity:died e enemy:defeated saem uma única vez por inimigo; o morto sai do Combat.
       if (!enemy.isAlive && !this.reportedDeaths.has(enemy.id)) {
         this.reportedDeaths.add(enemy.id);
+        this.defeatedThisFloor++;
         this.combat?.unregisterTarget(enemy.id);
         this.events.emit("entity:died", { entityId: enemy.id });
+        this.events.emit("enemy:defeated", {
+          entityId: enemy.id,
+          kind: enemy.kind,
+          points: enemy.points,
+          killerId: this.killers.get(enemy.id) ?? null,
+          floor: this.floor,
+          position: enemy.getPosition(),
+        });
       }
+    }
+    // Andar limpo: todos os inimigos que surgiram foram derrotados (uma vez por andar).
+    if (!this.floorCleared && this.defeatedThisFloor > 0 && this.slots.every(({ enemy }) => !enemy.isAlive)) {
+      this.floorCleared = true;
+      this.events.emit("enemies:floor-cleared", { floor: this.floor, defeated: this.defeatedThisFloor });
     }
     if (context?.target) this.updateReinforcements(deltaTime, context.target.position);
     if (this.slots.some(({ enemy }) => enemy.isRemovable)) {
@@ -204,10 +226,20 @@ export class EntitiesManager implements EntitiesModule {
     this.pathfinder = null;
     this.spawnGrid = null;
     this.director?.reset();
+    this.killers.clear();
+    this.defeatedThisFloor = 0;
+    this.floorCleared = false;
+  }
+
+  /** Andar atual sem inimigos vivos após derrotar todos (depuração e testes). */
+  get isFloorCleared(): boolean {
+    return this.floorCleared;
   }
 
   dispose(): void {
     this.reset();
+    this.unsubscribeHits?.();
+    this.unsubscribeHits = null;
     if (this.ownsTextures) this.textures.dispose();
     this.root.removeFromParent();
   }
@@ -290,7 +322,8 @@ export class EntitiesManager implements EntitiesModule {
   private updateReinforcements(deltaTime: number, playerPosition: Vector3): void {
     const director = this.director;
     const rules = this.reinforcementRules;
-    if (!director || !rules || !this.map || !this.spawnGrid || !this.target?.isAlive) return;
+    // Andar limpo não recebe reforços: a recompensa por limpar é sossego até a saída.
+    if (!director || !rules || !this.map || !this.spawnGrid || !this.target?.isAlive || this.floorCleared) return;
     const alive = this.slots.filter(({ enemy }) => enemy.isAlive);
     if (!director.tick(deltaTime, alive.length)) return;
     const random = this.reinforcementRandom;

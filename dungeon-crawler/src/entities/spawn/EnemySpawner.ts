@@ -2,7 +2,9 @@ import { Vector3 } from "three";
 import type { WorldCollision } from "../../contracts/world";
 import { CellKind, type SpawnGrid } from "./SpawnGrid.ts";
 
-export type EnemyKind = "zombie" | "slime";
+import type { EnemyKind } from "../../contracts/entities";
+
+export type { EnemyKind };
 
 /**
  * Regras de posicionamento. Valores provisórios (ARCHITECTURE §14/§18.2), ajustáveis

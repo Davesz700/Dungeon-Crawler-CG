@@ -1,5 +1,6 @@
 import type { Vector3 } from "three";
 import type { HitResult } from "./combat";
+import type { EnemyKind } from "./entities";
 import type { GameState, PlayerClass } from "./game";
 import type { ItemType } from "./items";
 import type { CameraMode, LightId, LightingState } from "./presentation";
@@ -31,6 +32,21 @@ export interface GameEvents {
     targetId?: string;
   };
   "entity:died": { entityId: string };
+  /**
+   * Inimigo derrotado, uma vez por inimigo (emitido por Entities, junto de entity:died).
+   * `killerId` vem do combat:hit fatal; null se a morte não veio do Combat.
+   * Pontuação: quem soma é Progression/Core; quem exibe é a UI.
+   */
+  "enemy:defeated": {
+    entityId: string;
+    kind: EnemyKind;
+    points: number;
+    killerId: string | null;
+    floor: number;
+    position: Vector3;
+  };
+  /** Andar sem inimigos vivos, uma vez por andar (emitido por Entities). */
+  "enemies:floor-cleared": { floor: number; defeated: number };
   "player:health-changed": { hp: number; maxHp: number };
   "item:collected": { itemId: string; name: string; type: ItemType };
   "game:state-changed": { state: GameState };

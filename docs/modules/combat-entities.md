@@ -199,6 +199,44 @@ Testes: `tests/combat-rules.test.mjs` (5 casos):
 - Alerta com raio, linha de visão e sem cascata.
 - Escala por andar: andar 1 idêntico, tetos e construtores.
 
+### Etapa 5 — Sinais para pontuação e conclusão
+
+O Combat & Entities **publica os dados**; somar a pontuação (Progression/Core), exibi-la (UI) e decidir a vitória (`finishRun`, Progression) ficam com os donos desses módulos.
+
+**Contratos** (somente acréscimos):
+- `contracts/entities.ts`: `EnemyKind = "zombie" | "slime"`.
+- `contracts/events.ts`:
+
+| Evento | Quando | Payload |
+|---|---|---|
+| `enemy:defeated` | Uma vez por inimigo, junto do `entity:died` (mantido para a UI) | `{ entityId, kind, points, killerId, floor, position }` |
+| `enemies:floor-cleared` | Uma vez por andar, quando todos os inimigos que surgiram (iniciais e reforços) foram derrotados | `{ floor, defeated }` |
+
+**Pontos** (provisórios, nas classes): slime `SLIME_POINTS = 10`, zumbi `ZOMBIE_POINTS = 25`. Bônus por andar, tempo ou multiplicadores ficam com quem soma.
+
+**Autor da morte (`killerId`):**
+- O `EntitiesManager` escuta `combat:hit` (inscrição em `initialize`, cancelada em `dispose`) e guarda o autor do golpe fatal.
+- Funciona para espada e projétil, porque o Combat publica antes do `update` de Entities detectar a morte.
+- Mortes fora do Combat publicam `null`.
+- `position` é cópia.
+
+**Regras:**
+- Troca de andar e reinício descartam inimigos **sem** publicar derrotas.
+- Andar sem inimigos não é considerado limpo.
+- **Andar limpo encerra os reforços daquele andar**, como recompensa por limpar.
+
+Sugestões para quem consumir os sinais:
+- **Placar:** somar `points` quando `killerId` for o Player.
+- **Vitória:** `enemies:floor-cleared` no andar final, ou andar final limpo mais chegada à saída.
+
+Testes: `tests/score-signals.test.mjs` (6 casos):
+- Payload completo e único.
+- Autor por projétil e `null` fora do Combat.
+- Andar limpo uma única vez.
+- Nada em troca de andar, reinício ou andar vazio.
+- Reforços encerrados no andar limpo.
+- `dispose` cancela a escuta.
+
 ## Entrega 04 — Combat, IA dos inimigos e texturas
 
 **Branch:** `feat/entrega-04-enemy-ai-textures`. Foco pedido pelo PO: IA dos inimigos. A parte de texturas desta entrega que cabe ao módulo é a dos personagens inimigos. Texturas de cenário pertencem a World.

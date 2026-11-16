@@ -7,6 +7,9 @@ import { createZombieModel, ZOMBIE_HEIGHT } from "./models/createZombieModel.ts"
 /** Cilindro de colisão do zumbi (base em y = 0). */
 export const ZOMBIE_COLLIDER = { radius: 0.35, height: ZOMBIE_HEIGHT } as const;
 
+/** Pontos ao derrotar um zumbi (valor provisório). */
+export const ZOMBIE_POINTS = 25;
+
 /** Perseguidor lento e resistente, de golpe forte e preparação longa. */
 export const ZOMBIE_AI: EnemyAIProfile = {
   perceptionRadius: 8,
@@ -28,7 +31,7 @@ export class Zombie extends Enemy {
   /** `floor` escala HP, dano, velocidade e percepção (andar 1 = valores base). */
   constructor(id: string, textures?: EnemyTextures, floor = 1) {
     super(id, {
-      maxHp: scaledMaxHp(60, floor), collider: ZOMBIE_COLLIDER, ai: scaledProfile(ZOMBIE_AI, floor),
+      kind: "zombie", points: ZOMBIE_POINTS, maxHp: scaledMaxHp(60, floor), collider: ZOMBIE_COLLIDER, ai: scaledProfile(ZOMBIE_AI, floor),
     }, createZombieModel(textures));
   }
 }

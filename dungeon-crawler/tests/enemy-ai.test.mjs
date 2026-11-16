@@ -141,8 +141,8 @@ test("ataca pelo CombatSystem após a preparação e respeita o cooldown", () =>
   assert.equal(target.hp, 100, "sem dano durante a preparação");
   run(brain, 0.2, () => context(map, pathfinder, target, combat));
   assert.equal(target.hp, 90);
-  assert.ok(enemy.poses.some((pose) => pose.attack > 0 && pose.attack < 1), "pose de preparação");
-  assert.ok(enemy.poses.some((pose) => pose.attack === 1), "pose de golpe");
+  assert.ok(enemy.poses.some((pose) => pose.windup > 0 && pose.windup < 1 && pose.strike === 0), "pose de preparação");
+  assert.ok(enemy.poses.some((pose) => pose.strike === 1 && pose.windup === 0), "pose de golpe");
   // Em 3 s cabem no máximo 1 + floor(3 / (cooldown)) golpes.
   run(brain, 3, () => context(map, pathfinder, target, combat));
   const total = hits.length;

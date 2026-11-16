@@ -80,7 +80,7 @@ export class EnemyBrain {
   private path: Vector3[] = [];
   private pathIndex = 0;
   private gait = 0;
-  private readonly pose = { gait: 0, attack: 0 };
+  private readonly pose = { gait: 0, windup: 0, strike: 0 };
   private readonly scratch = new Vector3();
   private readonly probe = new Vector3();
 
@@ -106,7 +106,8 @@ export class EnemyBrain {
     if (!body.isAlive) {
       if (this.current !== "dead") this.enter("dead");
       this.pose.gait = 0;
-      this.pose.attack = 0;
+      this.pose.windup = 0;
+      this.pose.strike = 0;
       body.setPose(this.pose);
       return;
     }
@@ -135,9 +136,10 @@ export class EnemyBrain {
     // Passada suavizada: evita trocas bruscas de pose entre parar e andar.
     const goal = moving ? 1 : 0;
     this.gait += (goal - this.gait) * Math.min(1, deltaTime * 8);
-    const attack = this.current === "attack" ? Math.min(1, this.attackTime / Math.max(body.ai.windup, 1e-3)) : 0;
+    const attacking = this.current === "attack";
     this.pose.gait = this.gait;
-    this.pose.attack = this.struck ? 1 : attack;
+    this.pose.windup = attacking && !this.struck ? Math.min(1, this.attackTime / Math.max(body.ai.windup, 1e-3)) : 0;
+    this.pose.strike = attacking && this.struck ? 1 : 0;
     body.setPose(this.pose);
   }
 

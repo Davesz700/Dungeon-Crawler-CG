@@ -24,10 +24,14 @@ export interface EnemyAIProfile {
   readonly cooldown: number;
 }
 
-/** Pose aplicada ao modelo: 0..1 de passada e progresso do ataque (0 = sem ataque). */
+/** Pose pedida pela IA a cada frame; o Enemy suaviza as transições antes de aplicar ao modelo. */
 export interface EnemyPose {
+  /** 0 parado … 1 andando (já suavizado pelo cérebro). */
   readonly gait: number;
-  readonly attack: number;
+  /** Progresso da preparação do golpe, 0..1. */
+  readonly windup: number;
+  /** 1 durante o golpe e a recuperação; 0 fora dele. */
+  readonly strike: number;
 }
 
-export const REST_POSE: EnemyPose = { gait: 0, attack: 0 };
+export const REST_POSE: EnemyPose = { gait: 0, windup: 0, strike: 0 };

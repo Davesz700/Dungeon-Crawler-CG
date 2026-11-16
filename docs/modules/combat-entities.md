@@ -132,6 +132,35 @@ Testes: `tests/reinforcements.test.mjs` (6 casos):
 - Integração: surge escondido, cresce do chão, é registrado no Combat, respeita a cota e zera por andar.
 - Desligado sem alvo, com `false`, sem `update` ou com o Player morto.
 
+### Etapa 3 — Correção das animações (`Enemy.ts` e `models/`)
+
+Bugs encontrados na revisão do código e corrigidos:
+
+| # | Bug | Causa | Correção |
+|---|---|---|---|
+| A1 | Slime tremia ao começar ou parar de perseguir | Fase do pulo = `tempo / período`, com período variando com a velocidade: mudar o período fazia a fase saltar vários ciclos | Fase da passada (`stride`) acumulada pela distância percorrida; parado, um balanço independente pelo tempo, misturado por `gait` (já suavizado) |
+| A2 | Poses de ataque "teleportavam" | Um único canal `attack` pulava de 1 para 0 sem transição | Canais separados `windup` e `strike`, suavizados exponencialmente no Enemy (~0,1 s, independente do FPS) |
+| A3 | Morte congelava a última pose; slime morto no ar encolhia flutuando | A morte só escalava `root` | Canal `death`: zumbi cai para trás girando nos pés e afunda; slime derrete até virar poça no chão. `root.scale` deixa de ser usado na morte |
+| A4 | Pés deslizando | Passo dependia do tempo, não da velocidade real | `stride` avança com a distância (`strideLength`: zumbi 1,4 u por ciclo, slime 1,5 u por pulo). `setPosition` não conta passos |
+| A5 | Zumbi parado "andava no lugar" | Amplitude mínima de 0,2 nas pernas | Pernas só se movem com `gait`; parado, apenas respiração no tronco e no corpo |
+| A6 | Golpe recebido sem reação além do brilho | Não havia canal de dano | Canal `hurt` (decai em ~0,3 s): zumbi joga o tronco e a cabeça para trás; slime achata |
+
+**Novo contrato interno de animação** (`EnemyModel.animate(state: AnimationState)`, só dentro do Entities): `time`, `stride`, `gait`, `windup`, `strike`, `hurt` e `death`. O Enemy monta esse estado a cada frame, reaproveitando o objeto. Os modelos só convertem em rotações e escalas de grupos internos, nunca em `root.position`.
+
+**`EnemyPose`** (IA → Enemy) passou de `{ gait, attack }` para `{ gait, windup, strike }`.
+
+**Duração da morte:** 0,65 s (queda em 60%, afundamento no restante), dentro do limite de 0,7 s que `tests/combat-browser.mjs` exige para remover o modelo.
+
+Grupos nomeados para inspeção e testes: `zombie-body`, `zombie-torso`, `zombie-hip-left/right`, `slime-jelly`, `slime-squash`.
+
+Testes: `tests/enemy-animation.test.mjs` (8 casos), um por bug, mais o surgimento:
+- A1: nenhum frame move o pulo mais de 0,06 u enquanto a velocidade muda.
+- A4: sem deslocamento não há passo; 1,4 u fecham um ciclo.
+- A5: pernas paradas, corpo respirando.
+- A2: nenhum frame leva mais de 25% da transição do golpe.
+- A3: zumbi deitado e afundado; slime a menos de 0,06 u do chão.
+- A6: recuo visível que volta em menos de 0,4 s.
+
 ## Entrega 04 — Combat, IA dos inimigos e texturas
 
 **Branch:** `feat/entrega-04-enemy-ai-textures`. Foco pedido pelo PO: IA dos inimigos. A parte de texturas desta entrega que cabe ao módulo é a dos personagens inimigos. Texturas de cenário pertencem a World.

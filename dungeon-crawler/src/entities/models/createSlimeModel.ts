@@ -43,6 +43,7 @@ export function createSlimeModel(textures?: EnemyTextures): EnemyModel {
   shine.scale.set(1.4, 0.6, 0.6);
 
   const squash = new Group();
+  squash.name = "slime-squash";
   squash.add(body, core, shine, ...bubbles);
 
   // Olhos e boca na superfície frontal (+Z) do elipsoide.
@@ -60,6 +61,7 @@ export function createSlimeModel(textures?: EnemyTextures): EnemyModel {
   face.add(mouth);
 
   const jelly = new Group();
+  jelly.name = "slime-jelly";
   jelly.add(squash, face);
 
   const puddle = new Mesh(new CircleGeometry(RADIUS * 1.1, 32), puddleMaterial);
@@ -73,25 +75,29 @@ export function createSlimeModel(textures?: EnemyTextures): EnemyModel {
   return {
     root,
     setHitFlash: createHitFlash(root),
-    animate(time, { gait, attack }) {
-      // Parado, pulinhos baixos; perseguindo, pulos completos e mais rápidos.
-      const period = HOP_PERIOD / (1 + 0.6 * gait);
-      const wave = Math.sin((time / period) * Math.PI * 2);
-      let air = Math.max(0, wave) * (0.35 + 0.65 * gait); // metade do ciclo no ar
+    // Um pulo a cada 1,5 u percorridos: o slime avança no ritmo dos pulos.
+    strideLength: 1.5,
+    animate({ time, stride, gait, windup, strike, hurt, death }) {
+      // Andando, a fase vem da distância (contínua mesmo quando a velocidade muda);
+      // parado, um balanço baixo pelo tempo. A mistura usa gait, já suavizado.
+      const idle = Math.sin((time / HOP_PERIOD) * Math.PI * 2) * 0.35;
+      const wave = Math.sin(stride) * gait + idle * (1 - gait);
+      let air = Math.max(0, wave); // metade do ciclo no ar
       let ground = Math.max(0, -wave) * (0.5 + 0.5 * gait); // outra metade achatando no chão
-      // Ataque: comprime na preparação e estica num bote no golpe.
-      if (attack > 0) {
-        air = attack >= 1 ? 0.9 : 0;
-        ground = attack >= 1 ? 0 : attack;
-      }
-      const stretchY = 1 + 0.15 * air - 0.22 * ground;
-      const stretchXZ = 1 / Math.sqrt(stretchY); // conserva o volume aparente
+      // Ataque: comprime na preparação e estica num bote no golpe (canais suavizados).
+      ground = Math.max(ground, windup) * (1 - strike);
+      air = Math.max(air * (1 - windup), strike * 0.9);
+      // Dano achata; morte derrete até uma poça.
+      let stretchY = 1 + 0.15 * air - 0.22 * ground - 0.2 * hurt;
+      stretchY = stretchY + (0.12 - stretchY) * death;
+      const stretchXZ = Math.min(1.8, 1 / Math.sqrt(stretchY)); // conserva o volume aparente
       squash.scale.set(stretchXZ, stretchY, stretchXZ);
       // A base continua tocando o chão quando achata: centro desce junto com a escala.
-      jelly.position.y = CENTER_Y * stretchY + air * 0.25;
+      jelly.position.y = CENTER_Y * stretchY + air * 0.25 * (1 - death);
       face.position.y = (stretchY - 1) * 0.1;
       face.position.z = (stretchXZ - 1) * RADIUS;
-      puddle.scale.setScalar(1 - air * 0.45);
+      face.scale.setScalar(1 - 0.7 * death);
+      puddle.scale.setScalar((1 - air * 0.45) * (1 + 0.8 * death));
     },
   };
 }

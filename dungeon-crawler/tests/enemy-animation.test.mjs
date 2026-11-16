@@ -105,6 +105,8 @@ test("A3: zumbi morto no meio da preparação cai e afunda; braços não ficam e
   walk(zombie, DEATH_DURATION, 0, () => pose(0, 0.9, 0)); // o cérebro morto não pede pose; ignorada
   const body = part(zombie, "zombie-body");
   assert.ok(Math.abs(body.rotation.x + Math.PI * 0.48) < 1e-6, "deitado para trás");
+  const shoulder = part(zombie, "zombie-torso").children.find((child) => child.children.length >= 3 && child.position.x < 0);
+  assert.ok(Math.abs(shoulder.rotation.x) < 0.05, "braços ao longo do corpo, não apontando para cima");
   assert.ok(body.position.y < -0.4, "afundou no chão");
   assert.ok(zombie.isRemovable);
   zombie.dispose();
@@ -150,7 +152,10 @@ test("surgimento continua funcionando com a nova animação", () => {
   const zombie = new Zombie("z");
   zombie.emerge(0.8);
   assert.ok(zombie.object3D.scale.y < 0.05);
-  walk(zombie, 0.9, 0, () => pose(0));
+  walk(zombie, 0.4, 0, () => pose(0));
+  const half = zombie.object3D.scale.y;
+  assert.ok(half > 0.35 && half < 0.7, `na metade do tempo, ${half.toFixed(2)} da altura`);
+  walk(zombie, 0.5, 0, () => pose(0));
   assert.ok(Math.abs(zombie.object3D.scale.y - 1) < 1e-6);
   zombie.dispose();
 });

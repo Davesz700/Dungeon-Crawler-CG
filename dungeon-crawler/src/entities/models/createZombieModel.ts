@@ -121,9 +121,10 @@ export function createZombieModel(textures?: EnemyTextures): EnemyModel {
       const swing = Math.sin(stride + 0.6) * 0.12 * gait + breath * 0.03;
       // Ataque: ergue os braços na preparação e os desce com o tronco no golpe.
       const raise = windup * 1.1 - strike * 1.6;
-      const limp = death * 0.9; // braços caem ao morrer
-      leftArm.shoulder.rotation.x = ARM_FORWARD - raise + swing + limp;
-      rightArm.shoulder.rotation.x = ARM_FORWARD - raise - swing + limp;
+      // Ao morrer, os braços amolecem e vão para junto do corpo (rotação 0 = ao longo do tronco).
+      const alive = 1 - death;
+      leftArm.shoulder.rotation.x = (ARM_FORWARD - raise + swing) * alive;
+      rightArm.shoulder.rotation.x = (ARM_FORWARD - raise - swing) * alive;
       // Tronco: curvado, recua na preparação, avança no golpe e é empurrado para trás pelo dano.
       torso.rotation.x = 0.22 - windup * 0.12 + strike * 0.28 - hurt * 0.35 + breath * 0.02;
       torso.rotation.z = step * 0.05;

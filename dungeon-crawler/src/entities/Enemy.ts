@@ -168,8 +168,8 @@ export abstract class Enemy implements Damageable, EnemyBody, Updatable, Disposa
       if (this.emergeLeft > 0) {
         this.emergeLeft = Math.max(0, this.emergeLeft - deltaTime);
         const k = 1 - this.emergeLeft / this.emergeTotal;
-        // Sobe do chão com leve ultrapassagem no fim (ease-out-back).
-        const eased = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
+        // Sobe do chão de forma suave (smoothstep) com leve ultrapassagem perto do fim.
+        const eased = k * k * (3 - 2 * k) + 0.12 * Math.sin(Math.PI * k) * k * k;
         root.scale.set(1, Math.max(0.01, eased), 1);
       }
     } else {

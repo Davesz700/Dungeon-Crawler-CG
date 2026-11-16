@@ -14,7 +14,7 @@ Abra o endereço exibido pelo Vite. O painel oficial é a UI React/MUI, com menu
 
 A aplicação instancia o Player real. Durante a partida, a câmera é em primeira pessoa: clique na cena para capturar o mouse, use WASD/setas para mover, Shift para correr, botão esquerdo para atacar e botão direito para usar o escudo do Guerreiro. A HUD recebe vida, recurso e equipamento do Player. Os ataques são resolvidos pelo `CombatManager` (`src/combat/`): a espada do Guerreiro causa dano em todos os inimigos no arco e o projétil do Mago (esfera brilhante com halo) acerta o primeiro alvo ou parede e mostra um breve impacto. Detalhes em [docs/PLAYER.md](docs/PLAYER.md).
 
-O cenário é uma dungeon procedural gerada por algoritmo genético, com salas, corredores, spawn, saída e colisões exatas, implementada em `src/world/DungeonWorld.ts`. A geração é reproduzível por seed: o Core cria a seed da partida, deriva a seed de cada andar e a publica em `game:floor-changed`; a HUD mostra a seed atual. O andar contém inimigos escalados pelo número do andar (sem quantidade fixa) e poções de cura posicionadas em células válidas. Ao alcançar o marcador de saída, o Core solicita automaticamente a troca de andar. A sala fixa de `src/world/FixedWorld.ts` permanece apenas como cenário previsível de testes. Pressione **C** para observar a dungeon em uma segunda câmera perspectiva oblíqua elevada. Nesse modo, movimento, olhar e ataques ficam bloqueados, a arma é ocultada e o mouse fica livre para usar o painel de luzes. Pressione **C** ou o botão do painel para voltar; se necessário, clique na cena para recapturar o mouse.
+O cenário é uma dungeon procedural gerada por algoritmo genético, com salas, corredores, spawn, saída e colisões exatas, implementada em `src/world/DungeonWorld.ts`. A geração é reproduzível por seed: o Core cria a seed da partida, deriva a seed de cada andar e a publica em `game:floor-changed`; a HUD mostra a seed atual. O andar contém inimigos escalados pelo número do andar (até 12, distribuídos em salas fora da sala inicial, longe do Player e da saída; até 3 reforços por andar surgem fora da visão do Player) e poções de cura posicionadas em células válidas. Ao alcançar o marcador de saída, o Core solicita automaticamente a troca de andar. A sala fixa de `src/world/FixedWorld.ts` permanece apenas como cenário previsível de testes. Pressione **C** para observar a dungeon em uma segunda câmera perspectiva oblíqua elevada. Nesse modo, movimento, olhar e ataques ficam bloqueados, a arma é ocultada e o mouse fica livre para usar o painel de luzes. Pressione **C** ou o botão do painel para voltar; se necessário, clique na cena para recapturar o mouse.
 
 ## Etapas entregues
 
@@ -76,7 +76,7 @@ A ordem por frame é: entrada → Player → inimigos → Combat → Items/colet
 
 `requestNextFloor()` consolida solicitações até o final das coletas. O Core também detecta a chegada do Player à saída (`GameSession`) e solicita a transição sem esperar uma ação da UI. A transição limpa Combat, inimigos, Items e World, avança Progression, gera o novo andar com a seed derivada e publica `game:floor-changed { floor, seed }`. O Player é reposicionado e preserva seu estado. Reinício limpa também Player e Progression, mantendo a classe selecionada; as regras internas do reset pertencem aos módulos.
 
-A UI emite `ui:*` e assina mudanças de estado/andar. `player:health-changed`, `combat:*` e `entity:died` são emitidos pelos módulos responsáveis. Cada assinatura deve guardar e chamar a função de desinscrição no descarte. O Core reage à morte do ID do Player com `game-over`; Progression/chefes podem solicitar vitória por `finishRun("victory")`.
+A UI emite `ui:*` e assina mudanças de estado/andar. `player:health-changed`, `combat:*`, `entity:died`, `enemy:defeated` e `enemies:floor-cleared` são emitidos pelos módulos responsáveis. Cada assinatura deve guardar e chamar a função de desinscrição no descarte. O Core reage à morte do ID do Player com `game-over`; Progression/chefes podem solicitar vitória por `finishRun("victory")`.
 
 Módulos liberam os recursos que criaram em `dispose()`. World e sistemas do andar também fazem a limpeza em `reset()`. O Core encerra o loop, remove listeners/observadores, descarta os módulos e o renderer, limpa a cena e remove o canvas. `main.ts` faz o descarte em `pagehide` e na substituição de módulos pelo Vite.
 
@@ -122,8 +122,9 @@ Vida, recurso e equipamento vêm do Player integrado. Poções de cura já são 
 ## Pendências dos módulos
 
 - **World:** geração procedural integrada, com seeds reproduzíveis, colisões exatas, spawn/saída e gatilho automático da saída; restam ajustes de balanceamento e conteúdo.
-- **Combat & Entities:** chefe e balanceamento definitivo. CombatSystem, IA de perseguição/ataque e texturas dos inimigos já estão integrados.
-- **Items & Progression:** poção de cura e coleta implementadas. Inventário, armas, quantidade de poções balanceada e condição de conclusão/vitória continuam pendentes.
+- **Combat & Entities:** chefe e balanceamento definitivo. CombatSystem, IA, texturas, spawn por salas, reforços, reações de combate e sinais de pontuação/andar limpo já estão integrados.
+- **Items & Progression:** poção de cura e coleta implementadas. Inventário, armas, quantidade de poções balanceada, **soma da pontuação** (a partir de `enemy:defeated`) e condição de conclusão/vitória (podendo usar `enemies:floor-cleared`) continuam pendentes.
+- **UI:** exibir a pontuação recebida de quem a somar.
 - **UI:** exibe andar, seed, vida e recurso; conectar dados de inventário e chefe quando os módulos correspondentes estiverem disponíveis.
 
 O tamanho de célula padrão é 2 tanto em `DungeonWorld` quanto em `FixedWorld`; os atributos locais do Player estão em [docs/PLAYER.md](docs/PLAYER.md). Valores definitivos de balanceamento e regras exatas de persistência entre andares ainda exigem alinhamento da equipe. Detalhes do World em [docs/modules/world.md](docs/modules/world.md) e dos itens em [docs/modules/items.md](docs/modules/items.md).
@@ -196,3 +197,26 @@ As figuras, coordenadas UV e o relatório ficam em `docs/entrega-04/`, local e
 ignorado pelo Git. O modo de evidências usa a composição oficial com tempo e
 enquadramentos controlados para comparação; o teste de combate verifica o jogo
 em execução. Os PNGs de runtime acompanham os fontes.
+
+## Entrega 05 — Spawn, regras de combate e animações (Combat & Entities)
+
+Foco pedido pelo PM: spawn dos inimigos, dentro da entrega "Jogabilidade, interação e pontuação". Detalhes internos em [docs/modules/combat-entities.md](docs/modules/combat-entities.md).
+
+- **Spawn por andar** (`src/entities/spawn/`):
+  - Inimigos em salas, nunca na sala inicial, longe do Player (raio e caminho) e da saída, espalhados (3 u entre si) e com teto de 12.
+  - Corredores só como último recurso.
+  - Em 80 andares procedurais: corredores de 12% para 0%, sala inicial de 24% dos andares para 0, pares a menos de 3 u de 45 para 0.
+- **Reforços:** até 3 por andar, a cada 20 s de jogo, fora da visão do Player, crescendo do chão; registrados no Combat pelo Entities. `?fast-reinforcements` encurta o intervalo para 5 s (demonstração).
+- **Regras de combate:**
+  - O golpe do Player atordoa o inimigo, **cancela a preparação do ataque dele** e o empurra.
+  - Inimigos não se sobrepõem.
+  - Quem vê o Player alerta vizinhos.
+  - HP, dano, velocidade e percepção crescem por andar com teto; o andar 1 não muda.
+- **Animações corrigidas:** pulo do slime contínuo, passos pela distância, transições de ataque suaves, recuo ao levar dano, morte própria (zumbi cai, slime derrete) e zumbi parado sem "andar no lugar".
+- **Sinais para pontuação e conclusão** (acréscimos em `contracts/events.ts`):
+  - `enemy:defeated { entityId, kind, points, killerId, floor, position }`: slime 10, zumbi 25.
+  - `enemies:floor-cleared { floor, defeated }`.
+  - Soma e exibição da pontuação e regra de vitória ficam com Progression/Core/UI.
+- **Ferramenta:** `node --experimental-strip-types scripts/spawn/export-spawn-maps.mjs` gera mapas do spawn antes/depois em `docs/entrega-05/spawn/` (local).
+
+Na verificação desta entrega, `npm test` passou com 121 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram.

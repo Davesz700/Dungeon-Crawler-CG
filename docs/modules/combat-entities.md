@@ -16,16 +16,22 @@ src/entities/
 ├── Enemy.ts                 Base: Damageable + EnemyBody (HP, posição, pose)
 ├── Zombie.ts / Slime.ts     Stats, perfil de IA (ZOMBIE_AI/SLIME_AI) e modelo
 ├── ai/
+│   ├── difficulty.ts        Escala de atributos por andar
 │   ├── EnemyAIProfile.ts    Parâmetros de comportamento e EnemyPose
 │   ├── EnemyBrain.ts        Máquina de estados e seguimento de caminho
 │   └── GridPathfinder.ts    A* na grade do World
+├── spawn/
+│   ├── SpawnGrid.ts         Sala × corredor, sala inicial, distância por caminho
+│   ├── EnemySpawner.ts      Regras e distribuição do spawn inicial
+│   └── Reinforcements.ts    Reforços durante a partida
 └── models/
-    ├── EnemyModel.ts        Interface do modelo, flash, dispose, withTexture/prepareUVs
+    ├── EnemyModel.ts        Interface e estado de animação, flash, dispose, withTexture/prepareUVs
     ├── EnemyTextures.ts     Biblioteca de texturas compartilhada
     ├── uvMapping.ts         UVs em escala de mundo
     ├── createZombieModel.ts
     └── createSlimeModel.ts
 scripts/textures/            png.mjs, generate-enemy-textures.mjs, export-uv-layouts.mjs
+scripts/spawn/               export-spawn-maps.mjs (mapas do spawn antes/depois)
 ```
 
 ## Entrega 05 — Spawn, regras de combate e animações
@@ -34,11 +40,16 @@ scripts/textures/            png.mjs, generate-enemy-textures.mjs, export-uv-lay
 
 ### Etapa 1 — Spawn por andar (`src/entities/spawn/`)
 
-**Problema medido antes:** o spawn herdado da sala fixa escolhia células livres ao acaso, evitando só 2 células em volta do Player. No mapa procedural de 32 × 32:
-- Até 5 de 9 inimigos ficavam em corredores.
-- Inimigos podiam nascer dentro da sala inicial, que a seção 18.2 da arquitetura exige segura (salas têm até 8 células).
-- Não havia distância mínima entre inimigos (pares a 4,5 u).
-- A quantidade crescia sem limite (andar 10 = 23 inimigos).
+**Problema medido antes:** o spawn herdado da sala fixa escolhia células livres ao acaso, evitando só 2 células em volta do Player. Medição em 80 andares procedurais (40 seeds × andares 1 e 3), com a mesma classificação sala × corredor do `SpawnGrid`:
+
+| | Antes | Depois |
+|---|---|---|
+| Inimigos em corredor | 69 de 560 (12%) | 0 |
+| Inimigos na **sala inicial** (que a seção 18.2 exige segura) | 25, em 19 de 80 andares (24%) | 0 |
+| Pares de inimigos a menos de 3 u | 45 | 0 |
+| Andar 10 | 23 inimigos, sem teto | 12 (teto) |
+
+Uma estimativa inicial, feita com um critério mais grosseiro (≤ 2 vizinhos), contava cantos e bordas de sala como corredor e superestimava os corredores. Os números acima são os corretos.
 
 ```text
 src/entities/spawn/
@@ -73,7 +84,7 @@ src/entities/spawn/
 
 **Determinismo:** a semente do spawn combina andar, tamanho do mapa e células de spawn e saída. O mesmo mapa e andar geram o mesmo resultado; como o mapa depende da seed da partida, partidas diferentes geram distribuições diferentes.
 
-**Resultado nas mesmas seeds:**
+**Exemplos (spawn atual):**
 
 | Seed / andar | Inimigos | Em corredor | Na sala inicial | Salas usadas | Menor distância entre inimigos |
 |---|---|---|---|---|---|
@@ -236,6 +247,58 @@ Testes: `tests/score-signals.test.mjs` (6 casos):
 - Nada em troca de andar, reinício ou andar vazio.
 - Reforços encerrados no andar limpo.
 - `dispose` cancela a escuta.
+
+### Etapa 6 — Integração, verificação e vídeo
+
+Verificação final da branch:
+
+| Comando | Resultado |
+|---|---|
+| `npm test` | **121 testes passando** (90 anteriores + 6 spawn + 6 reforços + 8 animação + 5 regras + 6 sinais) |
+| `npm run typecheck` | sem erros |
+| `npm run build` | ok, com os mesmos avisos de antes |
+| `npm run test:browser` | PASS nas quatro verificações (apresentação, combate real, texturas normal e checker) |
+
+**Verificação visual** (Chrome headless, imagens locais em `docs/entrega-05/`):
+- Mapas de spawn antes/depois em várias seeds.
+- Poses de preparação, golpe, dano, morte e surgimento com os modelos reais.
+
+Ao revisar as capturas, duas falhas que os testes não pegavam foram corrigidas e ganharam teste:
+- Braços do zumbi apontando para cima na morte.
+- Surgimento rápido demais (corpo inteiro já na metade do tempo).
+
+**Opção de demonstração:** `?fast-reinforcements` na URL faz os reforços surgirem a cada 5 s, para o vídeo. É uma linha em `src/ui/composeApp.ts`, como `?uv-checker`.
+
+**Roteiro sugerido do trecho de Combat & Entities no vídeo** (cerca de 1 min):
+1. Iniciar como Guerreiro e mostrar a sala inicial vazia (spawn seguro). Abrir a vista elevada (**C**) para mostrar inimigos espalhados por salas diferentes.
+2. Entrar numa sala: um inimigo percebe o Player e acorda o vizinho (alerta).
+3. Esperar o zumbi erguer os braços e golpeá-lo durante a preparação: o ataque é cancelado, ele recua e é empurrado.
+4. Derrotar o zumbi (cai para trás) e um slime (derrete). Mostrar o placar, quando a UI exibir os pontos de `enemy:defeated`.
+5. Com `?fast-reinforcements`, ficar alguns segundos no corredor e mostrar um reforço surgindo do chão fora da visão e vindo atrás do Player.
+6. Deixar um slime acertar o Player até a derrota, mostrando a consequência e o reinício.
+
+**Pontos de atenção no merge:**
+- `src/contracts/events.ts` e `src/contracts/entities.ts` (Core) ganharam **somente acréscimos**: `enemy:defeated`, `enemies:floor-cleared` e `EnemyKind`.
+- `src/ui/composeApp.ts`: a URL é lida uma vez em `params` e há a nova opção `reinforcements` para `?fast-reinforcements`.
+- `EnemyPose` e `EnemyModel.animate` mudaram de assinatura, mas são internos ao Entities.
+- A morte dura 0,65 s para caber nos 0,7 s que `tests/combat-browser.mjs` exige.
+- O `.gitignore` da equipe mantém as imagens de entrega locais; elas vão anexadas na PR.
+
+**Fora do escopo (outros módulos):**
+- Somar e exibir a pontuação (Progression/Core e UI).
+- Regra de vitória e `finishRun` (Progression).
+- Controles, pulo e esquiva do Player (Player).
+- Itens (Items).
+- Chefe: extra não iniciado nesta entrega.
+
+### Ideias futuras (Entrega 05)
+
+- **Chefe** no andar final: reaproveitar `EnemyBrain` com investida e golpe em área; sua morte como sinal de vitória.
+- **Slime que cospe projétil**, reaproveitando `ProjectileVisuals` na cor laranja.
+- **Spawn com papéis por sala:** sala de emboscada (inimigos parados até o Player entrar) e sala de guarda perto da saída.
+- **Reforços com aviso sonoro** e partículas de terra no surgimento.
+- **Morte com partículas e ossos/poça persistentes** por alguns segundos (com limite, por desempenho).
+- **Pontos com multiplicador por andar e combo** de mortes rápidas, decididos por quem somar a pontuação.
 
 ## Entrega 04 — Combat, IA dos inimigos e texturas
 

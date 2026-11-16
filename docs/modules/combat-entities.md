@@ -67,12 +67,12 @@ src/entities/spawn/
 
 | Regra | Valor | Efeito |
 |---|---|---|
-| `maxEnemies` | 12 | Teto de inimigos iniciais por andar |
+| `maxEnemies` | 18 | Teto de inimigos iniciais por andar |
 | `safeCells` | 2 | Raio de Chebyshev livre em volta do Player |
 | `minPathCells` | 4 | Distância mínima por caminho até o Player |
 | `exitClearance` | 1 | Raio livre em volta da saída |
-| `minSeparation` | 3 u | Distância mínima entre dois inimigos |
-| `maxPerRoom` | 3 | Tamanho máximo dos grupos por sala na primeira passada |
+| `minSeparation` | 2,5 u | Distância mínima entre dois inimigos |
+| `maxPerRoom` | 4 | Tamanho máximo dos grupos por sala na primeira passada |
 
 **Distribuição** (`planSpawns`):
 1. Células elegíveis: alcançáveis, longe do Player (raio e caminho), longe da saída e **fora da sala inicial** quando há outras salas. Numa sala única, como a `FixedWorld`, valem só as distâncias.
@@ -80,7 +80,7 @@ src/entities/spawn/
 3. Se todas as salas chegarem a `maxPerRoom`, uma segunda passada lota salas. **Corredores só recebem inimigos se não houver lugar em nenhuma sala.**
 4. Pedidos sem lugar válido são descartados.
 
-**Composição** (`floorComposition`): mantém a progressão anterior (`1 + andar` zumbis e `2 + andar` slimes; 5 no andar 1, preservando os testes de navegador), reduzida proporcionalmente ao teto. `counts` fixos continuam aceitos.
+**Composição** (`floorComposition`, constantes em `FLOOR_COMPOSITION`): `2 + andar` zumbis e `4 + andar` slimes, reduzida proporcionalmente ao teto. São 8 no andar 1, 12 no andar 3 e 18 (teto) a partir do andar 6. `counts` fixos continuam aceitos. Valores elevados no ajuste de dificuldade (ver "Ajuste de dificuldade").
 
 **Determinismo:** a semente do spawn combina andar, tamanho do mapa e células de spawn e saída. O mesmo mapa e andar geram o mesmo resultado; como o mapa depende da seed da partida, partidas diferentes geram distribuições diferentes.
 
@@ -109,9 +109,9 @@ Inimigos que surgem enquanto o Player explora o andar, criando pressão sem nasc
 
 | Regra | Valor | Efeito |
 |---|---|---|
-| `interval` | 20 s | Tempo de jogo entre reforços (só conta em `playing`) |
-| `maxPerFloor` | 3 | Cota por andar; impede inimigos e pontos infinitos |
-| `maxAlive` | 12 | Com tantos vivos, espera alguém morrer |
+| `interval` | 15 s | Tempo de jogo entre reforços (só conta em `playing`) |
+| `maxPerFloor` | 5 | Cota por andar; impede inimigos e pontos infinitos |
+| `maxAlive` | 18 | Com tantos vivos, espera alguém morrer |
 | `minDistance` | 10 u | Distância mínima em linha reta até o Player |
 | `minPathCells` | 8 | Distância mínima por caminho até o Player |
 | `minSeparation` | 3 u | Distância mínima até outros inimigos |
@@ -290,6 +290,22 @@ Ao revisar as capturas, duas falhas que os testes não pegavam foram corrigidas 
 - Controles, pulo e esquiva do Player (Player).
 - Itens (Items).
 - Chefe: extra não iniciado nesta entrega.
+
+### Ajuste de dificuldade: mais inimigos
+
+Pedido após a etapa 6: deixar o jogo mais difícil com mais inimigos. Só valores mudaram; as regras de posicionamento continuam valendo.
+
+| Parâmetro | Antes | Agora |
+|---|---|---|
+| Inimigos por andar (`FLOOR_COMPOSITION`) | `1+andar` zumbis, `2+andar` slimes (andar 1 = 5) | `2+andar` zumbis, `4+andar` slimes (andar 1 = **8**, andar 3 = 12) |
+| Teto por andar (`maxEnemies`) | 12 | **18** |
+| Grupo máximo por sala (`maxPerRoom`) | 3 | **4** |
+| Distância mínima entre inimigos (`minSeparation`) | 3 u | **2,5 u** |
+| Reforços por andar / intervalo / vivos | 3 / 20 s / 12 | **5 / 15 s / 18** |
+
+- **Capacidade:** em 300 seeds procedurais, os andares 1, 2 e 3 sempre receberam a quantidade pedida.
+- **Testes de navegador:** `tests/browser.html` e `tests/combat-browser.mjs` (Core) tinham as quantidades fixas (5, 7 e 8 registros). Passaram a calculá-las com `floorComposition`, então novos ajustes de balanceamento não os quebram.
+- **Testes de `tests/entities.test.mjs`:** também passaram a usar a composição.
 
 ### Ideias futuras (Entrega 05)
 

@@ -27,9 +27,9 @@ export interface ReinforcementRules {
 }
 
 export const DEFAULT_REINFORCEMENT_RULES: ReinforcementRules = {
-  interval: 20,
-  maxPerFloor: 3,
-  maxAlive: 12,
+  interval: 15,
+  maxPerFloor: 5,
+  maxAlive: 18,
   minDistance: 10,
   minPathCells: 8,
   minSeparation: 3,

@@ -6,6 +6,10 @@ import { EntitiesManager } from "../src/entities/EntitiesManager.ts";
 import { Slime } from "../src/entities/Slime.ts";
 import { Zombie } from "../src/entities/Zombie.ts";
 import { FixedWorld } from "../src/world/FixedWorld.ts";
+import { DEFAULT_SPAWN_RULES, floorComposition } from "../src/entities/spawn/EnemySpawner.ts";
+
+/** Inimigos do andar 1 segundo a composição do Entities (balanceamento ajustável). */
+const FLOOR_ONE = (({ zombies, slimes }) => zombies + slimes)(floorComposition(1, DEFAULT_SPAWN_RULES.maxEnemies));
 
 function openMap(size = 10, cellSize = 2) {
   return {
@@ -56,8 +60,8 @@ test("spawn posiciona inimigos em centros de células livres, longe do spawn", (
   const map = openMap();
   manager.spawn(map, 1);
   const targets = manager.getTargets();
-  assert.equal(targets.length, 5);
-  assert.equal(new Set(targets.map((t) => t.id)).size, 5);
+  assert.equal(targets.length, FLOOR_ONE);
+  assert.equal(new Set(targets.map((t) => t.id)).size, FLOOR_ONE);
   for (const target of targets) {
     const p = target.getPosition();
     assert.equal(p.y, 0);
@@ -79,7 +83,7 @@ test("morte emite entity:died uma vez e remove o inimigo após a animação", ()
   manager.update(0.1);
   manager.update(0.1);
   assert.deepEqual(died, [first.id]);
-  assert.equal(manager.getTargets().length, 4);
+  assert.equal(manager.getTargets().length, FLOOR_ONE - 1);
   manager.update(1);
   manager.update(0.1);
   assert.deepEqual(died, [first.id]);

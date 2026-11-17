@@ -45,6 +45,15 @@ export interface GameEvents {
     floor: number;
     position: Vector3;
   };
+  /**
+   * Ataque inimigo: `windup` quando começa a preparação (aviso) e `strike` quando o golpe sai.
+   * Emitido por Entities; útil para sons e feedback visual.
+   */
+  "enemy:attack": { entityId: string; kind: EnemyKind; phase: "windup" | "strike"; position: Vector3 };
+  /** Golpe inimigo defendido pelo escudo: o inimigo recua atordoado (emitido por Entities). */
+  "enemy:blocked": { entityId: string; kind: EnemyKind; targetId: string; position: Vector3 };
+  /** Reforço surgindo do chão durante o andar (emitido por Entities). */
+  "enemy:reinforcement": { entityId: string; kind: EnemyKind; position: Vector3 };
   /** Andar sem inimigos vivos, uma vez por andar (emitido por Entities). */
   "enemies:floor-cleared": { floor: number; defeated: number };
   "player:health-changed": { hp: number; maxHp: number };

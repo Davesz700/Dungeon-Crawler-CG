@@ -327,6 +327,51 @@ Segundo pedido: mais inimigos, ficando mais rápidos com os andares, e mais dano
 - **Custo da IA:** com 24 inimigos perseguindo pelo andar inteiro, média de 0,08 ms por frame, p95 de 0,13 ms e pico isolado de 9,7 ms quando todos calculam caminho ao mesmo tempo (orçamento de 16,7 ms a 60 FPS).
 - **Testes:** valores fixos de dano e composição nos testes passaram a vir das constantes. Há um caso novo em `tests/combat-rules.test.mjs` para a rapidez por andar.
 
+### Escudo mais recompensador e sinais para efeitos sonoros
+
+Pedido após os ajustes de dificuldade, limitado ao Combat & Entities. O que depende de Player, World e Core/UI ficou como sugestão planejada (abaixo e em `.agent-local/notebook-pendencias-entrega-05.md`).
+
+**Recuo no escudo** (`EnemyBrain.onBlocked`):
+- Quando o golpe do inimigo acerta o Player e ele recebe **menos que o dano pedido sem morrer**, o golpe foi defendido. Hoje a única redução é o escudo do Guerreiro, que absorve 60%. Um golpe fatal nunca conta como defesa.
+- O inimigo recua desequilibrado por `blockedStagger` e é empurrado `blockedKnockback` para longe, deslizando nas paredes. Nesse tempo não anda nem prepara outro golpe, o que abre a janela para o contra-ataque.
+- Valores:
+
+| | Zumbi | Slime |
+|---|---|---|
+| Atordoamento após bloqueio | 0,9 s | 1,1 s |
+| Recuo após bloqueio | 0,9 u | 1,6 u |
+| Atordoamento de golpe comum, para comparação | 0,3 s | 0,45 s |
+
+- Não exige mudança no Player nem em contratos: o cérebro lê o `HitResult` que o `combat.attack()` já retorna.
+
+**Eventos novos** (somente acréscimos em `contracts/events.ts`; posições copiadas):
+
+| Evento | Quando | Uso sugerido |
+|---|---|---|
+| `enemy:attack { entityId, kind, phase, position }` | `phase: "windup"` ao começar a preparação; `"strike"` quando o golpe sai | Som de aviso (rosnado/compressão) e de golpe |
+| `enemy:blocked { entityId, kind, targetId, position }` | Golpe defendido pelo escudo | Som metálico de defesa, tremor de tela |
+| `enemy:reinforcement { entityId, kind, position }` | Reforço surgindo do chão | Som de terra/surgimento |
+
+- O cérebro avisa o gerenciador por `AIContext.notify` (opcional).
+- O gerenciador enfileira os avisos e publica depois que todos os cérebros atualizaram; nenhum ouvinte vê o andar no meio da atualização. `reset()` descarta a fila.
+
+Testes: `tests/shield-and-signals.test.mjs` (5 casos):
+- Bloqueio gera recuo mais longo e o evento.
+- Sem escudo, não há recuo.
+- Golpe fatal não conta como defesa.
+- Preparação e golpe publicados uma vez cada, com posição copiada.
+- Reforço publicado com o id do novo inimigo.
+
+### Pendências fora do módulo (sugestões planejadas)
+
+Resumo; o plano completo, com hipóteses, etapas e critérios, está em `.agent-local/notebook-pendencias-entrega-05.md`.
+
+| Pendência | Dono | Resumo da proposta |
+|---|---|---|
+| Tranco da câmera ao virar perto da parede | Player | Hipótese principal: picos de `movementX` do mouse capturado no Chrome/Windows, somados sem filtro em `PointerInput`. Usar `unadjustedMovement` e filtrar valores fora da curva. Conferir também o vaivém da colisão por bisseção e a arma atravessando a parede |
+| Escudo: defesa só de frente, defesa perfeita, stamina | Player | Complementa o recuo já feito no Entities |
+| Efeitos sonoros | Core ou UI (dono a definir) + eventos novos do Player | `AudioManager` que só escuta o EventBus, com sons sintetizados por WebAudio, sem arquivos nem dependências |
+
 ### Ideias futuras (Entrega 05)
 
 - **Chefe** no andar final: reaproveitar `EnemyBrain` com investida e golpe em área; sua morte como sinal de vitória.

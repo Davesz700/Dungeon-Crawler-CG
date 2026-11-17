@@ -24,6 +24,8 @@ export const ZOMBIE_AI: EnemyAIProfile = {
   cooldown: 1.2,
   staggerDuration: 0.3,
   knockback: 0.5,
+  blockedStagger: 0.9,
+  blockedKnockback: 0.9,
 };
 
 /** Inimigo lento e resistente. Valores provisórios até o balanceamento (ARCHITECTURE §14). */

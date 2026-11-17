@@ -76,7 +76,7 @@ A ordem por frame é: entrada → Player → inimigos → Combat → Items/colet
 
 `requestNextFloor()` consolida solicitações até o final das coletas. O Core também detecta a chegada do Player à saída (`GameSession`) e solicita a transição sem esperar uma ação da UI. A transição limpa Combat, inimigos, Items e World, avança Progression, gera o novo andar com a seed derivada e publica `game:floor-changed { floor, seed }`. O Player é reposicionado e preserva seu estado. Reinício limpa também Player e Progression, mantendo a classe selecionada; as regras internas do reset pertencem aos módulos.
 
-A UI emite `ui:*` e assina mudanças de estado/andar. `player:health-changed`, `combat:*`, `entity:died`, `enemy:defeated` e `enemies:floor-cleared` são emitidos pelos módulos responsáveis. Cada assinatura deve guardar e chamar a função de desinscrição no descarte. O Core reage à morte do ID do Player com `game-over`; Progression/chefes podem solicitar vitória por `finishRun("victory")`.
+A UI emite `ui:*` e assina mudanças de estado/andar. `player:health-changed`, `combat:*`, `entity:died`, `enemy:defeated`, `enemies:floor-cleared`, `enemy:attack`, `enemy:blocked` e `enemy:reinforcement` são emitidos pelos módulos responsáveis. Cada assinatura deve guardar e chamar a função de desinscrição no descarte. O Core reage à morte do ID do Player com `game-over`; Progression/chefes podem solicitar vitória por `finishRun("victory")`.
 
 Módulos liberam os recursos que criaram em `dispose()`. World e sistemas do andar também fazem a limpeza em `reset()`. O Core encerra o loop, remove listeners/observadores, descarta os módulos e o renderer, limpa a cena e remove o canvas. `main.ts` faz o descarte em `pagehide` e na substituição de módulos pelo Vite.
 
@@ -217,6 +217,8 @@ Foco pedido pelo PM: spawn dos inimigos, dentro da entrega "Jogabilidade, intera
   - `enemy:defeated { entityId, kind, points, killerId, floor, position }`: slime 10, zumbi 25.
   - `enemies:floor-cleared { floor, defeated }`.
   - Soma e exibição da pontuação e regra de vitória ficam com Progression/Core/UI.
+- **Escudo:** golpe inimigo que bate no escudo erguido deixa o inimigo atordoado por mais tempo (zumbi 0,9 s, slime 1,1 s) e o empurra para trás (0,9 u e 1,6 u), abrindo espaço para o contra-ataque.
+- **Sinais para sons:** `enemy:attack` (preparação e golpe), `enemy:blocked` e `enemy:reinforcement`, além de `enemy:defeated` e `combat:hit`. Ainda não existe módulo de áudio; ver pendências no doc do módulo.
 - **Ferramenta:** `node --experimental-strip-types scripts/spawn/export-spawn-maps.mjs` gera mapas do spawn antes/depois em `docs/entrega-05/spawn/` (local).
 
 Na verificação desta entrega, `npm test` passou com 121 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram.

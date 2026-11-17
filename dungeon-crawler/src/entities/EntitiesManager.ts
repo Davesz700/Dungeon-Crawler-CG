@@ -5,7 +5,9 @@ import type { Damageable } from "../contracts/entity";
 import type { EventBus } from "../contracts/event-bus";
 import type { InputSource } from "../contracts/input";
 import type { WorldMap } from "../contracts/world";
-import { type AIContext, type AITargetSnapshot, EnemyBrain, type EnemyAIState } from "./ai/EnemyBrain.ts";
+import {
+  type AIContext, type AITargetSnapshot, EnemyBrain, type EnemyAIState, type EnemySignal,
+} from "./ai/EnemyBrain.ts";
 import { GridPathfinder } from "./ai/GridPathfinder.ts";
 import type { Enemy } from "./Enemy.ts";
 import { EnemyTextureLibrary } from "./models/EnemyTextures.ts";
@@ -83,6 +85,9 @@ export class EntitiesManager implements EntitiesModule {
   private readonly killers = new Map<string, string>();
   private unsubscribeHits: (() => void) | null = null;
   private defeatedThisFloor = 0;
+  /** Avisos dos cérebros no frame; publicados depois que todos atualizaram. */
+  private readonly signals: EnemySignal[] = [];
+  private readonly notify = (signal: EnemySignal) => { this.signals.push(signal); };
   private floorCleared = false;
   private readonly target?: AITarget;
   private readonly combat?: CombatSystem;
@@ -184,6 +189,7 @@ export class EntitiesManager implements EntitiesModule {
         // Reforço surgindo do chão ainda não percebe nem ataca.
         if (!enemy.isEmerging) brain.update(deltaTime, context);
       }
+      this.publishSignals();
       this.propagateAlerts(context.map);
       this.separateEnemies(context.map);
     }
@@ -227,6 +233,7 @@ export class EntitiesManager implements EntitiesModule {
     this.spawnGrid = null;
     this.director?.reset();
     this.killers.clear();
+    this.signals.length = 0;
     this.defeatedThisFloor = 0;
     this.floorCleared = false;
   }
@@ -259,7 +266,19 @@ export class EntitiesManager implements EntitiesModule {
         cell: { x: Math.floor(position.x / s), z: Math.floor(position.z / s) },
       };
     }
-    return { map: this.map, pathfinder: this.pathfinder, combat: this.combat, target };
+    return { map: this.map, pathfinder: this.pathfinder, combat: this.combat, target, notify: this.notify };
+  }
+
+  /** Converte os avisos dos cérebros em eventos (sons/feedback), com tipo e posição copiada. */
+  private publishSignals(): void {
+    const pending = this.signals.splice(0, this.signals.length);
+    for (const signal of pending) {
+      const enemy = this.slots.find((slot) => slot.enemy.id === signal.entityId)?.enemy;
+      if (!enemy) continue;
+      const base = { entityId: enemy.id, kind: enemy.kind, position: enemy.getPosition() };
+      if (signal.type === "blocked") this.events.emit("enemy:blocked", { ...base, targetId: signal.targetId });
+      else this.events.emit("enemy:attack", { ...base, phase: signal.type });
+    }
   }
 
   /**
@@ -347,6 +366,7 @@ export class EntitiesManager implements EntitiesModule {
     this.root.add(enemy.object3D);
     // Spawns posteriores são registrados pelo próprio módulo (ARCHITECTURE §16).
     this.combat?.registerTarget(enemy);
+    this.events.emit("enemy:reinforcement", { entityId: enemy.id, kind: enemy.kind, position: enemy.getPosition() });
   }
 
   private createEnemy(kind: EnemyKind): Enemy {

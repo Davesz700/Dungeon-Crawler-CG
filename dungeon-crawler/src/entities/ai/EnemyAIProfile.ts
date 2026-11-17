@@ -26,6 +26,10 @@ export interface EnemyAIProfile {
   readonly staggerDuration: number;
   /** Distância do empurrão ao levar dano, para longe do Player. */
   readonly knockback: number;
+  /** Atordoamento quando o golpe bate no escudo do Player (recompensa por defender). */
+  readonly blockedStagger: number;
+  /** Recuo quando o golpe bate no escudo do Player. */
+  readonly blockedKnockback: number;
 }
 
 /** Pose pedida pela IA a cada frame; o Enemy suaviza as transições antes de aplicar ao modelo. */

@@ -24,6 +24,8 @@ export const SLIME_AI: EnemyAIProfile = {
   cooldown: 1,
   staggerDuration: 0.45,
   knockback: 1,
+  blockedStagger: 1.1,
+  blockedKnockback: 1.6,
 };
 
 /** Inimigo fraco e baixo. Valores provisórios até o balanceamento (ARCHITECTURE §14). */

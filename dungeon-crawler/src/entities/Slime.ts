@@ -19,7 +19,7 @@ export const SLIME_AI: EnemyAIProfile = {
   turnSpeed: 6,
   attackRange: 0.9,
   attackArc: Math.PI / 2,
-  damage: 6,
+  damage: 10,
   windup: 0.35,
   cooldown: 1,
   staggerDuration: 0.45,

@@ -7,8 +7,9 @@ import type { EnemyAIProfile } from "./EnemyAIProfile.ts";
  */
 export const DIFFICULTY = {
   hp: { perFloor: 0.15, max: 2.5 },
-  damage: { perFloor: 0.1, max: 2 },
-  speed: { perFloor: 0.04, max: 1.3 },
+  damage: { perFloor: 0.15, max: 2.5 },
+  /** Velocidade: andar 6 = ×1,5; teto ×1,8 (slime ainda abaixo da caminhada do Player, 4 u/s). */
+  speed: { perFloor: 0.1, max: 1.8 },
   perception: { perFloor: 0.05, max: 1.4 },
 } as const;
 
@@ -24,13 +25,20 @@ export function scaledMaxHp(baseHp: number, floor: number): number {
   return Math.round(baseHp * floorMultiplier(DIFFICULTY.hp, floor));
 }
 
-/** Perfil de IA do andar: mais dano, velocidade e percepção (desistência acompanha a percepção). */
+/**
+ * Perfil de IA do andar: mais dano, percepção e **rapidez** — anda e gira mais rápido e ataca
+ * com mais frequência (cooldown dividido pelo mesmo multiplicador). A preparação do golpe
+ * (janela de reação do Player) não encurta.
+ */
 export function scaledProfile(base: EnemyAIProfile, floor: number): EnemyAIProfile {
   const perception = floorMultiplier(DIFFICULTY.perception, floor);
+  const quickness = floorMultiplier(DIFFICULTY.speed, floor);
   return {
     ...base,
     damage: Math.round(base.damage * floorMultiplier(DIFFICULTY.damage, floor)),
-    speed: base.speed * floorMultiplier(DIFFICULTY.speed, floor),
+    speed: base.speed * quickness,
+    turnSpeed: base.turnSpeed * quickness,
+    cooldown: base.cooldown / quickness,
     perceptionRadius: base.perceptionRadius * perception,
     loseRadius: base.loseRadius * perception,
   };

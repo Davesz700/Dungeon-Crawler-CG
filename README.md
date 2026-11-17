@@ -14,7 +14,7 @@ Abra o endereço exibido pelo Vite. O painel oficial é a UI React/MUI, com menu
 
 A aplicação instancia o Player real. Durante a partida, a câmera é em primeira pessoa: clique na cena para capturar o mouse, use WASD/setas para mover, Shift para correr, botão esquerdo para atacar e botão direito para usar o escudo do Guerreiro. A HUD recebe vida, recurso e equipamento do Player. Os ataques são resolvidos pelo `CombatManager` (`src/combat/`): a espada do Guerreiro causa dano em todos os inimigos no arco e o projétil do Mago (esfera brilhante com halo) acerta o primeiro alvo ou parede e mostra um breve impacto. Detalhes em [docs/PLAYER.md](docs/PLAYER.md).
 
-O cenário é uma dungeon procedural gerada por algoritmo genético, com salas, corredores, spawn, saída e colisões exatas, implementada em `src/world/DungeonWorld.ts`. A geração é reproduzível por seed: o Core cria a seed da partida, deriva a seed de cada andar e a publica em `game:floor-changed`; a HUD mostra a seed atual. O andar contém inimigos escalados pelo número do andar (8 no andar 1, até 18; distribuídos em salas fora da sala inicial, longe do Player e da saída; até 5 reforços por andar surgem fora da visão do Player) e poções de cura posicionadas em células válidas. Ao alcançar o marcador de saída, o Core solicita automaticamente a troca de andar. A sala fixa de `src/world/FixedWorld.ts` permanece apenas como cenário previsível de testes. Pressione **C** para observar a dungeon em uma segunda câmera perspectiva oblíqua elevada. Nesse modo, movimento, olhar e ataques ficam bloqueados, a arma é ocultada e o mouse fica livre para usar o painel de luzes. Pressione **C** ou o botão do painel para voltar; se necessário, clique na cena para recapturar o mouse.
+O cenário é uma dungeon procedural gerada por algoritmo genético, com salas, corredores, spawn, saída e colisões exatas, implementada em `src/world/DungeonWorld.ts`. A geração é reproduzível por seed: o Core cria a seed da partida, deriva a seed de cada andar e a publica em `game:floor-changed`; a HUD mostra a seed atual. O andar contém inimigos escalados pelo número do andar (12 no andar 1, 20 no andar 3, até 24; distribuídos em salas fora da sala inicial, longe do Player e da saída; até 6 reforços por andar surgem fora da visão do Player; ficam mais rápidos e fortes a cada andar) e poções de cura posicionadas em células válidas. Ao alcançar o marcador de saída, o Core solicita automaticamente a troca de andar. A sala fixa de `src/world/FixedWorld.ts` permanece apenas como cenário previsível de testes. Pressione **C** para observar a dungeon em uma segunda câmera perspectiva oblíqua elevada. Nesse modo, movimento, olhar e ataques ficam bloqueados, a arma é ocultada e o mouse fica livre para usar o painel de luzes. Pressione **C** ou o botão do painel para voltar; se necessário, clique na cena para recapturar o mouse.
 
 ## Etapas entregues
 
@@ -203,15 +203,15 @@ em execução. Os PNGs de runtime acompanham os fontes.
 Foco pedido pelo PM: spawn dos inimigos, dentro da entrega "Jogabilidade, interação e pontuação". Detalhes internos em [docs/modules/combat-entities.md](docs/modules/combat-entities.md).
 
 - **Spawn por andar** (`src/entities/spawn/`):
-  - Inimigos em salas, nunca na sala inicial, longe do Player (raio e caminho) e da saída, espalhados (2,5 u entre si) e com teto de 18 (8 no andar 1, 12 no andar 3).
+  - Inimigos em salas, nunca na sala inicial, longe do Player (raio e caminho) e da saída, espalhados (2,5 u entre si) e com teto de 24 (12 no andar 1, 20 no andar 3).
   - Corredores só como último recurso.
   - Em 80 andares procedurais: corredores de 12% para 0%, sala inicial de 24% dos andares para 0, pares a menos de 3 u de 45 para 0.
-- **Reforços:** até 5 por andar, a cada 15 s de jogo, fora da visão do Player, crescendo do chão; registrados no Combat pelo Entities. `?fast-reinforcements` encurta o intervalo para 5 s (demonstração).
+- **Reforços:** até 6 por andar, a cada 12 s de jogo, fora da visão do Player, crescendo do chão; registrados no Combat pelo Entities. `?fast-reinforcements` encurta o intervalo para 5 s (demonstração).
 - **Regras de combate:**
   - O golpe do Player atordoa o inimigo, **cancela a preparação do ataque dele** e o empurra.
   - Inimigos não se sobrepõem.
   - Quem vê o Player alerta vizinhos.
-  - HP, dano, velocidade e percepção crescem por andar com teto; o andar 1 não muda.
+  - Dano base maior (zumbi 16, slime 10). Por andar: dano +15% (teto ×2,5), velocidade, giro e frequência de ataque +10% (teto ×1,8, ainda abaixo da caminhada do Player), HP +15% e percepção +5%. A preparação do golpe não encurta.
 - **Animações corrigidas:** pulo do slime contínuo, passos pela distância, transições de ataque suaves, recuo ao levar dano, morte própria (zumbi cai, slime derrete) e zumbi parado sem "andar no lugar".
 - **Sinais para pontuação e conclusão** (acréscimos em `contracts/events.ts`):
   - `enemy:defeated { entityId, kind, points, killerId, floor, position }`: slime 10, zumbi 25.

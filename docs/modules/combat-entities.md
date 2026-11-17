@@ -80,7 +80,7 @@ src/entities/spawn/
 3. Se todas as salas chegarem a `maxPerRoom`, uma segunda passada lota salas. **Corredores só recebem inimigos se não houver lugar em nenhuma sala.**
 4. Pedidos sem lugar válido são descartados.
 
-**Composição** (`floorComposition`, constantes em `FLOOR_COMPOSITION`): `2 + andar` zumbis e `4 + andar` slimes, reduzida proporcionalmente ao teto. São 8 no andar 1, 12 no andar 3 e 18 (teto) a partir do andar 6. `counts` fixos continuam aceitos. Valores elevados no ajuste de dificuldade (ver "Ajuste de dificuldade").
+**Composição** (`floorComposition`, constantes em `FLOOR_COMPOSITION`): `3 + 2·andar` zumbis e `5 + 2·andar` slimes, reduzida proporcionalmente ao teto. São 12 no andar 1, 16 no andar 2, 20 no andar 3 e 24 (teto) a partir do andar 4. `counts` fixos continuam aceitos. Valores elevados no ajuste de dificuldade (ver "Ajuste de dificuldade").
 
 **Determinismo:** a semente do spawn combina andar, tamanho do mapa e células de spawn e saída. O mesmo mapa e andar geram o mesmo resultado; como o mapa depende da seed da partida, partidas diferentes geram distribuições diferentes.
 
@@ -197,8 +197,8 @@ Dão consequência às ações do Player ("atacar", "desviar") e às interaçõe
 | Atributo | Por andar | Teto |
 |---|---|---|
 | HP | +15% | ×2,5 |
-| Dano | +10% | ×2 |
-| Velocidade | +4% | ×1,3 |
+| Dano | +15% | ×2,5 |
+| Velocidade, giro e frequência de ataque (cooldown ÷ multiplicador) | +10% | ×1,8 |
 | Percepção e desistência | +5% | ×1,4 |
 
 - `Zombie`/`Slime` recebem o andar no construtor; o `EntitiesManager` repassa o andar atual, inclusive para reforços.
@@ -307,6 +307,26 @@ Pedido após a etapa 6: deixar o jogo mais difícil com mais inimigos. Só valor
 - **Testes de navegador:** `tests/browser.html` e `tests/combat-browser.mjs` (Core) tinham as quantidades fixas (5, 7 e 8 registros). Passaram a calculá-las com `floorComposition`, então novos ajustes de balanceamento não os quebram.
 - **Testes de `tests/entities.test.mjs`:** também passaram a usar a composição.
 
+### Ajuste de dificuldade 2: ainda mais inimigos, mais rápidos e mais dano
+
+Segundo pedido: mais inimigos, ficando mais rápidos com os andares, e mais dano.
+
+| Parâmetro | Ajuste 1 | Ajuste 2 |
+|---|---|---|
+| Inimigos por andar (`FLOOR_COMPOSITION`) | `2+andar` / `4+andar` (andar 1 = 8) | `3+2·andar` zumbis / `5+2·andar` slimes (andar 1 = **12**, 2 = 16, 3 = 20) |
+| Teto por andar / por sala | 18 / 4 | **24 / 5** |
+| Reforços por andar / intervalo / vivos | 5 / 15 s / 18 | **6 / 12 s / 24** |
+| Dano base zumbi / slime | 10 / 6 | **16 / 10** |
+| Dano por andar | +10%, teto ×2 | **+15%, teto ×2,5** |
+| Velocidade por andar | +4%, teto ×1,3 | **+10%, teto ×1,8**, aplicado também ao giro e à frequência de ataque |
+
+- **Rapidez por andar** (`scaledProfile`): o multiplicador de velocidade também acelera o giro e divide o cooldown, então o inimigo ataca mais vezes. **A preparação do golpe não encurta**, preservando a janela para o Player reagir ou interromper.
+- **No teto, o slime anda a 3,96 u/s**, ainda abaixo da caminhada do Player (4 u/s), e o Player sempre consegue fugir correndo.
+- **Andar 1:** zumbi continua com 60 de HP. O dano do primeiro golpe fere sem matar o Guerreiro (120) nem o Mago (80), restrições do teste de combate real.
+- **Capacidade:** 300 seeds com 12, 16, 20 e 24 inimigos receberam sempre a quantidade pedida (spawn mais lento: 52 ms, uma vez por andar).
+- **Custo da IA:** com 24 inimigos perseguindo pelo andar inteiro, média de 0,08 ms por frame, p95 de 0,13 ms e pico isolado de 9,7 ms quando todos calculam caminho ao mesmo tempo (orçamento de 16,7 ms a 60 FPS).
+- **Testes:** valores fixos de dano e composição nos testes passaram a vir das constantes. Há um caso novo em `tests/combat-rules.test.mjs` para a rapidez por andar.
+
 ### Ideias futuras (Entrega 05)
 
 - **Chefe** no andar final: reaproveitar `EnemyBrain` com investida e golpe em área; sua morte como sinal de vitória.
@@ -390,7 +410,7 @@ src/entities/ai/
 | Linha de visão para perceber | sim | sim |
 | Velocidade / giro | 1,6 u/s / 4 rad/s | 2,2 u/s / 6 rad/s |
 | Alcance / arco | 1,2 / 90° | 0,9 / 90° |
-| Dano / preparação / cooldown | 10 / 0,45 s / 1,2 s | 6 / 0,35 s / 1,0 s |
+| Dano / preparação / cooldown | 16 / 0,45 s / 1,2 s | 10 / 0,35 s / 1,0 s |
 
 Referência: o Player anda a 4 u/s (6,4 u/s correndo), então consegue fugir dos dois.
 

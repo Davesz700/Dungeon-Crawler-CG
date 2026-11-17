@@ -94,14 +94,14 @@ test("planSpawns espalha por salas, respeita separação e só usa corredor sem 
 });
 
 test("composição por andar mantém a progressão e respeita o teto", () => {
-  assert.deepEqual(floorComposition(1, 18), { zombies: 3, slimes: 5 });
-  assert.deepEqual(floorComposition(3, 18), { zombies: 5, slimes: 7 });
-  for (const floor of [6, 10, 50]) {
-    const { zombies, slimes } = floorComposition(floor, 18);
-    assert.equal(zombies + slimes, 18);
+  assert.deepEqual(floorComposition(1, 24), { zombies: 5, slimes: 7 });
+  assert.deepEqual(floorComposition(3, 24), { zombies: 9, slimes: 11 });
+  for (const floor of [4, 10, 50]) {
+    const { zombies, slimes } = floorComposition(floor, 24);
+    assert.equal(zombies + slimes, 24);
     assert.ok(zombies >= 1 && slimes >= 1);
   }
-  assert.deepEqual(floorComposition(-3, 18), floorComposition(1, 18));
+  assert.deepEqual(floorComposition(-3, 24), floorComposition(1, 24));
 });
 
 test("no mapa procedural, em 40 seeds: regras do spawn valem para todos os inimigos", () => {

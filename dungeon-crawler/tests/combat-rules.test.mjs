@@ -135,3 +135,20 @@ test("dificuldade por andar: andar 1 idêntico, crescimento limitado e determin�
   assert.equal(new Zombie("z1", undefined, 3).maxHp, 78);
   assert.equal(new Slime("s1", undefined, 1).maxHp, 30);
 });
+
+test("inimigos ficam mais rápidos e atacam mais vezes a cada andar, sem encurtar a preparação", () => {
+  const floor6 = scaledProfile(SLIME_AI, 6);
+  assert.ok(Math.abs(floor6.speed - SLIME_AI.speed * 1.5) < 1e-9, "andar 6 = ×1,5");
+  assert.ok(Math.abs(floor6.turnSpeed - SLIME_AI.turnSpeed * 1.5) < 1e-9);
+  assert.ok(Math.abs(floor6.cooldown - SLIME_AI.cooldown / 1.5) < 1e-9, "ataca com mais frequência");
+  assert.equal(floor6.windup, SLIME_AI.windup, "janela de reação do Player preservada");
+  let previous = 0;
+  for (let floor = 1; floor <= 10; floor++) {
+    const speed = scaledProfile(ZOMBIE_AI, floor).speed;
+    assert.ok(speed >= previous, "nunca fica mais lento");
+    previous = speed;
+  }
+  // No teto, o slime (mais rápido) continua abaixo da caminhada do Player (4 u/s).
+  assert.ok(scaledProfile(SLIME_AI, 1000).speed < 4);
+  assert.ok(scaledProfile(ZOMBIE_AI, 3).damage > ZOMBIE_AI.damage);
+});

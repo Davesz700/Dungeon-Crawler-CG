@@ -19,7 +19,7 @@ export const ZOMBIE_AI: EnemyAIProfile = {
   turnSpeed: 4,
   attackRange: 1.2,
   attackArc: Math.PI / 2,
-  damage: 10,
+  damage: 16,
   windup: 0.45,
   cooldown: 1.2,
   staggerDuration: 0.3,

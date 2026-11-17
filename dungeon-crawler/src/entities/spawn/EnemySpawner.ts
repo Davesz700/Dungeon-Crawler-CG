@@ -26,12 +26,12 @@ export interface SpawnRules {
 }
 
 export const DEFAULT_SPAWN_RULES: SpawnRules = {
-  maxEnemies: 18,
+  maxEnemies: 24,
   safeCells: 2,
   minPathCells: 4,
   exitClearance: 1,
   minSeparation: 2.5,
-  maxPerRoom: 4,
+  maxPerRoom: 5,
 };
 
 export interface FloorComposition {
@@ -41,9 +41,9 @@ export interface FloorComposition {
 
 /**
  * Composição base por andar: `zombies + andar·perFloor` zumbis e `slimes + andar·perFloor` slimes.
- * Andar 1 = 8 inimigos, andar 3 = 12, andar 6 = 18 (teto padrão). Ajuste aqui a dificuldade.
+ * Andar 1 = 12 inimigos, andar 2 = 16, andar 3 = 20, andar 4+ = 24 (teto padrão). Ajuste aqui a dificuldade.
  */
-export const FLOOR_COMPOSITION = { zombies: 2, slimes: 4, perFloor: 1 } as const;
+export const FLOOR_COMPOSITION = { zombies: 3, slimes: 5, perFloor: 2 } as const;
 
 /** Composição do andar, reduzida proporcionalmente ao teto `maxEnemies`. */
 export function floorComposition(floor: number, maxEnemies: number): FloorComposition {

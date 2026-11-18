@@ -1,7 +1,6 @@
 import {
   type BufferGeometry, Color, type ColorRepresentation, type Material, Mesh, MeshStandardMaterial, type Object3D,
 } from "three";
-import type { EnemyPose } from "../ai/EnemyAIProfile.ts";
 import type { EnemyTextureId, EnemyTextures } from "./EnemyTextures.ts";
 import { applyWorldUVs } from "./uvMapping.ts";
 
@@ -9,13 +8,33 @@ import { applyWorldUVs } from "./uvMapping.ts";
  * Representação visual de um inimigo. A origem de `root` fica na base do cilindro
  * de colisão (y = 0) e o modelo olha para +Z.
  */
+/**
+ * Estado de animação montado pelo Enemy a cada frame. Todos os canais já chegam
+ * suavizados e contínuos; o modelo só converte em rotações e escalas dos grupos internos.
+ */
+export interface AnimationState {
+  /** Tempo acumulado, em segundos: respiração e movimentos parados. */
+  readonly time: number;
+  /** Fase da passada/pulo, em radianos. Avança com a distância percorrida, não com o tempo. */
+  readonly stride: number;
+  /** 0 parado … 1 andando. */
+  readonly gait: number;
+  /** 0..1: preparação do golpe. */
+  readonly windup: number;
+  /** 0..1: golpe e recuperação. */
+  readonly strike: number;
+  /** 0..1: recuo ao levar dano (decai rapidamente). */
+  readonly hurt: number;
+  /** 0 vivo … 1 fim da animação de morte. */
+  readonly death: number;
+}
+
 export interface EnemyModel {
   readonly root: Object3D;
-  /**
-   * Pose procedural a partir do tempo acumulado, em segundos, e da pose pedida
-   * pela IA: `gait` (0 parado … 1 andando) e `attack` (0 sem ataque, 0..1 preparação, 1 golpe).
-   */
-  animate(time: number, pose: EnemyPose): void;
+  /** Distância percorrida, em unidades de mundo, por ciclo completo de passada/pulo. */
+  readonly strideLength: number;
+  /** Aplica a pose. Altera só grupos internos, nunca `root.position` (que é da entidade). */
+  animate(state: AnimationState): void;
   /** 0 = cor original, 1 = brilho máximo de dano. */
   setHitFlash(intensity: number): void;
 }

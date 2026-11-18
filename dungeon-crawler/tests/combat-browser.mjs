@@ -3,6 +3,7 @@ import { Vector3 } from "three";
 import { Game } from "../src/core/game.ts";
 import { composeApp } from "../src/ui/composeApp.ts";
 import { CombatManager } from "../src/combat/CombatManager.ts";
+import { DEFAULT_SPAWN_RULES, floorComposition } from "../src/entities/spawn/EnemySpawner.ts";
 
 const result = document.querySelector("#result");
 const viewport = document.querySelector(".viewport");
@@ -140,7 +141,7 @@ try {
 
   await click("retry");
   assert(modules.player.hp === 120 && game.cameraMode === "first-person", "reinício restaura Player e câmera");
-  assert(combat.activeProjectiles === 0 && modules.enemies.getTargets().length === 5, "reinício recria inimigos e limpa Combat");
+  assert(combat.activeProjectiles === 0 && modules.enemies.getTargets().length === (({ zombies, slimes }) => zombies + slimes)(floorComposition(1, DEFAULT_SPAWN_RULES.maxEnemies)), "reinício recria inimigos e limpa Combat");
   assert(slime.object3D.parent === null, "reinício libera o inimigo anterior");
   // Vitória é solicitada apenas para inspecionar estatísticas: ainda não há objetivo final.
   services.finishRun("victory");

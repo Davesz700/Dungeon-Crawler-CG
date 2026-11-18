@@ -33,7 +33,8 @@ export function composeApp(
     scene.backgroundRotation.set(0, 0, Math.PI / 2);
     camera.position.set(20, 12, 23);
     camera.lookAt(10, 0, 10);
-    const uvChecker = new URLSearchParams(window.location.search).has("uv-checker");
+    const params = new URLSearchParams(window.location.search);
+    const uvChecker = params.has("uv-checker");
     const world = new DungeonWorld({ uvChecker });
     const collision: WorldCollision = {
       canOccupy: (position, radius) =>
@@ -78,10 +79,12 @@ export function composeApp(
       // Sem counts fixos: inimigos escalam com o andar e ocupam células válidas.
       // A IA lê o Player pela interface Damageable e ataca pelo mesmo Combat.
       // `?uv-checker` na URL troca as texturas dos inimigos pelo padrão de inspeção UV.
+      // `?fast-reinforcements` encurta o intervalo dos reforços (demonstração/vídeo).
       enemies: new EntitiesManager(scene, events, {
         target: player,
         combat,
         uvChecker,
+        reinforcements: params.has("fast-reinforcements") ? { interval: 5 } : {},
       }),
       items,
       progression: {

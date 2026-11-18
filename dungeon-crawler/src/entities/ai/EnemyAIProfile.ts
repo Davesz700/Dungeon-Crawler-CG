@@ -22,12 +22,24 @@ export interface EnemyAIProfile {
   readonly windup: number;
   /** Intervalo mínimo entre golpes, controlado pelo próprio inimigo. */
   readonly cooldown: number;
+  /** Atordoamento ao levar dano: cancela a preparação, sem andar nem atacar. */
+  readonly staggerDuration: number;
+  /** Distância do empurrão ao levar dano, para longe do Player. */
+  readonly knockback: number;
+  /** Atordoamento quando o golpe bate no escudo do Player (recompensa por defender). */
+  readonly blockedStagger: number;
+  /** Recuo quando o golpe bate no escudo do Player. */
+  readonly blockedKnockback: number;
 }
 
-/** Pose aplicada ao modelo: 0..1 de passada e progresso do ataque (0 = sem ataque). */
+/** Pose pedida pela IA a cada frame; o Enemy suaviza as transições antes de aplicar ao modelo. */
 export interface EnemyPose {
+  /** 0 parado … 1 andando (já suavizado pelo cérebro). */
   readonly gait: number;
-  readonly attack: number;
+  /** Progresso da preparação do golpe, 0..1. */
+  readonly windup: number;
+  /** 1 durante o golpe e a recuperação; 0 fora dele. */
+  readonly strike: number;
 }
 
-export const REST_POSE: EnemyPose = { gait: 0, attack: 0 };
+export const REST_POSE: EnemyPose = { gait: 0, windup: 0, strike: 0 };

@@ -16,17 +16,370 @@ src/entities/
 ├── Enemy.ts                 Base: Damageable + EnemyBody (HP, posição, pose)
 ├── Zombie.ts / Slime.ts     Stats, perfil de IA (ZOMBIE_AI/SLIME_AI) e modelo
 ├── ai/
+│   ├── difficulty.ts        Escala de atributos por andar
 │   ├── EnemyAIProfile.ts    Parâmetros de comportamento e EnemyPose
 │   ├── EnemyBrain.ts        Máquina de estados e seguimento de caminho
 │   └── GridPathfinder.ts    A* na grade do World
+├── spawn/
+│   ├── SpawnGrid.ts         Sala × corredor, sala inicial, distância por caminho
+│   ├── EnemySpawner.ts      Regras e distribuição do spawn inicial
+│   └── Reinforcements.ts    Reforços durante a partida
 └── models/
-    ├── EnemyModel.ts        Interface do modelo, flash, dispose, withTexture/prepareUVs
+    ├── EnemyModel.ts        Interface e estado de animação, flash, dispose, withTexture/prepareUVs
     ├── EnemyTextures.ts     Biblioteca de texturas compartilhada
     ├── uvMapping.ts         UVs em escala de mundo
     ├── createZombieModel.ts
     └── createSlimeModel.ts
 scripts/textures/            png.mjs, generate-enemy-textures.mjs, export-uv-layouts.mjs
+scripts/spawn/               export-spawn-maps.mjs (mapas do spawn antes/depois)
 ```
+
+## Entrega 05 — Spawn, regras de combate e animações
+
+**Branch:** `feat/entrega-05-spawn-gameplay`, a partir da `main` com o mundo procedural (PR #7). Foco pedido pelo PM: **spawn dos inimigos**, dentro do que a entrega "Jogabilidade, interação e pontuação" exige do módulo.
+
+### Etapa 1 — Spawn por andar (`src/entities/spawn/`)
+
+**Problema medido antes:** o spawn herdado da sala fixa escolhia células livres ao acaso, evitando só 2 células em volta do Player. Medição em 80 andares procedurais (40 seeds × andares 1 e 3), com a mesma classificação sala × corredor do `SpawnGrid`:
+
+| | Antes | Depois |
+|---|---|---|
+| Inimigos em corredor | 69 de 560 (12%) | 0 |
+| Inimigos na **sala inicial** (que a seção 18.2 exige segura) | 25, em 19 de 80 andares (24%) | 0 |
+| Pares de inimigos a menos de 3 u | 45 | 0 |
+| Andar 10 | 23 inimigos, sem teto | 12 (teto) |
+
+Uma estimativa inicial, feita com um critério mais grosseiro (≤ 2 vizinhos), contava cantos e bordas de sala como corredor e superestimava os corredores. Os números acima são os corretos.
+
+```text
+src/entities/spawn/
+├── SpawnGrid.ts      Leitura da grade por andar: sala × corredor, salas, sala inicial, distância por caminho
+└── EnemySpawner.ts   Regras, composição por andar, células elegíveis e distribuição determinística
+```
+
+**`SpawnGrid`** (calculado uma vez por andar, só com `WorldMap`, sem mudar o contrato do World):
+- **Sala × corredor:** uma célula é de sala se pertence a um bloco 2 × 2 todo caminhável. Os corredores do World têm 1 célula de largura e nunca formam esses blocos.
+- **Salas:** componentes conexos de células de sala com ao menos 6 células.
+- **Sala inicial:** a que contém o spawn do Player.
+- **Distância por caminho:** BFS desde o spawn do Player. Células inalcançáveis ficam com -1.
+
+**Regras** (`DEFAULT_SPAWN_RULES`, ajustáveis por `EntitiesManagerOptions.spawnRules`):
+
+| Regra | Valor | Efeito |
+|---|---|---|
+| `maxEnemies` | 18 | Teto de inimigos iniciais por andar |
+| `safeCells` | 2 | Raio de Chebyshev livre em volta do Player |
+| `minPathCells` | 4 | Distância mínima por caminho até o Player |
+| `exitClearance` | 1 | Raio livre em volta da saída |
+| `minSeparation` | 2,5 u | Distância mínima entre dois inimigos |
+| `maxPerRoom` | 4 | Tamanho máximo dos grupos por sala na primeira passada |
+
+**Distribuição** (`planSpawns`):
+1. Células elegíveis: alcançáveis, longe do Player (raio e caminho), longe da saída e **fora da sala inicial** quando há outras salas. Numa sala única, como a `FixedWorld`, valem só as distâncias.
+2. Salas em ordem embaralhada, um inimigo por sala a cada rodada, com célula que respeite `minSeparation` e `canOccupy`.
+3. Se todas as salas chegarem a `maxPerRoom`, uma segunda passada lota salas. **Corredores só recebem inimigos se não houver lugar em nenhuma sala.**
+4. Pedidos sem lugar válido são descartados.
+
+**Composição** (`floorComposition`, constantes em `FLOOR_COMPOSITION`): `3 + 2·andar` zumbis e `5 + 2·andar` slimes, reduzida proporcionalmente ao teto. São 12 no andar 1, 16 no andar 2, 20 no andar 3 e 24 (teto) a partir do andar 4. `counts` fixos continuam aceitos. Valores elevados no ajuste de dificuldade (ver "Ajuste de dificuldade").
+
+**Determinismo:** a semente do spawn combina andar, tamanho do mapa e células de spawn e saída. O mesmo mapa e andar geram o mesmo resultado; como o mapa depende da seed da partida, partidas diferentes geram distribuições diferentes.
+
+**Exemplos (spawn atual):**
+
+| Seed / andar | Inimigos | Em corredor | Na sala inicial | Salas usadas | Menor distância entre inimigos |
+|---|---|---|---|---|---|
+| 123 / 1 | 5 | 0 | 0 | 5 de 10 | 14,6 u |
+| 999 / 1 | 5 | 0 | 0 | 5 de 9 | 12,6 u |
+| 123 / 3 | 9 | 0 | 0 | 9 de 10 | 10,0 u |
+| 123 / 10 | 12 (teto) | 0 | 0 | 9 de 10 | 4,5 u |
+
+Testes: `tests/enemy-spawn.test.mjs` (6 casos):
+- Classificação sala × corredor, sala inicial e BFS num mapa feito à mão.
+- Exclusões de sala inicial, saída e células inalcançáveis.
+- Distribuição por salas com separação.
+- Composição e teto.
+- **40 seeds do mapa procedural**, validando posição livre, distância por caminho, sala inicial, saída e separação, com no máximo 10% em corredores.
+- Determinismo.
+
+### Etapa 2 — Reforços durante a partida (`src/entities/spawn/Reinforcements.ts`)
+
+Inimigos que surgem enquanto o Player explora o andar, criando pressão sem nascer à vista.
+
+**Regras** (`DEFAULT_REINFORCEMENT_RULES`, ajustáveis por `EntitiesManagerOptions.reinforcements`; `false` desliga):
+
+| Regra | Valor | Efeito |
+|---|---|---|
+| `interval` | 15 s | Tempo de jogo entre reforços (só conta em `playing`) |
+| `maxPerFloor` | 5 | Cota por andar; impede inimigos e pontos infinitos |
+| `maxAlive` | 18 | Com tantos vivos, espera alguém morrer |
+| `minDistance` | 10 u | Distância mínima em linha reta até o Player |
+| `minPathCells` | 8 | Distância mínima por caminho até o Player |
+| `minSeparation` | 3 u | Distância mínima até outros inimigos |
+| `exitClearance` | 1 | Raio livre em volta da saída |
+| `emergeDuration` | 0,8 s | Animação de surgimento; a IA só age depois |
+
+**Escolha da célula** (`pickReinforcementCell`):
+- BFS a partir da posição **atual** do Player; células inalcançáveis ou perto demais saem.
+- **Fora da visão:** o sweep do World entre os olhos do Player e o corpo do inimigo precisa encontrar parede. Se não houver célula escondida, não surge.
+- Salas têm preferência sobre corredores.
+- No máximo 80 candidatos por tentativa, para o custo ficar limitado. Sem lugar válido, nova tentativa 1 s depois, sem gastar a cota.
+
+**Tipo:** sorteado na proporção da composição do andar.
+
+**Ciclo de vida:**
+- `ReinforcementDirector` só avança no `update` do gerenciador, então pausa e estados finais congelam o temporizador.
+- `spawn()` e `reset()` zeram a cota e o tempo do andar.
+- Sem alvo, ou com o Player morto, nada surge.
+- O reforço é registrado no Combat pelo próprio Entities, como a seção 16 da arquitetura prevê para spawns posteriores.
+- O gerador é determinístico por andar e mapa.
+
+**Surgimento:** `Enemy.emerge(d)` faz o corpo crescer a partir do chão em `d` segundos (escala Y com leve ultrapassagem no fim). Enquanto `isEmerging`, o `EnemyBrain` não é atualizado, então o inimigo não percebe nem ataca, mas já pode levar dano.
+
+Testes: `tests/reinforcements.test.mjs` (6 casos):
+- Intervalo, cota, teto de vivos e nova tentativa.
+- Proporção do tipo.
+- **30 seeds procedurais**, validando célula escondida, distante, livre e separada.
+- Sala totalmente visível não recebe reforço.
+- Integração: surge escondido, cresce do chão, é registrado no Combat, respeita a cota e zera por andar.
+- Desligado sem alvo, com `false`, sem `update` ou com o Player morto.
+
+### Etapa 3 — Correção das animações (`Enemy.ts` e `models/`)
+
+Bugs encontrados na revisão do código e corrigidos:
+
+| # | Bug | Causa | Correção |
+|---|---|---|---|
+| A1 | Slime tremia ao começar ou parar de perseguir | Fase do pulo = `tempo / período`, com período variando com a velocidade: mudar o período fazia a fase saltar vários ciclos | Fase da passada (`stride`) acumulada pela distância percorrida; parado, um balanço independente pelo tempo, misturado por `gait` (já suavizado) |
+| A2 | Poses de ataque "teleportavam" | Um único canal `attack` pulava de 1 para 0 sem transição | Canais separados `windup` e `strike`, suavizados exponencialmente no Enemy (~0,1 s, independente do FPS) |
+| A3 | Morte congelava a última pose; slime morto no ar encolhia flutuando | A morte só escalava `root` | Canal `death`: zumbi cai para trás girando nos pés e afunda; slime derrete até virar poça no chão. `root.scale` deixa de ser usado na morte |
+| A4 | Pés deslizando | Passo dependia do tempo, não da velocidade real | `stride` avança com a distância (`strideLength`: zumbi 1,4 u por ciclo, slime 1,5 u por pulo). `setPosition` não conta passos |
+| A5 | Zumbi parado "andava no lugar" | Amplitude mínima de 0,2 nas pernas | Pernas só se movem com `gait`; parado, apenas respiração no tronco e no corpo |
+| A6 | Golpe recebido sem reação além do brilho | Não havia canal de dano | Canal `hurt` (decai em ~0,3 s): zumbi joga o tronco e a cabeça para trás; slime achata |
+
+**Novo contrato interno de animação** (`EnemyModel.animate(state: AnimationState)`, só dentro do Entities): `time`, `stride`, `gait`, `windup`, `strike`, `hurt` e `death`. O Enemy monta esse estado a cada frame, reaproveitando o objeto. Os modelos só convertem em rotações e escalas de grupos internos, nunca em `root.position`.
+
+**`EnemyPose`** (IA → Enemy) passou de `{ gait, attack }` para `{ gait, windup, strike }`.
+
+**Duração da morte:** 0,65 s (queda em 60%, afundamento no restante), dentro do limite de 0,7 s que `tests/combat-browser.mjs` exige para remover o modelo.
+
+Grupos nomeados para inspeção e testes: `zombie-body`, `zombie-torso`, `zombie-hip-left/right`, `slime-jelly`, `slime-squash`.
+
+Testes: `tests/enemy-animation.test.mjs` (8 casos), um por bug, mais o surgimento:
+- A1: nenhum frame move o pulo mais de 0,06 u enquanto a velocidade muda.
+- A4: sem deslocamento não há passo; 1,4 u fecham um ciclo.
+- A5: pernas paradas, corpo respirando.
+- A2: nenhum frame leva mais de 25% da transição do golpe.
+- A3: zumbi deitado e afundado; slime a menos de 0,06 u do chão.
+- A6: recuo visível que volta em menos de 0,4 s.
+
+### Etapa 4 — Regras e reações de combate
+
+Dão consequência às ações do Player ("atacar", "desviar") e às interações entre personagens.
+
+**Atordoamento e empurrão** (`EnemyBrain.onDamaged`/`updateStagger`):
+- Todo golpe recebido atordoa o inimigo por `staggerDuration`: ele não anda nem ataca.
+- **Uma preparação ainda não desferida é cancelada:** acertar o inimigo durante o aviso interrompe o ataque dele. O golpe já desferido não é desfeito.
+- O empurrão leva o inimigo `knockback` u para longe do Player, na primeira metade do atordoamento, deslizando nas paredes com `canOccupy` e parando ao encostar.
+- Valores: zumbi 0,3 s / 0,5 u; slime 0,45 s / 1 u (o slime é mais leve).
+
+**Separação entre inimigos** (`EntitiesManager.separateEnemies`):
+- Pares de inimigos vivos sobrepostos são afastados metade da invasão para cada lado, com folga de 0,1 u, só onde `canOccupy` permite.
+- Mortos não participam. O Player continua livre para atravessar inimigos (ARCHITECTURE §4).
+
+**Alerta em grupo** (`EnemyBrain.consumeAlert`/`alert` + `EntitiesManager.propagateAlerts`):
+- Um inimigo que acorda sozinho (viu o Player ou levou dano) acorda os vizinhos parados a até 7 u **que ele enxerga** (sweep do World).
+- Quem foi acordado por alerta não repassa, então não há cascata pelo andar.
+
+**Dificuldade por andar** (`src/entities/ai/difficulty.ts`):
+- **Andar 1 usa exatamente os valores base** (o teste de combate real depende disso).
+- A cada andar seguinte, cresce linearmente até um teto:
+
+| Atributo | Por andar | Teto |
+|---|---|---|
+| HP | +15% | ×2,5 |
+| Dano | +15% | ×2,5 |
+| Velocidade, giro e frequência de ataque (cooldown ÷ multiplicador) | +10% | ×1,8 |
+| Percepção e desistência | +5% | ×1,4 |
+
+- `Zombie`/`Slime` recebem o andar no construtor; o `EntitiesManager` repassa o andar atual, inclusive para reforços.
+
+Testes: `tests/combat-rules.test.mjs` (5 casos):
+- Golpe na preparação cancela o ataque e atordoa.
+- Empurrão para longe, com a distância do perfil e sem entrar na parede.
+- Separação entre vivos, morto ignorado.
+- Alerta com raio, linha de visão e sem cascata.
+- Escala por andar: andar 1 idêntico, tetos e construtores.
+
+### Etapa 5 — Sinais para pontuação e conclusão
+
+O Combat & Entities **publica os dados**; somar a pontuação (Progression/Core), exibi-la (UI) e decidir a vitória (`finishRun`, Progression) ficam com os donos desses módulos.
+
+**Contratos** (somente acréscimos):
+- `contracts/entities.ts`: `EnemyKind = "zombie" | "slime"`.
+- `contracts/events.ts`:
+
+| Evento | Quando | Payload |
+|---|---|---|
+| `enemy:defeated` | Uma vez por inimigo, junto do `entity:died` (mantido para a UI) | `{ entityId, kind, points, killerId, floor, position }` |
+| `enemies:floor-cleared` | Uma vez por andar, quando todos os inimigos que surgiram (iniciais e reforços) foram derrotados | `{ floor, defeated }` |
+
+**Pontos** (provisórios, nas classes): slime `SLIME_POINTS = 10`, zumbi `ZOMBIE_POINTS = 25`. Bônus por andar, tempo ou multiplicadores ficam com quem soma.
+
+**Autor da morte (`killerId`):**
+- O `EntitiesManager` escuta `combat:hit` (inscrição em `initialize`, cancelada em `dispose`) e guarda o autor do golpe fatal.
+- Funciona para espada e projétil, porque o Combat publica antes do `update` de Entities detectar a morte.
+- Mortes fora do Combat publicam `null`.
+- `position` é cópia.
+
+**Regras:**
+- Troca de andar e reinício descartam inimigos **sem** publicar derrotas.
+- Andar sem inimigos não é considerado limpo.
+- **Andar limpo encerra os reforços daquele andar**, como recompensa por limpar.
+
+Sugestões para quem consumir os sinais:
+- **Placar:** somar `points` quando `killerId` for o Player.
+- **Vitória:** `enemies:floor-cleared` no andar final, ou andar final limpo mais chegada à saída.
+
+Testes: `tests/score-signals.test.mjs` (6 casos):
+- Payload completo e único.
+- Autor por projétil e `null` fora do Combat.
+- Andar limpo uma única vez.
+- Nada em troca de andar, reinício ou andar vazio.
+- Reforços encerrados no andar limpo.
+- `dispose` cancela a escuta.
+
+### Etapa 6 — Integração, verificação e vídeo
+
+Verificação final da branch:
+
+| Comando | Resultado |
+|---|---|
+| `npm test` | **121 testes passando** (90 anteriores + 6 spawn + 6 reforços + 8 animação + 5 regras + 6 sinais) |
+| `npm run typecheck` | sem erros |
+| `npm run build` | ok, com os mesmos avisos de antes |
+| `npm run test:browser` | PASS nas quatro verificações (apresentação, combate real, texturas normal e checker) |
+
+**Verificação visual** (Chrome headless, imagens locais em `docs/entrega-05/`):
+- Mapas de spawn antes/depois em várias seeds.
+- Poses de preparação, golpe, dano, morte e surgimento com os modelos reais.
+
+Ao revisar as capturas, duas falhas que os testes não pegavam foram corrigidas e ganharam teste:
+- Braços do zumbi apontando para cima na morte.
+- Surgimento rápido demais (corpo inteiro já na metade do tempo).
+
+**Opção de demonstração:** `?fast-reinforcements` na URL faz os reforços surgirem a cada 5 s, para o vídeo. É uma linha em `src/ui/composeApp.ts`, como `?uv-checker`.
+
+**Roteiro sugerido do trecho de Combat & Entities no vídeo** (cerca de 1 min):
+1. Iniciar como Guerreiro e mostrar a sala inicial vazia (spawn seguro). Abrir a vista elevada (**C**) para mostrar inimigos espalhados por salas diferentes.
+2. Entrar numa sala: um inimigo percebe o Player e acorda o vizinho (alerta).
+3. Esperar o zumbi erguer os braços e golpeá-lo durante a preparação: o ataque é cancelado, ele recua e é empurrado.
+4. Derrotar o zumbi (cai para trás) e um slime (derrete). Mostrar o placar, quando a UI exibir os pontos de `enemy:defeated`.
+5. Com `?fast-reinforcements`, ficar alguns segundos no corredor e mostrar um reforço surgindo do chão fora da visão e vindo atrás do Player.
+6. Deixar um slime acertar o Player até a derrota, mostrando a consequência e o reinício.
+
+**Pontos de atenção no merge:**
+- `src/contracts/events.ts` e `src/contracts/entities.ts` (Core) ganharam **somente acréscimos**: `enemy:defeated`, `enemies:floor-cleared` e `EnemyKind`.
+- `src/ui/composeApp.ts`: a URL é lida uma vez em `params` e há a nova opção `reinforcements` para `?fast-reinforcements`.
+- `EnemyPose` e `EnemyModel.animate` mudaram de assinatura, mas são internos ao Entities.
+- A morte dura 0,65 s para caber nos 0,7 s que `tests/combat-browser.mjs` exige.
+- O `.gitignore` da equipe mantém as imagens de entrega locais; elas vão anexadas na PR.
+
+**Fora do escopo (outros módulos):**
+- Somar e exibir a pontuação (Progression/Core e UI).
+- Regra de vitória e `finishRun` (Progression).
+- Controles, pulo e esquiva do Player (Player).
+- Itens (Items).
+- Chefe: extra não iniciado nesta entrega.
+
+### Ajuste de dificuldade: mais inimigos
+
+Pedido após a etapa 6: deixar o jogo mais difícil com mais inimigos. Só valores mudaram; as regras de posicionamento continuam valendo.
+
+| Parâmetro | Antes | Agora |
+|---|---|---|
+| Inimigos por andar (`FLOOR_COMPOSITION`) | `1+andar` zumbis, `2+andar` slimes (andar 1 = 5) | `2+andar` zumbis, `4+andar` slimes (andar 1 = **8**, andar 3 = 12) |
+| Teto por andar (`maxEnemies`) | 12 | **18** |
+| Grupo máximo por sala (`maxPerRoom`) | 3 | **4** |
+| Distância mínima entre inimigos (`minSeparation`) | 3 u | **2,5 u** |
+| Reforços por andar / intervalo / vivos | 3 / 20 s / 12 | **5 / 15 s / 18** |
+
+- **Capacidade:** em 300 seeds procedurais, os andares 1, 2 e 3 sempre receberam a quantidade pedida.
+- **Testes de navegador:** `tests/browser.html` e `tests/combat-browser.mjs` (Core) tinham as quantidades fixas (5, 7 e 8 registros). Passaram a calculá-las com `floorComposition`, então novos ajustes de balanceamento não os quebram.
+- **Testes de `tests/entities.test.mjs`:** também passaram a usar a composição.
+
+### Ajuste de dificuldade 2: ainda mais inimigos, mais rápidos e mais dano
+
+Segundo pedido: mais inimigos, ficando mais rápidos com os andares, e mais dano.
+
+| Parâmetro | Ajuste 1 | Ajuste 2 |
+|---|---|---|
+| Inimigos por andar (`FLOOR_COMPOSITION`) | `2+andar` / `4+andar` (andar 1 = 8) | `3+2·andar` zumbis / `5+2·andar` slimes (andar 1 = **12**, 2 = 16, 3 = 20) |
+| Teto por andar / por sala | 18 / 4 | **24 / 5** |
+| Reforços por andar / intervalo / vivos | 5 / 15 s / 18 | **6 / 12 s / 24** |
+| Dano base zumbi / slime | 10 / 6 | **16 / 10** |
+| Dano por andar | +10%, teto ×2 | **+15%, teto ×2,5** |
+| Velocidade por andar | +4%, teto ×1,3 | **+10%, teto ×1,8**, aplicado também ao giro e à frequência de ataque |
+
+- **Rapidez por andar** (`scaledProfile`): o multiplicador de velocidade também acelera o giro e divide o cooldown, então o inimigo ataca mais vezes. **A preparação do golpe não encurta**, preservando a janela para o Player reagir ou interromper.
+- **No teto, o slime anda a 3,96 u/s**, ainda abaixo da caminhada do Player (4 u/s), e o Player sempre consegue fugir correndo.
+- **Andar 1:** zumbi continua com 60 de HP. O dano do primeiro golpe fere sem matar o Guerreiro (120) nem o Mago (80), restrições do teste de combate real.
+- **Capacidade:** 300 seeds com 12, 16, 20 e 24 inimigos receberam sempre a quantidade pedida (spawn mais lento: 52 ms, uma vez por andar).
+- **Custo da IA:** com 24 inimigos perseguindo pelo andar inteiro, média de 0,08 ms por frame, p95 de 0,13 ms e pico isolado de 9,7 ms quando todos calculam caminho ao mesmo tempo (orçamento de 16,7 ms a 60 FPS).
+- **Testes:** valores fixos de dano e composição nos testes passaram a vir das constantes. Há um caso novo em `tests/combat-rules.test.mjs` para a rapidez por andar.
+
+### Escudo mais recompensador e sinais para efeitos sonoros
+
+Pedido após os ajustes de dificuldade, limitado ao Combat & Entities. O que depende de Player, World e Core/UI ficou como sugestão planejada (abaixo e em `.agent-local/notebook-pendencias-entrega-05.md`).
+
+**Recuo no escudo** (`EnemyBrain.onBlocked`):
+- Quando o golpe do inimigo acerta o Player e ele recebe **menos que o dano pedido sem morrer**, o golpe foi defendido. Hoje a única redução é o escudo do Guerreiro, que absorve 60%. Um golpe fatal nunca conta como defesa.
+- O inimigo recua desequilibrado por `blockedStagger` e é empurrado `blockedKnockback` para longe, deslizando nas paredes. Nesse tempo não anda nem prepara outro golpe, o que abre a janela para o contra-ataque.
+- Valores:
+
+| | Zumbi | Slime |
+|---|---|---|
+| Atordoamento após bloqueio | 0,9 s | 1,1 s |
+| Recuo após bloqueio | 0,9 u | 1,6 u |
+| Atordoamento de golpe comum, para comparação | 0,3 s | 0,45 s |
+
+- Não exige mudança no Player nem em contratos: o cérebro lê o `HitResult` que o `combat.attack()` já retorna.
+
+**Eventos novos** (somente acréscimos em `contracts/events.ts`; posições copiadas):
+
+| Evento | Quando | Uso sugerido |
+|---|---|---|
+| `enemy:attack { entityId, kind, phase, position }` | `phase: "windup"` ao começar a preparação; `"strike"` quando o golpe sai | Som de aviso (rosnado/compressão) e de golpe |
+| `enemy:blocked { entityId, kind, targetId, position }` | Golpe defendido pelo escudo | Som metálico de defesa, tremor de tela |
+| `enemy:reinforcement { entityId, kind, position }` | Reforço surgindo do chão | Som de terra/surgimento |
+
+- O cérebro avisa o gerenciador por `AIContext.notify` (opcional).
+- O gerenciador enfileira os avisos e publica depois que todos os cérebros atualizaram; nenhum ouvinte vê o andar no meio da atualização. `reset()` descarta a fila.
+
+Testes: `tests/shield-and-signals.test.mjs` (5 casos):
+- Bloqueio gera recuo mais longo e o evento.
+- Sem escudo, não há recuo.
+- Golpe fatal não conta como defesa.
+- Preparação e golpe publicados uma vez cada, com posição copiada.
+- Reforço publicado com o id do novo inimigo.
+
+### Pendências fora do módulo (sugestões planejadas)
+
+Resumo; o plano completo, com hipóteses, etapas e critérios, está em `.agent-local/notebook-pendencias-entrega-05.md`.
+
+| Pendência | Dono | Resumo da proposta |
+|---|---|---|
+| Tranco da câmera ao virar perto da parede | Player | Hipótese principal: picos de `movementX` do mouse capturado no Chrome/Windows, somados sem filtro em `PointerInput`. Usar `unadjustedMovement` e filtrar valores fora da curva. Conferir também o vaivém da colisão por bisseção e a arma atravessando a parede |
+| Escudo: defesa só de frente, defesa perfeita, stamina | Player | Complementa o recuo já feito no Entities |
+| Efeitos sonoros | Core ou UI (dono a definir) + eventos novos do Player | `AudioManager` que só escuta o EventBus, com sons sintetizados por WebAudio, sem arquivos nem dependências |
+
+### Ideias futuras (Entrega 05)
+
+- **Chefe** no andar final: reaproveitar `EnemyBrain` com investida e golpe em área; sua morte como sinal de vitória.
+- **Slime que cospe projétil**, reaproveitando `ProjectileVisuals` na cor laranja.
+- **Spawn com papéis por sala:** sala de emboscada (inimigos parados até o Player entrar) e sala de guarda perto da saída.
+- **Reforços com aviso sonoro** e partículas de terra no surgimento.
+- **Morte com partículas e ossos/poça persistentes** por alguns segundos (com limite, por desempenho).
+- **Pontos com multiplicador por andar e combo** de mortes rápidas, decididos por quem somar a pontuação.
 
 ## Entrega 04 — Combat, IA dos inimigos e texturas
 
@@ -102,7 +455,7 @@ src/entities/ai/
 | Linha de visão para perceber | sim | sim |
 | Velocidade / giro | 1,6 u/s / 4 rad/s | 2,2 u/s / 6 rad/s |
 | Alcance / arco | 1,2 / 90° | 0,9 / 90° |
-| Dano / preparação / cooldown | 10 / 0,45 s / 1,2 s | 6 / 0,35 s / 1,0 s |
+| Dano / preparação / cooldown | 16 / 0,45 s / 1,2 s | 10 / 0,35 s / 1,0 s |
 
 Referência: o Player anda a 4 u/s (6,4 u/s correndo), então consegue fugir dos dois.
 

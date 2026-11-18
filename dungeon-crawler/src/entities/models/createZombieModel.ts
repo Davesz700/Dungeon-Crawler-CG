@@ -51,7 +51,9 @@ export function createZombieModel(textures?: EnemyTextures): EnemyModel {
     const foot = part(new BoxGeometry(0.22, 0.06, 0.32), darkSkin, 0, -0.42, 0.06);
     const knee = pivot(0, -0.45, 0, shin, foot);
     const thigh = part(new BoxGeometry(0.22, 0.45, 0.24), pants, 0, -0.225, 0);
-    return { hip: pivot(side * 0.13, HIP_HEIGHT, 0, thigh, knee), knee };
+    const hip = pivot(side * 0.13, HIP_HEIGHT, 0, thigh, knee);
+    hip.name = side < 0 ? "zombie-hip-left" : "zombie-hip-right";
+    return { hip, knee };
   };
 
   // Braços: ombro → braço → cotovelo → antebraço → mão com dedos.
@@ -90,10 +92,12 @@ export function createZombieModel(textures?: EnemyTextures): EnemyModel {
     part(new CylinderGeometry(0.07, 0.08, 0.1, 10), darkSkin, 0, 0.55, 0),
     leftArm.shoulder, rightArm.shoulder, head);
   torso.rotation.x = 0.22; // postura curvada para frente
+  torso.name = "zombie-torso";
 
   const leftLeg = createLeg(-1);
   const rightLeg = createLeg(1);
   const body = new Group();
+  body.name = "zombie-body";
   body.add(part(new BoxGeometry(0.46, 0.18, 0.26), pants, 0, 0.95, 0), leftLeg.hip, rightLeg.hip, torso);
 
   const root = new Group();
@@ -103,25 +107,36 @@ export function createZombieModel(textures?: EnemyTextures): EnemyModel {
   return {
     root,
     setHitFlash: createHitFlash(root),
-    animate(time, { gait, attack }) {
-      // Caminhada arrastada: pernas em oposição de fase, joelho só dobra para trás.
-      // Parado (gait 0) mantém só um balanço leve, para não "andar no lugar".
-      const amplitude = 0.2 + 0.8 * gait;
-      const step = Math.sin(time * 2.4) * amplitude;
-      leftLeg.hip.rotation.x = step * 0.35;
-      rightLeg.hip.rotation.x = -step * 0.35;
-      leftLeg.knee.rotation.x = Math.max(0, -step) * 0.5;
-      rightLeg.knee.rotation.x = Math.max(0, step) * 0.5;
-      // Ataque: ergue os braços na preparação (0..1) e desce com o tronco no golpe (1).
-      const raise = attack >= 1 ? -0.5 : attack * 1.1;
-      const swing = Math.sin(time * 2.4 + 0.6) * 0.12 * amplitude;
-      leftArm.shoulder.rotation.x = ARM_FORWARD - raise + swing;
-      rightArm.shoulder.rotation.x = ARM_FORWARD - raise - swing;
-      torso.rotation.x = 0.22 + (attack >= 1 ? 0.28 : -attack * 0.12);
+    // Um ciclo completo (dois passos) a cada 1,4 u: pés acompanham a velocidade real.
+    strideLength: 1.4,
+    animate({ time, stride, gait, windup, strike, hurt, death }) {
+      // Passada só quando anda; parado, pernas retas (sem "andar no lugar").
+      const step = Math.sin(stride) * gait;
+      leftLeg.hip.rotation.x = step * 0.4;
+      rightLeg.hip.rotation.x = -step * 0.4;
+      leftLeg.knee.rotation.x = Math.max(0, -step) * 0.55;
+      rightLeg.knee.rotation.x = Math.max(0, step) * 0.55;
+      // Respiração/balanço parado (usa o tempo) + balanço dos braços na passada.
+      const breath = Math.sin(time * 1.8);
+      const swing = Math.sin(stride + 0.6) * 0.12 * gait + breath * 0.03;
+      // Ataque: ergue os braços na preparação e os desce com o tronco no golpe.
+      const raise = windup * 1.1 - strike * 1.6;
+      // Ao morrer, os braços amolecem e vão para junto do corpo (rotação 0 = ao longo do tronco).
+      const alive = 1 - death;
+      leftArm.shoulder.rotation.x = (ARM_FORWARD - raise + swing) * alive;
+      rightArm.shoulder.rotation.x = (ARM_FORWARD - raise - swing) * alive;
+      // Tronco: curvado, recua na preparação, avança no golpe e é empurrado para trás pelo dano.
+      torso.rotation.x = 0.22 - windup * 0.12 + strike * 0.28 - hurt * 0.35 + breath * 0.02;
       torso.rotation.z = step * 0.05;
-      head.rotation.z = 0.12 + Math.sin(time * 0.8) * 0.15;
-      jaw.rotation.x = attack > 0 ? 0.32 : (Math.sin(time * 3) + 1) * 0.14;
-      body.position.y = Math.abs(step) * 0.03;
+      head.rotation.z = 0.12 + Math.sin(time * 0.8) * 0.15 * (1 - death);
+      head.rotation.x = -hurt * 0.3;
+      jaw.rotation.x = Math.max(windup, strike) > 0.05 ? 0.32 : (Math.sin(time * 3) + 1) * 0.14 * (1 - death);
+      // Morte: cai para trás girando nos pés (0–60%) e afunda no chão (60–100%).
+      const fall = Math.min(1, death / 0.6);
+      const fallEased = fall * fall * (3 - 2 * fall);
+      body.rotation.x = -fallEased * Math.PI * 0.48;
+      const sink = Math.max(0, (death - 0.6) / 0.4);
+      body.position.y = Math.abs(step) * 0.03 + breath * 0.008 - sink * 0.45;
     },
   };
 }

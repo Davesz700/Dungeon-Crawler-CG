@@ -1,4 +1,4 @@
-import type { Camera, Object3D, Vector3 } from "three";
+import { ConeGeometry, Mesh, MeshBasicMaterial, type Camera, type Object3D, type Vector3 } from "three";
 import type { CombatSystem } from "../contracts/combat";
 import type { Collider, DamageResult } from "../contracts/entity";
 import type { EventBus } from "../contracts/event-bus";
@@ -13,6 +13,7 @@ import { PlayerController } from "./PlayerController.ts";
 import { PlayerViewModel } from "./PlayerViewModel.ts";
 import { PointerInput } from "./PointerInput.ts";
 import { PlayerVitals } from "./PlayerVitals.ts";
+import { OVERVIEW_LAYER } from "../contracts/presentation.ts";
 
 /** Dependências injetadas pela função de composição (Core). */
 export interface PlayerOptions {
@@ -44,6 +45,11 @@ export class Player implements PlayerModule {
   private readonly vitals = new PlayerVitals();
   private readonly viewModel = new PlayerViewModel();
   private readonly subscriptions: (() => void)[] = [];
+  private readonly marker = new Mesh(
+    new ConeGeometry(1.2,3,16),
+    new MeshBasicMaterial({color:"#d1554a", depthTest:false})
+  )
+
   private stats: ClassStats = CLASS_STATS.warrior;
   private blocking = false;
   private inspecting = false;
@@ -59,6 +65,11 @@ export class Player implements PlayerModule {
     this.attack = new PlayerAttack(options.combat);
     this.vitals.refill(this.stats);
     this.viewModel.build("warrior");
+
+    // marker
+    this.marker.layers.set(OVERVIEW_LAYER)
+    this.marker.renderOrder = 999;
+
   }
 
   get hp(): number { return this.vitals.hp; }
@@ -68,6 +79,7 @@ export class Player implements PlayerModule {
   initialize(): void {
     this.pointer.initialize();
     this.scene.add(this.viewModel.root);
+    this.scene.add(this.marker)
     this.viewModel.root.visible = false;
     this.subscriptions.push(this.events.on("game:state-changed", ({ state }) => {
       this.gameState = state;
@@ -91,6 +103,8 @@ export class Player implements PlayerModule {
     this.controller.setPosition(position);
     this.controller.applyToCamera(this.camera);
     this.viewModel.sync(this.camera);
+    this.syncMarker()
+
   }
 
   getPosition(): Vector3 {
@@ -98,8 +112,10 @@ export class Player implements PlayerModule {
   }
 
   update(deltaTime: number): void {
-    // A inspeção mantém as entidades animadas, mas não move/ataca com o Player.
-    if (this.inspecting) return;
+    if (this.inspecting) {
+      this.syncMarker();
+      return;
+    }
     // Esc com Pointer Lock é consumido pelo navegador; repassamos como pausa.
     if (this.pointer.consumeLockLost()) {
       this.events.emit("ui:pause", undefined);
@@ -109,6 +125,7 @@ export class Player implements PlayerModule {
     this.controller.look(look.x, look.y);
     const moving = this.controller.move(deltaTime);
     this.controller.applyToCamera(this.camera);
+
     this.updateResource(deltaTime);
     this.attack.update(deltaTime);
     if (this.pointer.consumeAttack()) this.tryAttack();
@@ -178,6 +195,13 @@ export class Player implements PlayerModule {
 
   private emitHealth(): void {
     this.events.emit("player:health-changed", { hp: this.vitals.hp, maxHp: this.vitals.maxHp });
+  }
+
+  private syncMarker():void {
+    const position = this.controller.getPosition()
+    const bounce = Math.sin(performance.now() / 1000 * 4) * 0.6;
+    this.marker.position.set(position.x, position.y + 1.5 + bounce, position.z);
+    this.marker.rotation.set(-Math.PI/2,this.controller.getDirection(),0,"YXZ")
   }
 
   private syncControls(): void {

@@ -23,7 +23,7 @@ export const ZOMBIE_AI: EnemyAIProfile = {
   windup: 0.45,
   cooldown: 1.2,
   staggerDuration: 0.3,
-  knockback: 0.5,
+  knockback: 1.9,
   blockedStagger: 0.9,
   blockedKnockback: 0.9,
 };

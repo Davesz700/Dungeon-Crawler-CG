@@ -109,6 +109,7 @@ try {
   assert(!zombie.isAlive, "terceiro golpe derrota zumbi");
   await advance(0.7);
   assert(deaths.filter((id) => id === zombie.id).length === 1, "morte de inimigo publicada uma única vez");
+  assert(ui.textContent.replace(/\s/g, "").includes("Pontuação25"), "HUD exibe os pontos recebidos pela derrota do zumbi");
   assert(zombie.object3D.parent === null, "modelo morto removido após animação");
   assert(hits.filter((hit) => hit.attackerId === modules.player.id && hit.hit.targetId === zombie.id).length === 3, "eventos de impacto correspondem aos três golpes");
 
@@ -137,10 +138,13 @@ try {
   assert(hits.some((hit) => hit.attackerId === slime.id && hit.hit.targetId === modules.player.id), "ataque inimigo passa pelo Combat");
   assert(health.at(-1).hp === 0, "evento de vida comunica dano fatal");
   const kills = () => [...document.querySelectorAll('[role="dialog"] dl > div')].find((row) => row.querySelector("dt")?.textContent === "Inimigos derrotados")?.querySelector("dd")?.textContent;
+  const score = () => [...document.querySelectorAll('[role="dialog"] dl > div')].find((row) => row.querySelector("dt")?.textContent === "Pontuação")?.querySelector("dd")?.textContent;
   assert(kills() === "1", "tela conta o zumbi, sem contar a morte do Player");
+  assert(score() === "25", "tela final preserva a pontuação acumulada");
 
   await click("retry");
   assert(modules.player.hp === 120 && game.cameraMode === "first-person", "reinício restaura Player e câmera");
+  assert(ui.textContent.replace(/\s/g, "").includes("Pontuação0"), "reinício zera a pontuação");
   assert(combat.activeProjectiles === 0 && modules.enemies.getTargets().length === (({ zombies, slimes }) => zombies + slimes)(floorComposition(1, DEFAULT_SPAWN_RULES.maxEnemies)), "reinício recria inimigos e limpa Combat");
   assert(slime.object3D.parent === null, "reinício libera o inimigo anterior");
   // Vitória é solicitada apenas para inspecionar estatísticas: ainda não há objetivo final.

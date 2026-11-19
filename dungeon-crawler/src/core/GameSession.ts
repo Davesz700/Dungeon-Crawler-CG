@@ -6,6 +6,9 @@ import type { GameModules } from "./GameModules";
 export interface GameSessionOptions {
   /** Injetável para testes reproduzíveis; sem ele, usa crypto/Math.random. */
   createRunSeed?: () => number;
+  /** Encerra a partida quando a progressão alcança o andar final. */
+  finishRun?: (outcome: "game-over" | "victory") => void;
+  finalFloor?: number;
 }
 
 /** Coordena recursos da partida e dos andares, sem conhecer implementações de gameplay. */
@@ -13,6 +16,10 @@ export class GameSession {
   private readonly modules: GameModules;
   private readonly events: EventBus;
   private readonly createRunSeed: () => number;
+  private readonly finishRun?: GameSessionOptions["finishRun"];
+  private readonly finalFloor: number;
+  private readonly unsubscribeScore: () => void;
+  private score = 0;
   private pendingFloor = false;
   private disposed = false;
   private initialized = false;
@@ -23,6 +30,13 @@ export class GameSession {
     this.modules = modules;
     this.events = events;
     this.createRunSeed = options.createRunSeed ?? defaultCreateRunSeed;
+    this.finishRun = options.finishRun;
+    this.finalFloor = options.finalFloor ?? 5;
+    this.unsubscribeScore = events.on("enemy:defeated", ({ points, killerId }) => {
+      if (killerId !== this.modules.player?.id || !Number.isFinite(points) || points <= 0) return;
+      this.score += points;
+      this.events.emit("game:score-changed", { score: this.score });
+    });
   }
 
   initialize(): void {
@@ -42,6 +56,8 @@ export class GameSession {
   start(playerClass: PlayerClass): void {
     this.runSeed = this.createRunSeed() >>> 0;
     this.floorSeed = null;
+    this.score = 0;
+    this.events.emit("game:score-changed", { score: this.score });
     this.clearFloor();
     this.modules.lighting?.resetLighting();
     this.modules.progression?.reset();
@@ -77,6 +93,9 @@ export class GameSession {
       this.clearFloor();
       this.modules.progression?.advanceFloor();
       this.buildFloor();
+      if ((this.modules.progression?.getCurrentFloor() ?? 1) >= this.finalFloor) {
+        this.finishRun?.("victory");
+      }
     }
   }
 
@@ -91,6 +110,7 @@ export class GameSession {
     if (this.disposed) return;
     this.disposed = true;
     this.pendingFloor = false;
+    this.unsubscribeScore();
     const { ui, items, combat, enemies, player, world } = this.modules;
     ui?.dispose();
     items?.dispose();

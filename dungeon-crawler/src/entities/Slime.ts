@@ -23,7 +23,7 @@ export const SLIME_AI: EnemyAIProfile = {
   windup: 0.35,
   cooldown: 1,
   staggerDuration: 0.45,
-  knockback: 1,
+  knockback: 3.2,
   blockedStagger: 1.1,
   blockedKnockback: 1.6,
 };

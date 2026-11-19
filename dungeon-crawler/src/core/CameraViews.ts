@@ -1,5 +1,5 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from "three";
-import type { CameraMode } from "../contracts/presentation";
+import { OVERVIEW_LAYER, type CameraMode } from "../contracts/presentation.ts";
 import type { WorldMap } from "../contracts/world";
 
 /** Duas vistas em perspectiva, renderizadas pelo mesmo renderer e loop do Core. */
@@ -13,6 +13,7 @@ export class CameraViews {
   constructor(firstPerson: PerspectiveCamera) {
     this.firstPerson = firstPerson;
     this.overview.name = "overview-camera";
+    this.overview.layers.enable(OVERVIEW_LAYER);
     this.fitOverview();
   }
 

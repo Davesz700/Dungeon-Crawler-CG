@@ -102,6 +102,7 @@ export class PointerInput {
 
   private readonly onMouseMove = (event: MouseEvent): void => {
     if (!this.enabled || !this.isLocked) return;
+    if (Math.abs(event.movementX) > 500 || Math.abs(event.movementY) > 500) return;
     this.lookX += event.movementX;
     this.lookY += event.movementY;
   };

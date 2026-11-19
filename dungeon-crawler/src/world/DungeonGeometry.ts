@@ -17,7 +17,9 @@ export function buildDungeonGeometry(
   layout: DungeonLayout,
   wallHeight: number,
   textures: WorldTextureLibrary,
+  seed: number,
 ): BuiltLevel {
+  const tint = new Color().setHSL((seed%360)/360,0.8,0.65)
   const group = new Group();
   group.name = "dungeon-level";
   const totalWidth = layout.width * layout.cellSize;
@@ -25,11 +27,12 @@ export function buildDungeonGeometry(
 
   const floorGeometry = applyPlanarWorldUVs(new PlaneGeometry(totalWidth, totalHeight), 0.5);
   const floorMaterial = new MeshStandardMaterial({
+    color:tint,
     map: textures.color("floor"),
     bumpMap: textures.height("floor"),
     bumpScale: 0.06,
     roughness: 0.95,
-    metalness: 0.05,
+    metalness: 0.05,  
   });
   const floor = new Mesh(floorGeometry, floorMaterial);
   floor.name = "floor";
@@ -51,6 +54,7 @@ export function buildDungeonGeometry(
       0.5,
     );
     const wallMaterial = new MeshStandardMaterial({
+      color:tint,
       map: textures.color("wall"),
       bumpMap: textures.height("wall"),
       bumpScale: 0.09,

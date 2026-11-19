@@ -83,7 +83,9 @@ export class Game {
         },
         finishRun: (outcome) => this.finishRun(outcome),
       });
-      this.session = new GameSession(this.modules, this.events);
+      this.session = new GameSession(this.modules, this.events, {
+        finishRun: (outcome) => this.finishRun(outcome),
+      });
       this.session.initialize();
       const root = this.modules.world?.getRoot();
       if (root) this.scene.add(root);

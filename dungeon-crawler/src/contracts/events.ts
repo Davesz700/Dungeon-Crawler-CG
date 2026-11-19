@@ -59,6 +59,7 @@ export interface GameEvents {
   "player:health-changed": { hp: number; maxHp: number };
   "item:collected": { itemId: string; name: string; type: ItemType };
   "game:state-changed": { state: GameState };
+  "game:score-changed": { score: number };
   /** seed é a semente usada para gerar o andar; null quando não há World. */
   "game:floor-changed": { floor: number; seed: number | null };
 }

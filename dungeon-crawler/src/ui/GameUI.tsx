@@ -50,7 +50,8 @@ export class GameUI implements UIModule {
     this.subscriptions.push(
       this.events.on("game:state-changed", ({ state }) => this.setGameState(state)),
       this.events.on("game:floor-changed", ({ floor, seed }) => this.store.update({ floor, seed })),
-      this.events.on("entity:died", () => this.store.update({ kills: this.store.get().kills + 1 })),
+      this.events.on("enemy:defeated", () => this.store.update({ kills: this.store.get().kills + 1 })),
+      this.events.on("game:score-changed", ({ score }) => this.store.update({ score })),
       this.events.on("view:camera-changed", ({ mode }) => this.store.update({ cameraMode: mode })),
       this.events.on("world:lighting-changed", (lighting) => this.store.update({ lighting })),
     );
@@ -66,7 +67,7 @@ export class GameUI implements UIModule {
     const isFreshRun = state === "playing" && previous !== "paused";
     this.store.update({
       screen: state,
-      ...(isFreshRun ? { kills: 0, hud: null } : {}),
+      ...(isFreshRun ? { kills: 0, score: 0, hud: null } : {}),
     });
   }
 

@@ -20,10 +20,11 @@ function StatRow({ label, value }: { label: string; value: string | number }) {
   );
 }
 
-export function EndScreen({ outcome, floor, enemiesDefeated, playerClass, onRestart, onMainMenu }: {
+export function EndScreen({ outcome, floor, enemiesDefeated, score, playerClass, onRestart, onMainMenu }: {
   outcome: "game-over" | "victory";
   floor: number;
   enemiesDefeated: number;
+  score: number;
   playerClass: PlayerClass;
   onRestart: () => void;
   onMainMenu: () => void;
@@ -42,13 +43,14 @@ export function EndScreen({ outcome, floor, enemiesDefeated, playerClass, onRest
       <Typography variant="h1" color={accent} sx={{ fontSize: 36, mb: isVictory ? 0.5 : 2.75 }}>
         {isVictory ? "Vitória" : "Game Over"}
       </Typography>
-      {isVictory && <Typography color="text.secondary" sx={{ mb: 2.75 }}>O chefe foi derrotado</Typography>}
+      {isVictory && <Typography color="text.secondary" sx={{ mb: 2.75 }}>Você alcançou o quinto andar</Typography>}
       <Box
         component="dl"
         sx={{ m: 0, mb: 3, py: 2, borderTop: "1px dashed", borderBottom: "1px dashed", borderColor: "divider", display: "flex", flexDirection: "column", gap: 1 }}
       >
         {isVictory && <StatRow label="Classe" value={CLASS_LABEL[playerClass]} />}
-        <StatRow label={isVictory ? "Andares concluídos" : "Andar alcançado"} value={floor} />
+        <StatRow label={isVictory ? "Andar final alcançado" : "Andar alcançado"} value={floor} />
+        <StatRow label="Pontuação" value={score} />
         <StatRow label="Inimigos derrotados" value={enemiesDefeated} />
       </Box>
       <Stack spacing={1.25}>

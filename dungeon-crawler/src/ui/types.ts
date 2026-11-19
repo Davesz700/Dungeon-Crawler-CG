@@ -10,6 +10,7 @@ export interface UIState {
   playerClass: PlayerClass;
   hud: HUDData | null;
   kills: number;
+  score: number;
   cameraMode: CameraMode;
   lighting: LightingState;
 }
@@ -21,6 +22,7 @@ export const initialUIState: UIState = {
   playerClass: "warrior",
   hud: null,
   kills: 0,
+  score: 0,
   cameraMode: "first-person",
   lighting: { hemisphere: true, directional: true, point: true },
 };

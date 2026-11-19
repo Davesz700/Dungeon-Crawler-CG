@@ -34,9 +34,10 @@ const panelSx: SxProps<Theme> = {
   width: "fit-content",
 };
 
-export function Hud({ floor, seed, hud, playerClass, onPause }: {
+export function Hud({ floor, seed, score, hud, playerClass, onPause }: {
   floor: number;
   seed: number | null;
+  score: number;
   hud: HUDData | null;
   playerClass: PlayerClass;
   onPause: () => void;
@@ -55,6 +56,9 @@ export function Hud({ floor, seed, hud, playerClass, onPause }: {
         </Typography>
         <Typography variant="caption" data-seed={seed ?? "none"} sx={{ ...panelSx, color: "text.secondary" }}>
           Seed {seed ?? "—"}
+        </Typography>
+        <Typography variant="caption" sx={{ ...panelSx }}>
+          Pontuação <Box component="span" sx={{ color: "primary.main", fontWeight: 700 }}>{score}</Box>
         </Typography>
         <Button
           variant="outlined"

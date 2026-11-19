@@ -5,7 +5,7 @@ import { EventBus } from "../src/core/EventBus.ts";
 import { GameSession } from "../src/core/GameSession.ts";
 import { deriveFloorSeed } from "../src/core/seeds.ts";
 
-function fixture() {
+function fixture(options = {}) {
   const calls = [];
   const generateSeeds = [];
   const floorEvents = [];
@@ -57,8 +57,8 @@ function fixture() {
     floorEvents.push({ floor, seed });
     calls.push(`floor:${floor}`);
   });
-  const session = new GameSession(modules, events, { createRunSeed: () => 123 });
-  return { session, calls, modules, playerPosition, generateSeeds, floorEvents };
+  const session = new GameSession(modules, events, { createRunSeed: () => 123, ...options });
+  return { session, calls, modules, playerPosition, generateSeeds, floorEvents, events };
 }
 
 test("inicializa uma vez e prepara a partida com spawn, registro e evento", () => {
@@ -156,4 +156,52 @@ test("fora do raio da saída não troca de andar", () => {
   playerPosition.set(10, 0, 12.5);
   session.update(0.016, () => true);
   assert.equal(modules.progression.getCurrentFloor(), 1);
+});
+
+test("vitória ocorre ao alcançar o quinto andar pela saída", () => {
+  let playing = true;
+  const outcomes = [];
+  const { session, modules, playerPosition, floorEvents } = fixture({
+    finishRun: (outcome) => {
+      outcomes.push(outcome);
+      playing = false;
+    },
+  });
+
+  session.start("warrior");
+  for (let floor = 1; floor < 5; floor++) {
+    playing = true;
+    playerPosition.set(10, 0, 10);
+    session.update(0.016, () => playing);
+  }
+
+  assert.equal(modules.progression.getCurrentFloor(), 5);
+  assert.deepEqual(outcomes, ["victory"]);
+  assert.equal(floorEvents.at(-1).floor, 5, "andar final é construído e publicado antes da vitória");
+  session.dispose();
+});
+
+test("score soma apenas pontos de inimigos derrotados pelo Player e reinicia", () => {
+  const { session, events } = fixture();
+  const scores = [];
+  events.on("game:score-changed", ({ score }) => scores.push(score));
+  session.start("warrior");
+
+  const defeat = (killerId, points) => events.emit("enemy:defeated", {
+    entityId: `enemy-${scores.length}`,
+    kind: "zombie",
+    points,
+    killerId,
+    floor: 1,
+    position: new Vector3(),
+  });
+  defeat("player", 40);
+  defeat("another-entity", 100);
+  defeat(null, 200);
+  defeat("player", 25);
+
+  assert.deepEqual(scores, [0, 40, 65]);
+  session.start("mage");
+  assert.deepEqual(scores, [0, 40, 65, 0]);
+  session.dispose();
 });

@@ -396,12 +396,12 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 
 ## 18. Itens, IA, combate e conclusão — estado e pendências
 
-**Status:** World procedural, Combat, IA dos inimigos, poções de cura e o gatilho automático da saída já estão integrados ao `composeApp`. Restam a condição de conclusão/vitória, o chefe, inventário/armas e o balanceamento definitivo. Esta seção registra decisões de escopo e integração, não aprova novas assinaturas de contratos nem fixa valores de balanceamento.
+**Status:** World procedural, Combat, IA dos inimigos, poções de cura, pontuação e vitória ao alcançar o quinto andar estão integrados ao `composeApp`. Chefe, inventário/armas e balanceamento definitivo continuam pendentes. Esta seção registra decisões de escopo e integração, não aprova novas assinaturas de contratos nem fixa valores de balanceamento.
 
 
 ### 18.1 Meta de integração e sequência
 
-O ciclo mínimo demonstrável já permite gerar um andar navegável, posicionar Player e inimigos, enfrentar um inimigo, coletar uma poção de cura e alcançar a saída, que avança ao próximo andar. Falta uma condição de conclusão alcançável; sua regra provisória será definida antes da tarefa de Progression.
+O ciclo mínimo demonstrável já permite gerar andares navegáveis, posicionar Player e inimigos, enfrentar inimigos, coletar uma poção de cura e alcançar a saída. Avançar para o quinto andar conclui a partida com vitória; score é acumulado por inimigos derrotados pelo Player.
 
 Sequência de integração (estado atual):
 
@@ -410,7 +410,7 @@ Sequência de integração (estado atual):
 3. Projétil do Mago é resolvido conforme as regras da seção 6. **Implementado.**
 4. Uma poção de cura aplica efeito por uma operação pública do Player. **Implementado.**
 5. Saída solicita a troca de andar coordenada pelo Core. **Implementado.**
-6. As implementações são verificadas em conjunto no mapa procedural e em um fluxo com conclusão. **Parcial: falta a condição de vitória.**
+6. As implementações são verificadas em conjunto no mapa procedural e em um fluxo com conclusão. **Implementado:** alcançar o quinto andar pela saída encerra a partida com vitória.
 
 O mapa procedural já está disponível para integrar e depurar os demais módulos; a sala fixa continua disponível como cenário previsível. Chefe, inventário completo, novas armas, tochas interativas e exploração persistente de salas não são pré-requisitos desse primeiro ciclo.
 
@@ -450,7 +450,8 @@ A IA atual define percepção, perda de alvo, velocidade, alcance, dano, prepara
 - O Core é o único responsável pela detecção: `GameSession.update` compara a posição XZ do Player com `WorldMap.getExitPoint()`, usando `exitRadius + player.collider.radius`. Basta alcançar a saída; inimigos não precisam ser eliminados.
 - A infraestrutura atual preserva o estado do Player entre andares. Antes de implementar as regras definitivas, especificar separadamente a persistência de classe, HP, mana/stamina, equipamentos e eventual inventário, além do que muda no reinício.
 - Inimigos, projéteis e itens no chão não persistem de um andar para outro. O Core mantém a sequência de limpeza, geração, reposicionamento, spawn, registros e publicação de eventos.
-- Progression deve definir uma condição provisória configurável de vitória antes de existir chefe e acionar `finishRun("victory")`. Número de andares, dificuldade e regra de conclusão ainda precisam ser acordados.
+- Ao avançar para o quinto andar, `GameSession` constrói e publica o andar final e chama `finishRun("victory")`; não há chefe como requisito. A tela final informa que o jogador alcançou o quinto andar.
+- O score da partida soma `points` de `enemy:defeated` somente quando `killerId` corresponde ao Player. A UI exibe pontuação durante a partida e nas telas finais; score e eliminações zeram em nova partida/reinício.
 
 ### 18.6 Eventos, responsabilidades e critérios de tarefa
 
@@ -460,9 +461,9 @@ Preservar eventos existentes e seus emissores: Player publica alterações de vi
 |---|---|---|
 | World | Mapa procedural e consultas coerentes | Implementado: seed reproduzível, salas conectadas, spawn/saída válidos e ausência de spawn em paredes |
 | Combat & Entities | Resolução de ataques e IA básica | Implementado: Guerreiro atinge zumbi; zumbi navega e ataca; Mago dispara; facções, morte, pausa e limpeza respeitadas |
-| Items & Progression | Poção e gatilho de saída | Implementado: poção coletada sem consumo duplicado, recusa tratada e saída solicita transição. Condição de conclusão ainda pendente |
+| Items & Progression | Poção, gatilho de saída e conclusão | Implementado: poção coletada sem consumo duplicado, recusa tratada, saída solicita transição e vitória ocorre no quinto andar |
 | Player | Operação pública de efeitos e adaptação ao Combat | Implementado: cura respeita limite de HP e retorna o valor aplicado; ataques usam Combat injetado |
-| UI | Dados reais de coleta/progressão quando disponíveis | Andar, seed, HUD e telas acompanham eventos; inventário/chefe ainda pendentes |
+| UI | Dados reais de coleta/progressão quando disponíveis | Andar, seed, score, eliminações e telas finais acompanham eventos; inventário/chefe ainda pendentes |
 | Core / Integração | Composição, ciclo de vida e verificação conjunta | Implementado: dependências injetadas; início, pausa, transição, reinício e descarte com módulos reais |
 
 Cada tarefa distribuída deve registrar resultado observável, responsável, dependências/contratos recebidos, limites de escopo, critério de aceitação e ponto de integração. Detalhes pendentes nas seções anteriores devem ser fechados pelos responsáveis antes das tarefas que deles dependem; mudanças incompatíveis continuam sujeitas ao alinhamento da equipe.
@@ -471,7 +472,7 @@ Cada tarefa distribuída deve registrar resultado observável, responsável, dep
 
 Com a composição fechada, o Core valida o ciclo de início/troca/reinício e mantém a verificação do ciclo jogável com implementações reais. Verificar especialmente referências ao mapa atual, registros do Combat após cada spawn, solicitações repetidas de transição, liberação dos recursos do andar anterior e sincronização da HUD.
 
-Os testes de infraestrutura, combate, navegação e IA são complementados pelo teste de navegador com sistemas reais descrito na seção 19. `world-generation`, `world-map`, `world-lifecycle`, `items` e `session` comprovam geração procedural determinística, colisões/spawn/saída, ciclo de vida, coleta e transição automática. A vitória por objetivo de gameplay ainda não é comprovada porque essa condição não existe. Cada novo módulo deve entregar suas verificações e um caminho de teste manual; o ciclo completo permanece pendente da condição de vitória.
+Os testes de infraestrutura, combate, navegação e IA são complementados pelo teste de navegador com sistemas reais descrito na seção 19. `world-generation`, `world-map`, `world-lifecycle`, `items` e `session` comprovam geração procedural determinística, colisões/spawn/saída, ciclo de vida, coleta, transição automática, score e vitória ao alcançar o quinto andar.
 
 
 ## 19. Integração de Combat, Entities, Player e UI
@@ -496,8 +497,8 @@ Os testes de infraestrutura, combate, navegação e IA são complementados pelo 
 
 - `tests/browser.html` mantém o teste de apresentação e injeção com Combat substituto.
 - `tests/combat-browser.html`/`combat-browser.mjs` usam a composição oficial com Player, CombatManager, EntitiesManager, World e UI reais. O relógio é injetado pelo FrameScheduler do GameLoop; não há substituição das regras de dano/IA. Pointer Lock é simulado para dispensar gesto humano.
-- O teste cobre espada e magia, perseguição, dano inimigo e derrota na inspeção, eventos de vida/morte, contagem nas telas finais, texturas carregadas por HTTP, pausa de IA/projéteis, mudança de mapa sem consultas ao anterior, rejeição de atacantes antigos, limpeza de projéteis no reinício/transição e descarte de recursos.
-- A troca de andar é exercitada com a saída real do World: o Core detecta a chegada e solicita a transição. A vitória ainda é solicitada pelo serviço do Core no teste, pois não existe objetivo final no gameplay. O resultado não deve ser apresentado como validação da condição de vitória, de geração procedural completa ou de progressão completa.
+- O teste cobre espada e magia, perseguição, dano inimigo e derrota na inspeção, eventos de vida/morte, contagem e pontuação nas telas finais, texturas carregadas por HTTP, pausa de IA/projéteis, mudança de mapa sem consultas ao anterior, rejeição de atacantes antigos, limpeza de projéteis no reinício/transição e descarte de recursos.
+- A troca de andar é exercitada com a saída real do World: o Core detecta a chegada e solicita a transição. A condição de vitória do quinto andar é validada pelo teste da sessão; o runner browser continua cobrindo o fluxo integrado de derrota/reinício, não sendo evidência de geração procedural completa ou balanceamento final.
 - `npm run test:browser` executa as páginas de apresentação e combate, mais a verificação de texturas com e sem checker. `npm run typecheck`, `npm test` e `npm run build` continuam os demais critérios. Captura real do mouse requer teste manual.
 - Evidências e relatórios em `docs/entrega-*/` permanecem locais e ignorados pelo Git; o antigo `docs/modules/img/entrega-*/` não existe mais. Os arquivos de textura de runtime em `public/textures/` continuam versionados.
 

@@ -8,6 +8,8 @@ export interface GameSessionOptions {
   createRunSeed?: () => number;
   /** Encerra a partida quando a progressão alcança o andar final. */
   finishRun?: (outcome: "game-over" | "victory") => void;
+  /** Pausa para o resumo, depois de publicar um andar intermediário completo. */
+  pauseForFloor?: () => void;
   finalFloor?: number;
 }
 
@@ -17,6 +19,7 @@ export class GameSession {
   private readonly events: EventBus;
   private readonly createRunSeed: () => number;
   private readonly finishRun?: GameSessionOptions["finishRun"];
+  private readonly pauseForFloor?: GameSessionOptions["pauseForFloor"];
   private readonly finalFloor: number;
   private readonly unsubscribeScore: () => void;
   private score = 0;
@@ -31,6 +34,7 @@ export class GameSession {
     this.events = events;
     this.createRunSeed = options.createRunSeed ?? defaultCreateRunSeed;
     this.finishRun = options.finishRun;
+    this.pauseForFloor = options.pauseForFloor;
     this.finalFloor = options.finalFloor ?? 5;
     this.unsubscribeScore = events.on("enemy:defeated", ({ points, killerId }) => {
       if (killerId !== this.modules.player?.id || !Number.isFinite(points) || points <= 0) return;
@@ -95,6 +99,8 @@ export class GameSession {
       this.buildFloor();
       if ((this.modules.progression?.getCurrentFloor() ?? 1) >= this.finalFloor) {
         this.finishRun?.("victory");
+      } else if (isPlaying()) {
+        this.pauseForFloor?.();
       }
     }
   }
@@ -118,6 +124,7 @@ export class GameSession {
     enemies?.dispose();
     player?.dispose();
     world?.dispose();
+    this.modules.dispose?.();
   }
 
   private clearFloor(): void {

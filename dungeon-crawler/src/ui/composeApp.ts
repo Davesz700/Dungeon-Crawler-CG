@@ -8,6 +8,7 @@ import { ItemsManager, DEFAULT_POTION_HEAL } from "../items/ItemsManager";
 import { Player } from "../player/Player";
 import type { CombatWorldQuery, WorldCollision } from "../contracts/world";
 import { GameUI } from "./GameUI";
+import { deriveContentSeed } from "../core/seeds.ts";
 
 export interface AppIntegrationOptions {
   /**
@@ -62,6 +63,7 @@ export function composeApp(
     const items = new ItemsManager({
       scene,
       events,
+      seedForFloor: () => deriveContentSeed(world.getSeed(), "items"),
       collector: {
         collect: (item) => {
           if (item.type !== "potion") return false;
@@ -81,6 +83,7 @@ export function composeApp(
       // `?uv-checker` na URL troca as texturas dos inimigos pelo padrão de inspeção UV.
       // `?fast-reinforcements` encurta o intervalo dos reforços (demonstração/vídeo).
       enemies: new EntitiesManager(scene, events, {
+        seedForFloor: () => deriveContentSeed(world.getSeed(), "enemies"),
         target: player,
         combat,
         uvChecker,
@@ -97,6 +100,13 @@ export function composeApp(
         },
       },
       ui: new GameUI(uiHost, events),
+      dispose: () => {
+        if (scene.background === sky) {
+          scene.background = null;
+          scene.backgroundRotation.set(0, 0, 0);
+        }
+        sky.dispose();
+      },
     };
   };
 }

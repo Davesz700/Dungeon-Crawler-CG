@@ -54,6 +54,7 @@ export class Player implements PlayerModule {
   private blocking = false;
   private inspecting = false;
   private gameState: GameState = "menu";
+  private disposed = false;
 
   constructor(options: PlayerOptions) {
     this.id = options.id ?? "player";
@@ -67,6 +68,7 @@ export class Player implements PlayerModule {
     this.viewModel.build("warrior");
 
     // marker
+    this.marker.name = "player-overview-marker";
     this.marker.layers.set(OVERVIEW_LAYER)
     this.marker.renderOrder = 999;
 
@@ -166,10 +168,15 @@ export class Player implements PlayerModule {
   }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     for (const off of this.subscriptions) off();
     this.subscriptions.length = 0;
     this.pointer.dispose();
     this.viewModel.dispose();
+    this.marker.removeFromParent();
+    this.marker.geometry.dispose();
+    this.marker.material.dispose();
   }
 
   /** Escudo (só Guerreiro): segurar botão direito consome stamina e pausa a regeneração. */
@@ -208,6 +215,7 @@ export class Player implements PlayerModule {
     const active = this.gameState === "playing" && !this.inspecting;
     this.pointer.setEnabled(active);
     this.viewModel.root.visible = !this.inspecting && (this.gameState === "playing" || this.gameState === "paused");
+    this.marker.visible = this.gameState === "playing" || this.gameState === "paused";
     if (!active) this.blocking = false;
   }
 }

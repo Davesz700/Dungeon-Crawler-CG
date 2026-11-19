@@ -6,6 +6,7 @@ import { useStore, type Store } from "./store.ts";
 import type { UIActions, UIState } from "./types.ts";
 import { SceneControls } from "./components/SceneControls.tsx";
 import { FloorSummary } from "./components/FloorSummary.tsx";
+import Box from "@mui/material/Box";
 
 export function App({ store, actions }: { store: Store<UIState>; actions: UIActions }) {
   const state = useStore(store);
@@ -17,6 +18,11 @@ export function App({ store, actions }: { store: Store<UIState>; actions: UIActi
         <Hud floor={state.floor} seed={state.seed} score={state.score} hud={state.hud} playerClass={state.playerClass} onPause={actions.pause} />
       )}
       {state.screen === "playing" && <SceneControls state={state} actions={actions} />}
+      {state.screen === "playing" && state.notification && (
+        <Box role="status" data-game-notification sx={{ position: "absolute", top: 24, left: "50%", transform: "translateX(-50%)", maxWidth: "60vw", px: 2, py: 1, bgcolor: "rgba(19, 30, 38, 0.9)", color: "text.primary", borderRadius: 1.5, pointerEvents: "none", textAlign: "center" }}>
+          {state.notification}
+        </Box>
+      )}
        {state.screen === "paused" && state.floorBanner !== null && (
         <FloorSummary floor={state.floorBanner} score={state.score} kills={state.kills} onContinue={actions.resume} />
       )}

@@ -27,6 +27,8 @@ import { Zombie, ZOMBIE_COLLIDER } from "./Zombie.ts";
 export type AITarget = Pick<Damageable, "id" | "isAlive" | "collider" | "getPosition">;
 
 export interface EntitiesManagerOptions {
+  /** Injetada pela composição para derivar o conteúdo da seed real do andar. */
+  seedForFloor?: (floor: number) => number;
   /** Quantidades fixas opcionais; sem configuração, escalam com o andar (até `spawnRules.maxEnemies`). */
   counts?: Readonly<{ zombies: number; slimes: number }>;
   /** Ajustes das regras de posicionamento (ver DEFAULT_SPAWN_RULES). */
@@ -76,6 +78,7 @@ export class EntitiesManager implements EntitiesModule {
   private readonly events: EventBus;
   private readonly debugInput?: InputSource;
   private readonly counts?: Readonly<{ zombies: number; slimes: number }>;
+  private readonly seedForFloor?: (floor: number) => number;
   private readonly spawnRules: SpawnRules;
   private readonly reinforcementRules: ReinforcementRules | null;
   private readonly director: ReinforcementDirector | null;
@@ -105,6 +108,7 @@ export class EntitiesManager implements EntitiesModule {
 
   constructor(scene: Object3D, events: EventBus, options: EntitiesManagerOptions = {}) {
     this.scene = scene;
+    this.seedForFloor = options.seedForFloor;
     this.events = events;
     this.debugInput = options.debugInput;
     this.target = options.target;
@@ -150,7 +154,7 @@ export class EntitiesManager implements EntitiesModule {
       ...Array.from({ length: zombies }, () => ({ kind: "zombie" as const, radius: COLLIDERS.zombie.radius })),
       ...Array.from({ length: slimes }, () => ({ kind: "slime" as const, radius: COLLIDERS.slime.radius })),
     ];
-    const seed = spawnSeed(this.spawnGrid, floor);
+    const seed = this.seedForFloor?.(floor) ?? spawnSeed(this.spawnGrid, floor);
     const random = seededRandom(seed);
     this.reinforcementRandom = seededRandom(seed ^ 0x5bd1e995);
     const planned = planSpawns(this.spawnGrid, map, requests, this.spawnRules, random);

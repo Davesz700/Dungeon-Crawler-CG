@@ -23,7 +23,7 @@ export function FloorSummary({ floor, score, kills, onContinue }: {
         <StatRow label="Pontuação" value={score} />
         <StatRow label="Inimigos derrotados" value={kills} />
       </Box>
-      <Button variant="contained" color="primary" onClick={onContinue}>Continuar</Button>
+      <Button variant="contained" color="primary" data-action="continue-floor" onClick={onContinue}>Continuar</Button>
     </Dialog>
   );
 }

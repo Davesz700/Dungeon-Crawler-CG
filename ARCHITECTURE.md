@@ -378,9 +378,9 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 - O teclado central usa `KeyboardEvent.code`, com consulta de tecla mantida e pressão no frame. Escape controla pausa/retomada; perda de foco ou aba oculta pausa automaticamente. Pointer Lock, movimento e mouse ficam para o módulo Player.
 - O EventBus ignora, na emissão atual, listeners removidos antes de sua vez; novos listeners participam da próxima emissão. Cada inscrição tem desinscrição própria. Exceções dos listeners propagam ao emissor.
 - A composição oficial `src/ui/composeApp.ts` instancia `DungeonWorld`, Player, CombatManager, EntitiesManager (inimigos escalados por andar), ItemsManager (poções de cura) e UI React/MUI. A câmera de primeira pessoa pertence ao Player. O Core seleciona entre ela e uma câmera perspectiva oblíqua elevada; não há controle orbital concorrente. A HUD mostra andar e seed atual.
-- `src/world/DungeonWorld.ts` integra geração genética, mapa de colisão, geometria e iluminação. `src/world/FixedWorld.ts` permanece como cenário fixo previsível para testes; suas consultas de sweep são aproximadas por amostragem.
+- `src/world/DungeonWorld.ts` integra geração genética, mapa de colisão, geometria e iluminação. `src/world/FixedWorld.ts` permanece como cenário fixo previsível para testes; ambos usam sweep contínuo contra os volumes do cenário, conforme seção 19.2.
 - `src/demo/composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. `tests/browser.html` usa a composição oficial com UI React e Player real.
-- EntitiesManager aceita quantidades fixas opcionais em `counts`; sem configuração, escala a quantidade por andar. O Core gerencia spawn, atualização, reinício e descarte dos inimigos integrados. Combat, IA e Items estão implementados; regras de progressão/conclusão continuam pendentes. A transição de andar preserva o estado do Player e a chegada à saída a solicita automaticamente.
+- EntitiesManager aceita quantidades fixas opcionais em `counts`; sem configuração, escala a quantidade por andar. O Core gerencia spawn, atualização, reinício e descarte dos inimigos integrados. Combat, IA, Items, pontuação e vitória ao alcançar o quinto andar estão implementados. A transição preserva o estado do Player e a chegada à saída a solicita automaticamente.
 
 
 ## 17. Entrega de câmeras e iluminação
@@ -418,6 +418,7 @@ O mapa procedural já está disponível para integrar e depurar os demais módul
 
 - A geração procedural usa salas retangulares conectadas por corredores, sobre a grade XZ já definida. Todas as salas e a saída são alcançáveis a partir do spawn.
 - A geração é reproduzível por seed e configuração. A seed da partida é criada pelo Core (`createRunSeed`); a de cada andar é derivada deterministicamente (`deriveFloorSeed`, splitmix32) e passada a `DungeonWorld.generate(seed)`. O evento `game:floor-changed` publica `{ floor, seed }` e a HUD exibe a seed atual.
+- A composição injeta callbacks `seedForFloor` em ItemsManager e EntitiesManager usando `deriveContentSeed(world.getSeed(), "items" | "enemies")`. Os fluxos de conteúdo são independentes da geração geométrica. Sem injeção, os módulos preservam seus fallbacks; reforços também dependem da trajetória do Player e do tempo simulado para serem reproduzidos.
 - Player nasce em uma sala inicial segura; a saída fica em outra sala alcançável. A área de segurança e as distâncias mínimas são configuráveis em `WorldConfig` e ainda precisam de valores acordados.
 - Inimigos e itens são posicionados somente após o mapa estar pronto. As posições devem ser válidas para seu volume; quantidades começam pequenas e configuráveis por andar. A composição atual escala inimigos com o andar e limita as poções a 6.
 - World fornece as consultas de navegação e colisão pelos contratos. Adaptadores devem consultar o mapa atual após cada transição, sem manter referências ao mapa descartado.
@@ -451,6 +452,7 @@ A IA atual define percepção, perda de alvo, velocidade, alcance, dano, prepara
 - A infraestrutura atual preserva o estado do Player entre andares. Antes de implementar as regras definitivas, especificar separadamente a persistência de classe, HP, mana/stamina, equipamentos e eventual inventário, além do que muda no reinício.
 - Inimigos, projéteis e itens no chão não persistem de um andar para outro. O Core mantém a sequência de limpeza, geração, reposicionamento, spawn, registros e publicação de eventos.
 - Ao avançar para o quinto andar, `GameSession` constrói e publica o andar final e chama `finishRun("victory")`; não há chefe como requisito. A tela final informa que o jogador alcançou o quinto andar.
+- Nos andares intermediários (2 a 4), GameSession chama `pauseForFloor` após construir/publicar o andar; Game realiza a transição síncrona para `paused`. UI apresenta o resumo e publica `ui:resume` no botão Continuar. Início/reinício não pausam; vitória tem precedência sobre o resumo. Não há timer da UI alterando o estado global.
 - O score da partida soma `points` de `enemy:defeated` somente quando `killerId` corresponde ao Player. A UI exibe pontuação durante a partida e nas telas finais; score e eliminações zeram em nova partida/reinício.
 
 ### 18.6 Eventos, responsabilidades e critérios de tarefa
@@ -483,6 +485,8 @@ Os testes de infraestrutura, combate, navegação e IA são complementados pelo 
 - Entities recebe apenas a leitura necessária do Player como alvo, recria o GridPathfinder a cada `spawn(map, floor)`, desregistra mortos e publica `entity:died` uma vez por inimigo. Core registra os participantes iniciais após cada spawn.
 - GameSession mantém Player → Entities → Combat → Items; fora de `playing` não atualiza gameplay. Morte do Player via Combat publica `entity:died` e aciona `game-over` pelo Core.
 - Antes de trocar/reiniciar, Core limpa Combat (registros, projéteis e impactos), depois inimigos, itens e cenário. Novo andar recebe os novos registros e preserva HP do Player. Reinício restaura atributos/classe, andar e apresentação. Texturas são reutilizadas entre andares e liberadas no descarte do gerenciador.
+- Player remove e descarta a geometria/material do marcador de inspeção no descarte. `GameModules.dispose`, callback opcional e aditivo, libera recursos exclusivos da composição após os módulos; `composeApp` o usa para desconectar e descartar a textura de fundo do céu.
+- UI observa eventos de coleta, bloqueio, reforço e andar limpo e apresenta avisos breves. A duração de 3 segundos usa `UIModule.update(deltaTime)` e para na pausa. Troca de andar, reinício, menu, telas finais e descarte limpam o aviso. Não há módulo de áudio.
 - A vista elevada desativa somente os controles do Player. Inimigos continuam percebendo, perseguindo e atacando, inclusive podendo causar derrota. A UI comunica esse comportamento; inspeção não equivale a pausa.
 
 ### 19.2 Colisões e limitações
@@ -498,8 +502,8 @@ Os testes de infraestrutura, combate, navegação e IA são complementados pelo 
 - `tests/browser.html` mantém o teste de apresentação e injeção com Combat substituto.
 - `tests/combat-browser.html`/`combat-browser.mjs` usam a composição oficial com Player, CombatManager, EntitiesManager, World e UI reais. O relógio é injetado pelo FrameScheduler do GameLoop; não há substituição das regras de dano/IA. Pointer Lock é simulado para dispensar gesto humano.
 - O teste cobre espada e magia, perseguição, dano inimigo e derrota na inspeção, eventos de vida/morte, contagem e pontuação nas telas finais, texturas carregadas por HTTP, pausa de IA/projéteis, mudança de mapa sem consultas ao anterior, rejeição de atacantes antigos, limpeza de projéteis no reinício/transição e descarte de recursos.
-- A troca de andar é exercitada com a saída real do World: o Core detecta a chegada e solicita a transição. A condição de vitória do quinto andar é validada pelo teste da sessão; o runner browser continua cobrindo o fluxo integrado de derrota/reinício, não sendo evidência de geração procedural completa ou balanceamento final.
-- `npm run test:browser` executa as páginas de apresentação e combate, mais a verificação de texturas com e sem checker. `npm run typecheck`, `npm test` e `npm run build` continuam os demais critérios. Captura real do mouse requer teste manual.
+- `progression-browser.html?fast-reinforcements` verifica os callbacks reais de seed da composição, poção recusada com HP cheio e aceita após dano, registro de reforço no Combat, score e saída real até o quinto andar. Verifica também pausa síncrona para o resumo, retomada, vitória sem pausa atrasada, avisos, reinício e descarte do marcador/céu. Não substitui balanceamento nem teste manual do mouse.
+- `npm run test:browser` executa apresentação, combate, progressão e texturas com e sem checker (cinco verificações). `npm run typecheck`, `npm test` e `npm run build` continuam os demais critérios. Captura real do mouse requer teste manual.
 - Evidências e relatórios em `docs/entrega-*/` permanecem locais e ignorados pelo Git; o antigo `docs/modules/img/entrega-*/` não existe mais. Os arquivos de textura de runtime em `public/textures/` continuam versionados.
 
 

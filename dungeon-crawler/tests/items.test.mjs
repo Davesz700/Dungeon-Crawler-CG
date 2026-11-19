@@ -18,7 +18,7 @@ function openMap(size = 10, cellSize = 2) {
   };
 }
 
-function setup(map = openMap()) {
+function setup(map = openMap(), options = {}) {
   const scene = new Group();
   const events = new EventBus();
   const collectorPosition = new Vector3(-100, 0, -100);
@@ -33,6 +33,7 @@ function setup(map = openMap()) {
       },
     },
     getCollectorPosition: () => collectorPosition,
+    ...options,
   });
   events.on("item:collected", (payload) => collected.push(payload));
   manager.initialize();
@@ -73,6 +74,22 @@ test("posições são determinísticas para o mesmo andar", () => {
   }
   first.manager.dispose();
   second.manager.dispose();
+});
+
+test("seed injetada muda os itens no mesmo mapa e pode ser reproduzida", () => {
+  let seed = 42;
+  const { manager, map, scene } = setup(openMap(), { seedForFloor: () => seed });
+  const snapshot = () => {
+    manager.populate(map, 2);
+    return itemsRoot(scene).children.map((item) => item.position.toArray());
+  };
+  const first = snapshot();
+  assert.deepEqual(snapshot(), first);
+  seed = 99;
+  assert.notDeepEqual(snapshot(), first);
+  seed = 42;
+  assert.deepEqual(snapshot(), first);
+  manager.dispose();
 });
 
 test("a quantidade de poções cresce com o andar e respeita o limite", () => {

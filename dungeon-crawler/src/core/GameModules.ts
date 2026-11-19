@@ -19,6 +19,8 @@ export interface GameModules {
   progression?: Progression;
   ui?: UIModule;
   lighting?: LightingControls;
+  /** Libera recursos exclusivos da composição, após o descarte dos módulos. */
+  dispose?: () => void;
 }
 
 export interface GameServices extends GameContext {

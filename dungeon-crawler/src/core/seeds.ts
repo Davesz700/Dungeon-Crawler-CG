@@ -32,3 +32,8 @@ export function deriveFloorSeed(runSeed: number, floor: number): number {
   mixed = Math.imul(mixed ^ (mixed >>> 15), 0x735a_2d97) >>> 0;
   return (mixed ^ (mixed >>> 15)) >>> 0;
 }
+
+/** Fluxos independentes: itens e inimigos não consomem o RNG da geometria. */
+export function deriveContentSeed(floorSeed: number, content: "items" | "enemies"): number {
+  return deriveFloorSeed(floorSeed, content === "items" ? 1 : 2);
+}

@@ -43,6 +43,28 @@ const ROWS = [
   "#....###.###....#####",
 ];
 
+test("seed injetada muda o spawn no mesmo mapa e pode ser reproduzida", () => {
+  let seed = 42;
+  const manager = new EntitiesManager(new Group(), new EventBus(), {
+    counts: { zombies: 2, slimes: 2 },
+    seedForFloor: () => seed,
+    reinforcements: false,
+  });
+  const map = textMap(ROWS);
+  const snapshot = () => {
+    manager.spawn(map, 1);
+    return manager.getTargets().map((enemy) => enemy.getPosition().toArray());
+  };
+  const first = snapshot();
+  assert.ok(first.length > 0);
+  assert.deepEqual(snapshot(), first);
+  seed = 99;
+  assert.notDeepEqual(snapshot(), first);
+  seed = 42;
+  assert.deepEqual(snapshot(), first);
+  manager.dispose();
+});
+
 test("SpawnGrid separa salas de corredores, acha a sala inicial e a distância por caminho", () => {
   const grid = new SpawnGrid(textMap(ROWS));
   const at = (x, z) => z * grid.width + x;

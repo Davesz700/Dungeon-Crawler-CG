@@ -85,6 +85,7 @@ export class Game {
       });
       this.session = new GameSession(this.modules, this.events, {
         finishRun: (outcome) => this.finishRun(outcome),
+        pauseForFloor: () => this.pause(),
       });
       this.session.initialize();
       const root = this.modules.world?.getRoot();

@@ -202,6 +202,8 @@
         assert(targets.size === enemyTotal(2) + 1 && ![...targets.values()].includes(zombie), "transição substitui registros Combat");
         assert(!modules.lighting.getLightingState().point && !modules.world.getRoot().getObjectByName("light-point").visible, "novo mapa preserva luzes");
         verifyCurrentMapQuery();
+        assert(game.state === "paused", "Core pausa sincronicamente para o resumo do andar");
+        await click("continue-floor");
         modules.player.takeDamage(1000);
         await waitFor(() => game.state === "game-over", "morte real encerra partida");
         await click("retry");

@@ -82,7 +82,7 @@ src/entities/spawn/
 
 **Composição** (`floorComposition`, constantes em `FLOOR_COMPOSITION`): `3 + 2·andar` zumbis e `5 + 2·andar` slimes, reduzida proporcionalmente ao teto. São 12 no andar 1, 16 no andar 2, 20 no andar 3 e 24 (teto) a partir do andar 4. `counts` fixos continuam aceitos. Valores elevados no ajuste de dificuldade (ver "Ajuste de dificuldade").
 
-**Determinismo:** a semente do spawn combina andar, tamanho do mapa e células de spawn e saída. O mesmo mapa e andar geram o mesmo resultado; como o mapa depende da seed da partida, partidas diferentes geram distribuições diferentes.
+**Determinismo:** a composição oficial injeta `seedForFloor` com `deriveContentSeed(world.getSeed(), "enemies")`. Spawn inicial e fluxo de reforços derivam da seed real do andar. Sem injeção, permanece o fallback que combina andar, tamanho do mapa e células de spawn/saída. Reproduzir reforços também exige a mesma sequência de ações do jogador.
 
 **Exemplos (spawn atual):**
 

@@ -29,7 +29,7 @@ src/items/
 1. Limpa os itens do andar anterior.
 2. Lista centros de células caminháveis que satisfaçam `canOccupy(center, 0.25)`.
 3. Descarta células a até 2 células do spawn e a até 1 célula da saída.
-4. Embaralha com RNG determinístico derivado do andar (`seedForFloor`).
+4. Embaralha com RNG determinístico (`seedForFloor`). A composição oficial injeta `deriveContentSeed(world.getSeed(), "items")`; usos isolados mantêm o fallback baseado no número do andar.
 5. Cria poções até o limite: `1 + floor(andar / 2)`, no máximo 6.
 
 A mesma seed de andar produz as mesmas posições. As poções têm um grupo `name = "items"` na cena e cada garrafa usa geometria/material compartilhados.
@@ -72,4 +72,3 @@ A HUD ainda não mostra quantidade de poções; a cura aparece em `player:health
 - Inventário e armas (`ItemType = "weapon"` ainda sem comportamento).
 - UI de inventário/contagem de poções.
 - Balanceamento de quantidade, cura e raio de coleta.
-- Seed dos itens derivada da seed da partida (hoje apenas do andar).

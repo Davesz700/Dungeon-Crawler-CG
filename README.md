@@ -67,7 +67,7 @@ Os contratos antigos foram atualizados: `takeDamage()` retorna dano efetivo, `at
    };
    ```
 
-3. Injete Combat e os demais serviços nos módulos que os utilizam. Items recebe um coletor, quando disponível, e o callback `requestNextFloor`.
+3. Injete Combat e os demais serviços nos módulos que os utilizam. Items recebe o coletor de cura e a leitura da posição do Player. A saída é detectada pelo Core.
 4. Retorne os módulos. A fábrica apenas constrói/injeta; o Core chama `initialize()`. Não consulte `getMap()` antes da geração nem crie loops ou renderers próprios.
 
 World deve preparar um grupo estável em `initialize()`; pode manter o mapa indisponível até `generate()`. O Core adiciona esse grupo à cena. Em cada início de partida, cria a seed da partida, deriva a seed do andar, gera o mapa, posiciona Player, chama o spawn de inimigos, registra jogador/inimigos no Combat e popula os itens. Inimigos que surgirem depois devem ser registrados pelo módulo responsável.
@@ -76,9 +76,13 @@ A ordem por frame é: entrada → Player → inimigos → Combat → Items/colet
 
 `requestNextFloor()` consolida solicitações até o final das coletas. O Core também detecta a chegada do Player à saída (`GameSession`) e solicita a transição sem esperar uma ação da UI. A transição limpa Combat, inimigos, Items e World, avança Progression, gera o novo andar com a seed derivada e publica `game:floor-changed { floor, seed }`. O Player é reposicionado e preserva seu estado. Reinício limpa também Player e Progression, mantendo a classe selecionada; as regras internas do reset pertencem aos módulos.
 
+Nos andares 2 a 4, o Core pausa imediatamente após a publicação do novo andar; a UI mostra o resumo e o botão Continuar publica `ui:resume`. Ao alcançar o quinto andar, o Core encerra com vitória, sem pausa intermediária. Basta chegar à saída, sem exigir eliminar os inimigos. Não há timer da UI controlando a transição.
+
+A composição deriva seeds independentes para itens e inimigos a partir de `DungeonWorld.getSeed()` (`deriveContentSeed`). Repetir a seed e a configuração reproduz mapa e distribuição inicial; reforços usam um fluxo derivado do mesmo conteúdo, mas suas posições também dependem das ações do jogador.
+
 A UI emite `ui:*` e assina mudanças de estado/andar. `player:health-changed`, `combat:*`, `entity:died`, `enemy:defeated`, `enemies:floor-cleared`, `enemy:attack`, `enemy:blocked` e `enemy:reinforcement` são emitidos pelos módulos responsáveis. Cada assinatura deve guardar e chamar a função de desinscrição no descarte. O Core reage à morte do ID do Player com `game-over`; Progression/chefes podem solicitar vitória por `finishRun("victory")`.
 
-Módulos liberam os recursos que criaram em `dispose()`. World e sistemas do andar também fazem a limpeza em `reset()`. O Core encerra o loop, remove listeners/observadores, descarta os módulos e o renderer, limpa a cena e remove o canvas. `main.ts` faz o descarte em `pagehide` e na substituição de módulos pelo Vite.
+Módulos liberam os recursos que criaram em `dispose()`. World e sistemas do andar também fazem a limpeza em `reset()`. O Player remove e descarta o marcador da vista elevada; o callback opcional `GameModules.dispose` libera os recursos exclusivos da composição, incluindo a textura do céu, após os módulos. O Core encerra o loop, remove listeners/observadores, descarta os módulos e o renderer, limpa a cena e remove o canvas. `main.ts` faz o descarte em `pagehide` e na substituição de módulos pelo Vite.
 
 ## Verificação
 
@@ -93,7 +97,9 @@ npm run test:browser
 
 Os testes usam `node:test` e a leitura nativa de TypeScript pelo Node; foram executados com Node **26.13.1** (npm 11.20.0). A infraestrutura de testes não adiciona dependências próprias; a aplicação usa as dependências declaradas em `package.json`. O teste de navegador procura o Chrome em `CHROME_PATH`, nos caminhos padrão do Windows e do macOS e, por fim, em `google-chrome` no PATH: inicia Vite em `127.0.0.1:5174`, usa Chrome headless/DevTools e encerra ambos no final. A porta precisa estar disponível. Alternativamente, com `npm run dev`, abra `/tests/browser.html` (apresentação) e `/tests/combat-browser.html` (combate real), conferindo `PASS` em ambas. Para texturas, abra também `/tests/textures-browser.html` e `/tests/textures-browser.html?uv-checker`.
 
-Os testes automatizados cobrem EventBus, loop, estados, entrada, sessão, entidades, combate, navegação, texturas e o World procedural e fixo. O comando de navegador executa quatro verificações: `browser.html` preserva a verificação de apresentação/injeção; `combat-browser.html` usa Player, CombatManager, IA, World e UI reais para testar espada, magia, ataques inimigos, derrota, HUD, pausa, transição, reinício e descarte. O teste de combate usa um relógio controlado no GameLoop para independer do FPS. `textures-browser.html` verifica texturas de personagens/cenário por HTTP, com e sem `?uv-checker`. A chegada à saída é detectada automaticamente pelo Core; a condição de vitória por objetivo de gameplay ainda não existe.
+Os testes automatizados cobrem EventBus, loop, estados, entrada, sessão, entidades, combate, navegação, texturas e o World procedural e fixo. O comando de navegador executa cinco verificações: `browser.html` verifica apresentação/injeção; `combat-browser.html` usa Player, CombatManager, IA, World e UI reais para testar espada, magia, ataques inimigos, derrota, HUD, pausa, transição, reinício e descarte. `progression-browser.html?fast-reinforcements` verifica seeds de conteúdo, coleta/cura, reforço registrado no Combat, pontuação, saída até o quinto andar, resumo/retomada, vitória e descarte do marcador/céu. Essas duas páginas de gameplay usam um relógio controlado no GameLoop para independer do FPS. `textures-browser.html` verifica texturas de personagens/cenário por HTTP, com e sem `?uv-checker`.
+
+Para executar somente a progressão: `npm run test:browser -- --page=progression-browser.html`. Com o Vite aberto, a página equivalente é `/tests/progression-browser.html?fast-reinforcements`.
 
 Na revisão de texturas de personagens e cenário, `npm test` passou com 90 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram. O build emitiu avisos de diretivas `use client` do MUI e de chunk acima de 500 kB.
 
@@ -117,15 +123,16 @@ Registro histórico da adoção da UI: o bundle de produção foi de ~547 kB (an
 
 Botões/cards importantes mantêm atributos `data-action`/`data-select-class` (ex.: `data-action="play"`), seguindo uma convenção compartilhada de seletores — ajuda tanto em testes automatizados quanto em debug manual pelo DevTools.
 
-Vida, recurso e equipamento vêm do Player integrado. Poções de cura já são coletadas automaticamente por proximidade e curam 25 HP (limitado ao máximo), com evento `item:collected`. Inventário, armas e outros efeitos continuam pendentes. "Inimigos derrotados" nas telas finais é inferido de `entity:died`, descontando a morte do jogador no game-over; zumbi e slime já podem ser derrotados pelo CombatSystem.
+Vida, recurso e equipamento vêm do Player integrado. Poções são coletadas por proximidade e curam 25 HP, limitado ao máximo; com HP cheio, permanecem no chão. A UI observa `item:collected`, `enemy:blocked`, `enemy:reinforcement` e `enemies:floor-cleared` e mostra avisos por 3 segundos de simulação. Avisos são suspensos na pausa e limpos na troca de andar, reinício, telas finais e descarte. Não há áudio implementado.
+
+"Inimigos derrotados" é contado por `enemy:defeated`, sem incluir a morte do jogador. O Core soma os pontos desse evento somente quando o autor é o Player; a UI observa `game:score-changed` e exibe a pontuação na HUD e nas telas finais. Pontos e eliminações zeram em nova partida/reinício.
 
 ## Pendências dos módulos
 
 - **World:** geração procedural integrada, com seeds reproduzíveis, colisões exatas, spawn/saída e gatilho automático da saída; restam ajustes de balanceamento e conteúdo.
 - **Combat & Entities:** chefe e balanceamento definitivo. CombatSystem, IA, texturas, spawn por salas, reforços, reações de combate e sinais de pontuação/andar limpo já estão integrados.
-- **Items & Progression:** poção de cura e coleta implementadas. Inventário, armas, quantidade de poções balanceada, **soma da pontuação** (a partir de `enemy:defeated`) e condição de conclusão/vitória (podendo usar `enemies:floor-cleared`) continuam pendentes.
-- **UI:** exibir a pontuação recebida de quem a somar.
-- **UI:** exibe andar, seed, vida e recurso; conectar dados de inventário e chefe quando os módulos correspondentes estiverem disponíveis.
+- **Items & Progression:** cura, coleta e progressão até a vitória no quinto andar implementadas; restam inventário, armas e balanceamento das poções.
+- **UI:** andar, seed, vida, recurso, pontuação, resumo e avisos integrados; conectar dados de inventário e chefe quando disponíveis. Áudio continua pendente.
 
 O tamanho de célula padrão é 2 tanto em `DungeonWorld` quanto em `FixedWorld`; os atributos locais do Player estão em [docs/PLAYER.md](docs/PLAYER.md). Valores definitivos de balanceamento e regras exatas de persistência entre andares ainda exigem alinhamento da equipe. Detalhes do World em [docs/modules/world.md](docs/modules/world.md) e dos itens em [docs/modules/items.md](docs/modules/items.md).
 
@@ -179,7 +186,7 @@ No registro original da entrega 04 (Node 24.14.1, anterior à revisão do Core e
 - O sweep da sala fixa considera chão, altura das paredes e altura/rotação dos caixotes. Projéteis podem passar sobre obstáculos baixos. A consulta é contínua contra caixas expandidas pelo raio e conservadora nas quinas.
 - Golpes corpo a corpo verificam obstrução pelo cenário. Magia inclinada/vertical também detecta entrada pelo topo/base dos alvos.
 - O teste de combate real comprova golpes das duas classes, IA perseguindo e causando derrota, HUD/contagem, pausa, preservação de HP entre andares e limpeza de projéteis, registros e mapas antigos.
-- World procedural, itens/cura e gatilho da saída já estão implementados e cobertos por testes. A vitória por objetivo de gameplay continua pendente e não é suprida pelo teste de integração.
+- World procedural, itens/cura, gatilho da saída, pontuação e vitória ao alcançar o quinto andar estão implementados. `progression-browser.html?fast-reinforcements` verifica esse fluxo com os módulos reais.
 - Relatórios e evidências de entrega ficam locais em `docs/entrega-*/`, ignorados pelo Git. O antigo diretório `docs/modules/img/entrega-*/` não existe mais no repositório. Texturas usadas pelo jogo continuam em `public/textures/` e são versionadas.
 
 
@@ -216,7 +223,7 @@ Foco pedido pelo PM: spawn dos inimigos, dentro da entrega "Jogabilidade, intera
 - **Sinais para pontuação e conclusão** (acréscimos em `contracts/events.ts`):
   - `enemy:defeated { entityId, kind, points, killerId, floor, position }`: slime 10, zumbi 25.
   - `enemies:floor-cleared { floor, defeated }`.
-  - Soma e exibição da pontuação e regra de vitória ficam com Progression/Core/UI.
+  - Core soma os pontos das derrotas causadas pelo Player; UI exibe os totais e as eliminações. Alcançar o quinto andar dispara a vitória. Limpar o andar interrompe reforços e publica um aviso, sem bloquear a saída.
 - **Escudo:** golpe inimigo que bate no escudo erguido deixa o inimigo atordoado por mais tempo (zumbi 0,9 s, slime 1,1 s) e o empurra para trás (0,9 u e 1,6 u), abrindo espaço para o contra-ataque.
 - **Sinais para sons:** `enemy:attack` (preparação e golpe), `enemy:blocked` e `enemy:reinforcement`, além de `enemy:defeated` e `combat:hit`. Ainda não existe módulo de áudio; ver pendências no doc do módulo.
 - **Ferramenta:** `node --experimental-strip-types scripts/spawn/export-spawn-maps.mjs` gera mapas do spawn antes/depois em `docs/entrega-05/spawn/` (local).

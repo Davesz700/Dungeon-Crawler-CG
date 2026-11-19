@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRunSeed, deriveFloorSeed } from "../src/core/seeds.ts";
+import { createRunSeed, deriveFloorSeed, deriveContentSeed } from "../src/core/seeds.ts";
 
 test("a mesma partida e o mesmo andar produzem a mesma semente", () => {
   assert.equal(deriveFloorSeed(42, 1), deriveFloorSeed(42, 1));
@@ -26,4 +26,15 @@ test("createRunSeed retorna uint32", () => {
   const seed = createRunSeed();
   assert.ok(Number.isInteger(seed));
   assert.ok(seed >= 0 && seed <= 0xffff_ffff);
+});
+
+test("conteúdos têm fluxos reproduzíveis e independentes derivados da partida", () => {
+  const first = deriveFloorSeed(42, 1);
+  const second = deriveFloorSeed(43, 1);
+  assert.equal(deriveContentSeed(first, "items"), deriveContentSeed(first, "items"));
+  assert.notEqual(deriveContentSeed(first, "items"), deriveContentSeed(first, "enemies"));
+  for (const content of ["items", "enemies"]) {
+    assert.notEqual(deriveContentSeed(first, content), deriveContentSeed(second, content));
+    assert.notEqual(deriveContentSeed(first, content), deriveContentSeed(deriveFloorSeed(42, 2), content));
+  }
 });

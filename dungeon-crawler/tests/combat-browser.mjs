@@ -102,9 +102,12 @@ try {
   await attack();
   assert(zombie.hp === 35, "espada enviada pelo Player aplica 25 de dano");
   await advance(0.65);
+  // O recuo novo pode tirar o alvo do alcance: reposiciona o encontro para cada golpe.
+  zombie.setPosition(new Vector3(spawn.x, 0, spawn.z - 1.5));
   await attack();
   assert(zombie.hp === 10, "segundo golpe respeita cooldown e reduz HP");
   await advance(0.65);
+  zombie.setPosition(new Vector3(spawn.x, 0, spawn.z - 1.5));
   await attack();
   assert(!zombie.isAlive, "terceiro golpe derrota zumbi");
   await advance(0.7);
@@ -147,7 +150,7 @@ try {
   assert(ui.textContent.replace(/\s/g, "").includes("Pontuação0"), "reinício zera a pontuação");
   assert(combat.activeProjectiles === 0 && modules.enemies.getTargets().length === (({ zombies, slimes }) => zombies + slimes)(floorComposition(1, DEFAULT_SPAWN_RULES.maxEnemies)), "reinício recria inimigos e limpa Combat");
   assert(slime.object3D.parent === null, "reinício libera o inimigo anterior");
-  // Vitória é solicitada apenas para inspecionar estatísticas: ainda não há objetivo final.
+  // Vitória solicitada pelo serviço público para inspecionar as estatísticas zeradas.
   services.finishRun("victory");
   await waitFor(() => kills() === "0", "reinício limpa contagem de derrotados");
   await click("menu");
@@ -201,6 +204,8 @@ try {
   assert(modules.progression.getCurrentFloor() === 2 && modules.player.hp === preservedHp, "andar avança e preserva HP");
   assert(modules.world.getMap() !== oldMap && oldSlime.object3D.parent === null, "novo mapa e descarte dos inimigos antigos");
   assert(combat.activeProjectiles === 0 && combat.visualCounts.impacts === 0, "transição limpa projéteis e impactos");
+  assert(game.state === "paused", "Core pausa após a transição, sem timer da UI");
+  await click("continue-floor");
   oldMap.canOccupy = oldMap.sweepSphere = () => { throw new Error("referência ao mapa antigo foi utilizada"); };
   [zombie, slime] = modules.enemies.getTargets();
   const nextSpawn = modules.player.getPosition();

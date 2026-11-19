@@ -66,7 +66,7 @@ try {
   function call(method, params = {}, sessionId) {
     const id = ++nextId;
     return new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => { pending.delete(id); reject(new Error(`Timeout: ${method}`)); }, 10000);
+      const timeout = setTimeout(() => { pending.delete(id); reject(new Error(`Timeout: ${method}`)); }, 30000);
       pending.set(id, (message) => {
         clearTimeout(timeout);
         if (message.error) reject(new Error(JSON.stringify(message.error)));
@@ -79,7 +79,12 @@ try {
   const { sessionId } = await call("Target.attachToTarget", { targetId, flatten: true });
   await call("Page.enable", {}, sessionId);
   await call("Emulation.setFocusEmulationEnabled", { enabled: true }, sessionId);
-  for (const page of ["browser.html", "combat-browser.html", "textures-browser.html", "textures-browser.html?uv-checker"]) {
+  const pageFilter = process.argv.find((argument) => argument.startsWith("--page="))?.slice(7);
+  const pages = ["browser.html", "combat-browser.html", "progression-browser.html?fast-reinforcements", "textures-browser.html", "textures-browser.html?uv-checker"]
+    .filter((page) => !pageFilter || page.split("?")[0] === pageFilter);
+  assert.ok(pages.length > 0, `Página de teste desconhecida: ${pageFilter}`);
+  for (const page of pages) {
+    console.log(`Verificando ${page}`);
     const url = `${baseUrl}tests/${page}`;
     await call("Page.navigate", { url }, sessionId);
     let outcome;

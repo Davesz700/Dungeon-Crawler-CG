@@ -162,6 +162,7 @@ test("vitória ocorre ao alcançar o quinto andar pela saída", () => {
   let playing = true;
   const outcomes = [];
   const { session, modules, playerPosition, floorEvents } = fixture({
+    pauseForFloor: () => { playing = false; },
     finishRun: (outcome) => {
       outcomes.push(outcome);
       playing = false;
@@ -179,6 +180,39 @@ test("vitória ocorre ao alcançar o quinto andar pela saída", () => {
   assert.deepEqual(outcomes, ["victory"]);
   assert.equal(floorEvents.at(-1).floor, 5, "andar final é construído e publicado antes da vitória");
   session.dispose();
+});
+
+test("Core pausa após publicar andares intermediários; início e vitória não pausam", () => {
+  let playing = true;
+  const { session, calls, modules, playerPosition } = fixture({
+    pauseForFloor: () => { calls.push("core:pause"); playing = false; },
+    finishRun: () => { calls.push("core:victory"); playing = false; },
+  });
+  session.start("warrior");
+  assert.ok(!calls.includes("core:pause"));
+  for (let floor = 2; floor <= 5; floor++) {
+    playing = true;
+    calls.length = 0;
+    playerPosition.set(10, 0, 10);
+    session.update(0.016, () => playing);
+    assert.equal(modules.progression.getCurrentFloor(), floor);
+    assert.deepEqual(calls.slice(-2), [`floor:${floor}`, floor < 5 ? "core:pause" : "core:victory"]);
+    assert.equal(playing, false);
+    calls.length = 0;
+    session.update(0.016, () => playing);
+    assert.deepEqual(calls, [], "resumo/tela final suspende gameplay");
+  }
+  session.start("mage");
+  assert.equal(modules.progression.getCurrentFloor(), 1);
+  session.dispose();
+});
+
+test("recursos da composição são descartados uma vez, após os módulos", () => {
+  const { session, calls, modules } = fixture();
+  modules.dispose = () => calls.push("composition:dispose");
+  session.dispose();
+  session.dispose();
+  assert.deepEqual(calls.slice(-2), ["world:dispose", "composition:dispose"]);
 });
 
 test("score soma apenas pontos de inimigos derrotados pelo Player e reinicia", () => {

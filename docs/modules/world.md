@@ -43,6 +43,7 @@ Todas as salas e a saída são alcançáveis a partir do spawn. O layout é dete
 - Para cada andar, o Core deriva `deriveFloorSeed(runSeed, floor)` (splitmix32) e chama `DungeonWorld.generate(seed)`.
 - `game:floor-changed` publica `{ floor, seed }`; a HUD exibe a seed atual.
 - `DungeonWorld.getSeed()` e `getGenerationStats()` expõem a seed e o histórico da geração atual.
+- A composição usa a seed do World em `deriveContentSeed` para os fluxos independentes de itens e inimigos; reforços também dependem das ações do Player.
 - `generate()` sem argumento continua aceitando uma seed aleatória para a página de preview e usos isolados.
 
 ## Mapa e colisões
@@ -100,5 +101,4 @@ Se estiver dentro do raio e não houver transição pendente, chama `requestNext
 
 - Balanceamento definitivo de `WorldConfig` (dimensões, salas, cobertura e distância).
 - Dificuldade/conteúdo por andar além da escala de inimigos e poções.
-- Seed dos conteúdos (inimigos/itens) ainda é derivada do número do andar; não consome a seed da partida.
 - Chefe, salas especiais e exploração persistente não fazem parte do escopo atual.

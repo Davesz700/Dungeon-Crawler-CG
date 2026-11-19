@@ -30,6 +30,10 @@ export class PlayerController {
     return this.position.clone();
   }
 
+  getDirection():number{
+    return this.yaw;
+  }
+
   setPosition(position: Vector3): void {
     this.position.set(position.x, position.y, position.z);
   }

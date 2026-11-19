@@ -13,6 +13,7 @@ export interface UIState {
   score: number;
   cameraMode: CameraMode;
   lighting: LightingState;
+  floorBanner: number | null;
 }
 
 export const initialUIState: UIState = {
@@ -25,6 +26,7 @@ export const initialUIState: UIState = {
   score: 0,
   cameraMode: "first-person",
   lighting: { hemisphere: true, directional: true, point: true },
+  floorBanner: null
 };
 
 export interface UIActions {

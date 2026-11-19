@@ -11,7 +11,7 @@ const CLASS_LABEL: Record<PlayerClass, string> = {
   mage: "Mago",
 };
 
-function StatRow({ label, value }: { label: string; value: string | number }) {
+export function StatRow({ label, value }: { label: string; value: string | number }) {
   return (
     <Stack component="div" direction="row" sx={{ justifyContent: "space-between" }}>
       <Typography component="dt" color="text.secondary">{label}</Typography>

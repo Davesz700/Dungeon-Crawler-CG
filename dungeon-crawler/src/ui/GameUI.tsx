@@ -49,7 +49,10 @@ export class GameUI implements UIModule {
     );
     this.subscriptions.push(
       this.events.on("game:state-changed", ({ state }) => this.setGameState(state)),
-      this.events.on("game:floor-changed", ({ floor, seed }) => this.store.update({ floor, seed })),
+      this.events.on("game:floor-changed", ({ floor, seed }) => {
+        this.store.update({ floor, seed, floorBanner: floor > 1 ? floor : null });
+        if (floor > 1) window.setTimeout(() => this.events.emit("ui:pause", undefined), 0);
+      }),      
       this.events.on("enemy:defeated", () => this.store.update({ kills: this.store.get().kills + 1 })),
       this.events.on("game:score-changed", ({ score }) => this.store.update({ score })),
       this.events.on("view:camera-changed", ({ mode }) => this.store.update({ cameraMode: mode })),
@@ -65,8 +68,9 @@ export class GameUI implements UIModule {
   setGameState(state: GameState): void {
     const previous = this.store.get().screen;
     const isFreshRun = state === "playing" && previous !== "paused";
-    this.store.update({
+   this.store.update({
       screen: state,
+      ...(state === "playing" ? { floorBanner: null } : {}),
       ...(isFreshRun ? { kills: 0, score: 0, hud: null } : {}),
     });
   }

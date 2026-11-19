@@ -86,7 +86,7 @@ export class DungeonWorld implements WorldModule, LightingControls {
     if (!this.initialized) this.initialize();
     this.reset();
     const result = this.generator.generate(seed ?? createRandomSeed());
-    this.level = buildDungeonGeometry(result.layout, this.config.wallHeight, this.textures);
+    this.level = buildDungeonGeometry(result.layout, this.config.wallHeight, this.textures, result.stats.seed);
     this.root.add(this.level.group);
     this.map = new DungeonMap(result.layout, this.config.wallHeight);
     this.stats = result.stats;

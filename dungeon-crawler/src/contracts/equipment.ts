@@ -22,6 +22,13 @@ export interface ItemDefinition {
   readonly block?: number;
   readonly bonuses?: Readonly<Partial<Record<BonusStat, number>>>;
   readonly weapon?: Readonly<WeaponData>;
+  readonly visual?: Readonly<{
+    /** Escala somente a lâmina; cabo e guarda conservam suas dimensões. */
+    bladeScale?: number;
+    gripColor?: string;
+    modelStyle?: 'fast-staff' | 'impact-staff' | 'reinforced-armor' | 'wind-necklace' | 'power-necklace';
+    ringStyle?: 'emerald-band' | 'red-bull-band' | 'purple-star-band' | 'red-scope-band' | 'green-shield-band';
+  }>;
   readonly effect?: 'heal' | 'mana' | 'repair';
   readonly ability?: Readonly<{
     stat: 'movement' | 'damage';

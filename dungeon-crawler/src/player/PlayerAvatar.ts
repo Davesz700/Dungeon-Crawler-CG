@@ -1,4 +1,4 @@
-import { applyItemAppearance } from "../shared/models/ItemModel.ts";
+import { createItemModel, applyItemAppearance } from "../shared/models/ItemModel.ts";
 import type { InventorySnapshot } from "../contracts/equipment";
 import { Group, type Vector3 } from "three";
 import type { PlayerClass } from "../contracts/game";
@@ -40,7 +40,13 @@ export class PlayerAvatar {
     for (const [slot, name] of Object.entries(names)) {
       const part = this.model.getObjectByName(`${prefix}-${name}`);
       if (!part) continue; const item = snapshot.equipment[slot as keyof typeof names]; part.visible = !!item;
-      const visual = part.children[0];
+      let visual = part.children[0];
+      if (item && visual instanceof Group && visual.userData.definitionId !== item.definitionId) {
+        disposePlayerModel(visual);
+        visual = createItemModel(item);
+        visual.traverse(node => node.layers.set(OVERVIEW_LAYER));
+        part.add(visual);
+      }
       if (item && visual instanceof Group) applyItemAppearance(visual, item);
     }
   }

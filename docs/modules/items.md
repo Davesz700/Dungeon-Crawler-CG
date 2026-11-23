@@ -18,6 +18,9 @@ estão na seção 21 de [ARCHITECTURE.md](../../ARCHITECTURE.md).
   proporções e aparência de quebra usados no chão, na mão e no corpo. A seleção
   por mira usa o volume da peça, incluindo o topo de cajados, com tolerância de
   0,15 unidade; o limite de duas unidades e a oclusão por paredes permanecem.
+- `shared/models/VariantModels.ts`: cajados alternativos, detalhes das sete
+  armaduras reforçadas, colares e frascos distintos de cura/mana. O corpo
+  substitui a peça ao mudar sua definição e preserva a camada de câmera elevada.
 
 ## Fluxo jogável
 

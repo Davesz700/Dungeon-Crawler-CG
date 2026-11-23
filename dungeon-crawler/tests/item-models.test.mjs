@@ -34,8 +34,12 @@ test('todo item do catálogo tem modelo com volume, UVs e materiais próprios', 
     const bounds = new Box3().setFromObject(first);
     assert.ok(!bounds.isEmpty() && bounds.max.y > bounds.min.y, definition.id);
     assert.deepEqual(shape(first), shape(second), 'modelo reproduzível');
-    assert.notEqual(first.children[0].geometry, second.children[0].geometry, 'exemplares não compartilham geometria descartável');
-    assert.notEqual(first.children[0].material, second.children[0].material, 'exemplares não compartilham aparência mutável');
+    const meshes = root => { const result = []; root.traverse(part => { if (part instanceof Mesh) result.push(part); }); return result; };
+    const firstMeshes = meshes(first), secondMeshes = meshes(second);
+    const otherGeometries = new Set(secondMeshes.map(part => part.geometry));
+    const otherMaterials = new Set(secondMeshes.flatMap(part => [part.material].flat()));
+    assert.ok(firstMeshes.every(part => !otherGeometries.has(part.geometry)), 'exemplares não compartilham geometria descartável');
+    assert.ok(firstMeshes.every(part => [part.material].flat().every(material => !otherMaterials.has(material))), 'exemplares não compartilham aparência mutável');
     disposeModel(first); disposeModel(second);
   }
 });
@@ -92,4 +96,21 @@ test('quebrar e reparar atualiza a aparência sem acumular escurecimento nem rec
   inventory.repair(1, 'weapon'); held.equip(inventory.snapshot());
   assert.deepEqual(mount.children[0].children[0].material.color.toArray(), intact.toArray());
   held.dispose(); held.dispose(); inventory.dispose();
+});
+
+test('trocar variantes no mesmo corpo substitui detalhes e preserva a camada elevada', () => {
+  const inventory = new Inventory(new EventBus()); inventory.start('mage', 42);
+  const avatar = new PlayerAvatar(); avatar.build('mage');
+  for (const id of ['staff-fast', 'staff-impact', 'staff-basic', 'mage-chest-reinforced', 'mage-chest', 'necklace-wind', 'necklace-power']) {
+    inventory.equip(inventory.create(id)); avatar.equip(inventory.snapshot());
+    const definition = CATALOG[id];
+    const names = { weapon: 'mage-staff', chest: 'mage-tunic', necklace: 'mage-necklace' };
+    const visual = avatar.root.getObjectByName(names[definition.slot]).children[0];
+    const expected = createItemModel(inventory.snapshot().equipment[definition.slot]);
+    assert.deepEqual(shape(visual), shape(expected), id);
+    visual.traverse(node => assert.equal(node.layers.mask, 2, 'detalhes só na câmera elevada'));
+    assert.equal(avatar.root.getObjectByName(names[definition.slot]).children.length, 1, 'não acumula peças anteriores');
+    disposeModel(expected);
+  }
+  avatar.dispose(); inventory.dispose();
 });

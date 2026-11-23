@@ -789,6 +789,13 @@ orienta a seleção por mira, preservando alcance de duas unidades e oclusão.
 Os construtores antigos de personagem permanecem como pontos de composição;
 não criam renderer nem loop próprios.
 
+O catálogo seleciona as variantes por `visual.modelStyle`; `VariantModels.ts`
+implementa cajados alternativos, detalhes das sete armaduras reforçadas, colares
+e frascos de cura/mana. PlayerAvatar substitui o modelo da peça quando muda a
+definição equipada, descarta os recursos antigos e reaplica a camada elevada.
+As mesmas variantes são usadas no chão e na mão. A troca entre variantes e o
+retorno à peça básica têm verificação automatizada no mesmo corpo.
+
 A verificação desta alteração passou em TypeScript/build, 29 arquivos de testes
 de lógica e nas seis verificações de navegador. Os testes de modelos comparam
 malhas, UVs e materiais, verificam quebra/reparo e descarte de recursos; a coleta

@@ -96,6 +96,36 @@ Espadas mantêm arco de 90°; cajados mantêm raio de projétil 0,25 e distânci
 máxima 25. Ataque pesado/carregado como ação separada não faz parte desta etapa:
 as diferenças acima usam os ataques já existentes.
 
+Visual aprovado das espadas: as três possuem lâmina pontiaguda. A espada curta
+usa a básica como base, com lâmina 30% menor e cabo verde, mantendo o tamanho
+original do cabo e da guarda. Esses detalhes ficam em `visual` no catálogo e
+são aplicados no chão, na mão, no corpo e na cor do cabo do ícone. A espada
+pesada conserva o restante do visual atual até ser detalhada separadamente.
+Os cabos identificam as versões: básica amarelo, curta verde e pesada vermelho.
+O kit universal de reparo é uma caixa de ferramentas com alça, fecho, martelo e
+serrote cruzados, incluindo cabeça metálica e dentes na lâmina do serrote.
+O Anel de Vitalidade possui aro dourado com uma faixa verde-esmeralda contínua
+ao redor do centro da face externa. O estilo é selecionado por `visual.ringStyle`.
+O Anel de Força segue o mesmo aro dourado, com faixa vermelha contínua e uma
+cabeça de touro preta em relevo na frente, com chifres, orelhas e focinho.
+O Anel de Celeridade segue o aro dourado com faixa roxa contínua e estrela rosa
+frontal em relevo, com quatro pontas e lados curvos, inspirada no símbolo do Gemini.
+O Anel de Precisão mantém o aro dourado, com faixa vermelha contínua e retícula
+preta frontal de luneta: círculo, linhas cruzadas e pequenas marcas de graduação.
+O Anel de Proteção tem aro dourado, faixa verde contínua e escudo frontal em
+relevo de cor verde sólida, sem borda ou detalhes internos de outras cores.
+
+Os demais visuais seguem a mesma direção simples: cajado ágil com haste fina,
+cristais verdes e folhas facetadas; cajado de impacto com haste grossa, cristal
+laranja e armação dourada. As sete armaduras reforçadas possuem detalhes de
+geometria próprios: crista/placas no guerreiro, cristais e bordados no mago,
+joelheiras, biqueiras e reforços nos canos das botas. O Colar do Vento possui
+asas douradas junto ao cristal azul; o Colar do Poder tem cristal facetado
+laranja e moldura em losango. A cura usa frasco arredondado vermelho com cruz
+clara; a mana usa frasco azul facetado com raio dourado. As peças básicas e os
+modelos já aprovados são preservados. `visual.modelStyle` seleciona as variantes
+de equipamentos; as poções usam o efeito tipado do catálogo.
+
 ## 5. Proteção e acessórios iniciais
 
 | Classe | Proteção íntegra por peça | Proteção passiva conjunta aproximada |

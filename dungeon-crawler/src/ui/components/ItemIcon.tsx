@@ -68,7 +68,7 @@ export function ItemIcon({ item, slot, playerClass, size = 52 }: {
       {kind === 'weapon' && <>
         <path d="m38 4 6 1-1 7-21 22-8-8Z" fill="currentColor" />
         <path d="M38 4 40 8 18 30 14 26Z" fill="#e0e7e4" fillOpacity=".8" stroke="none" />
-        <path d="m14 27 7 7-11 10-6-6Z" fill="#785639" />
+        <path d="m14 27 7 7-11 10-6-6Z" fill={item?.definition.visual?.gripColor ?? '#785639'} />
         <path d="m8 23 17 17 4-4-17-17Z" fill="#c59b54" />
         <path d="m5 36 7 7-5 3-5-5Z" fill="#d8b66e" />
       </>}

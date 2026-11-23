@@ -1,4 +1,4 @@
-import { BoxGeometry, ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, type Group } from 'three';
+import { BoxGeometry, ConeGeometry, CylinderGeometry, ExtrudeGeometry, Shape, SphereGeometry, TorusGeometry, type Group } from 'three';
 import type { EquipmentSlot } from '../../contracts/equipment';
 import type { PlayerClass } from '../../contracts/game';
 import { ModelBuilder } from './ModelBuilder.ts';
@@ -8,10 +8,28 @@ export function createSwordModel(): Group {
   const b = new ModelBuilder();
   const blade = b.material('#e6ebf0', .3, .8, 'weapons/metal.jpg', .12, 1.8);
   const guard = b.material('#d4a73a', .4, .7, 'weapons/metal.jpg', .6, .1);
-  const grip = b.material('#ffffff', .9, 0, 'weapons/leather.avif', .33, .33);
-  b.mesh(b.root, new BoxGeometry(.035, .55, .012), blade, 0, .33, 0);
+  const grip = b.material('#ffffff', .9);
+  grip.name = 'sword-grip';
+  const width = .035, length = .55, thickness = .012, tipLength = .10;
+  const outline = new Shape()
+    .moveTo(-width / 2, 0).lineTo(width / 2, 0)
+    .lineTo(width / 2, length - tipLength).lineTo(0, length)
+    .lineTo(-width / 2, length - tipLength).closePath();
+  const geometry = new ExtrudeGeometry(outline, { depth: thickness, bevelEnabled: false, steps: 1 });
+  geometry.translate(0, 0, -thickness / 2);
+  // UVs normalizadas nas faces largas, na base e nas laterais da lâmina.
+  const positions = geometry.getAttribute('position'), normals = geometry.getAttribute('normal'), uvs = geometry.getAttribute('uv');
+  for (let i = 0; i < positions.count; i++) {
+    const x = (positions.getX(i) + width / 2) / width;
+    const y = positions.getY(i) / length;
+    const z = (positions.getZ(i) + thickness / 2) / thickness;
+    if (Math.abs(normals.getZ(i)) > .5) uvs.setXY(i, x, y);
+    else if (Math.abs(normals.getY(i)) > .99) uvs.setXY(i, x, z);
+    else uvs.setXY(i, z, y);
+  }
+  b.mesh(b.root, geometry, blade, 0, .055, 0).name = 'sword-blade';
   b.mesh(b.root, new BoxGeometry(.17, .025, .04), guard, 0, .05, 0);
-  b.mesh(b.root, new CylinderGeometry(.016, .016, .1, 8), grip, 0, -.01, 0);
+  b.mesh(b.root, new CylinderGeometry(.016, .016, .1, 8), grip, 0, -.01, 0).name = 'sword-grip';
   return b.root;
 }
 

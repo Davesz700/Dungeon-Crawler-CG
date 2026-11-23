@@ -1,3 +1,4 @@
+import type { InventoryAction, InventoryOverlay } from "../contracts/equipment";
 import { PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import type { GameState, PlayerClass } from "../contracts/game";
 import { EventBus } from "./EventBus.ts";
@@ -20,11 +21,59 @@ export class Game {
   private readonly loop: GameLoop;
   private readonly container: HTMLElement;
   private readonly subscriptions: (() => void)[] = [];
+  private clearInventory(): void {
+    this.inventoryOverlay = { mode: null }; this.overlayWasPlaying = false;
+    this.events.emit('inventory:overlay', this.inventoryOverlay);
+  }
+  private showInventory(overlay: InventoryOverlay): void {
+    if (!this.inventoryOverlay.mode) this.overlayWasPlaying = this.states.state === 'playing';
+    this.inventoryOverlay = overlay; this.states.transition('paused');
+    this.events.emit('inventory:overlay', this.inventoryOverlay);
+  }
+  private closeInventory(): void {
+    const resume = this.overlayWasPlaying; this.clearInventory();
+    if (resume && this.states.state === 'paused') this.states.transition('playing');
+  }
+  private interact(): void {
+    const ray = this.modules.player?.getInteractionRay?.(); if (!ray) return;
+    const result = this.modules.items?.interact?.(ray);
+    if (result?.equipment) this.showInventory({ mode: 'compare', candidate: result.item });
+  }
+  private inventoryAction(action: InventoryAction): void {
+    const inventory = this.modules.inventory, player = this.modules.player;
+    if (!inventory || !player || !['playing', 'paused'].includes(this.states.state)) return;
+    if (action.kind === 'toggle') { if (this.inventoryOverlay.mode) this.closeInventory(); else this.showInventory({ mode: 'inventory' }); }
+    else if (action.kind === 'close') this.closeInventory();
+    else if (action.kind === 'cancel') {
+      if (this.inventoryOverlay.mode === 'repair' || this.inventoryOverlay.mode === 'drop') this.showInventory({ mode: 'inventory' });
+      else this.closeInventory();
+    } else if (action.kind === 'confirm' && this.inventoryOverlay.mode === 'compare') {
+      if (this.inventoryOverlay.candidate) this.modules.items?.confirmSwap?.(this.inventoryOverlay.candidate.id);
+      this.closeInventory();
+    } else if (action.kind === 'confirm' && this.inventoryOverlay.mode === 'drop') {
+      this.modules.items?.dropStack?.(this.inventoryOverlay.dropIndex ?? -1); this.showInventory({ mode: 'inventory' });
+    } else if (action.kind === 'drop' && this.inventoryOverlay.mode === 'inventory') {
+      this.showInventory({ mode: 'drop', dropIndex: action.index });
+    } else if (action.kind === 'repair' && this.inventoryOverlay.mode === 'repair') {
+      if (inventory.repair(this.inventoryOverlay.repairIndex ?? -1, action.slot)) this.showInventory({ mode: 'inventory' });
+      else this.events.emit('game:notice', { message: 'Escolha um equipamento com durabilidade reduzida.' });
+    } else if (action.kind === 'use') {
+      if (this.inventoryOverlay.mode && this.inventoryOverlay.mode !== 'inventory') return;
+      const item = inventory.snapshot().consumables[action.index];
+      if (item?.definition.effect === 'repair') this.showInventory({ mode: 'repair', repairIndex: action.index });
+      else if (!inventory.use(action.index, n => player.heal(n), n => player.restoreResource?.(n) ?? 0)) this.events.emit('game:notice', { message: 'Consumível vazio ou sem efeito agora.' });
+    } else if (action.kind === 'activate' && this.states.state === 'playing' && this.cameras.mode === 'first-person') {
+      if (!inventory.activate()) this.events.emit('game:notice', { message: 'Colar ausente ou habilidade em recarga.' });
+    }
+  }
+
   private readonly resizeObserver: ResizeObserver;
   private modules: GameModules = {};
   private session: GameSession | null = null;
   private playerClass: PlayerClass = "warrior";
   private disposed = false;
+  private inventoryOverlay: InventoryOverlay = { mode: null };
+  private overlayWasPlaying = false;
 
   constructor(container: HTMLElement, compose: ComposeModules, scheduler?: FrameScheduler) {
     this.container = container;
@@ -38,9 +87,11 @@ export class Game {
         this.events.on("ui:start-game", ({ playerClass }) => {
           if (this.states.state === "menu") this.startRun(playerClass);
         }),
+        this.events.on("ui:inventory-action", action => this.inventoryAction(action)),
         this.events.on("ui:pause", () => { this.states.transition("paused"); }),
         this.events.on("ui:resume", () => {
-          if (this.states.state === "paused") this.states.transition("playing");
+          if (this.inventoryOverlay.mode) this.closeInventory();
+          else if (this.states.state === "paused") this.states.transition("playing");
         }),
         this.events.on("ui:restart", () => {
           if (this.states.state !== "menu") this.startRun(this.playerClass);
@@ -67,7 +118,7 @@ export class Game {
           if (map) this.cameras.frameMap(map);
           this.publishLighting();
         }),
-        this.events.on("game:state-changed", () => { this.input.reset(); }),
+        this.events.on("game:state-changed", ({ state }) => { this.input.reset(); if (state === "menu" || state === "game-over" || state === "victory") this.clearInventory(); }),
         this.events.on("entity:died", ({ entityId }) => {
           if (entityId === this.modules.player?.id) this.finishRun("game-over");
         }),
@@ -131,6 +182,7 @@ export class Game {
   }
 
   private startRun(playerClass: PlayerClass): void {
+    this.clearInventory();
     this.playerClass = playerClass;
     this.input.reset();
     this.session?.start(playerClass);
@@ -145,8 +197,16 @@ export class Game {
   private update(deltaTime: number): void {
     this.input.update();
     if (this.input.wasKeyPressed("Escape")) {
-      if (this.states.state === "playing") this.states.transition("paused");
+      if (this.inventoryOverlay.mode) this.inventoryAction({ kind: "cancel" });
+      else if (this.states.state === "playing") this.states.transition("paused");
       else if (this.states.state === "paused") this.states.transition("playing");
+    }
+    if (this.input.wasKeyPressed("KeyI")) this.inventoryAction({ kind: "toggle" });
+    if (this.states.state === "playing" && this.cameras.mode === "first-person") {
+      if (this.input.wasKeyPressed("KeyE")) this.interact();
+      if (this.input.wasKeyPressed("Digit1")) this.inventoryAction({ kind: "use", index: 0 });
+      if (this.input.wasKeyPressed("Digit2")) this.inventoryAction({ kind: "use", index: 1 });
+      if (this.input.wasKeyPressed("KeyF")) this.inventoryAction({ kind: "activate" });
     }
     if (this.input.wasKeyPressed("KeyC")) this.toggleCamera();
     this.session?.update(deltaTime, () => this.states.state === "playing");
@@ -180,6 +240,7 @@ export class Game {
   }
 
   private readonly pause = (): void => {
+    this.overlayWasPlaying = false;
     if (this.states.state === "playing") this.states.transition("paused");
   };
 

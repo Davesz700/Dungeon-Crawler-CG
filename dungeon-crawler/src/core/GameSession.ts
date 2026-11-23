@@ -60,6 +60,7 @@ export class GameSession {
   start(playerClass: PlayerClass): void {
     this.runSeed = this.createRunSeed() >>> 0;
     this.floorSeed = null;
+    this.modules.inventory?.start(playerClass, this.runSeed);
     this.score = 0;
     this.events.emit("game:score-changed", { score: this.score });
     this.clearFloor();
@@ -87,6 +88,7 @@ export class GameSession {
   /** isPlaying é reavaliado: morte/pausa síncrona interrompe as etapas restantes. */
   update(deltaTime: number, isPlaying: () => boolean): void {
     const { player, enemies, combat, items } = this.modules;
+    if (isPlaying()) this.modules.inventory?.update(deltaTime);
     if (isPlaying()) player?.update(deltaTime);
     if (isPlaying()) enemies?.update(deltaTime);
     if (isPlaying()) combat?.update(deltaTime);
@@ -124,6 +126,7 @@ export class GameSession {
     enemies?.dispose();
     player?.dispose();
     world?.dispose();
+    this.modules.inventory?.dispose();
     this.modules.dispose?.();
   }
 

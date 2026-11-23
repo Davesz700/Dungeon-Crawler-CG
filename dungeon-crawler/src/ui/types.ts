@@ -1,8 +1,12 @@
+import type { InventoryAction, InventorySnapshot, InventoryOverlay } from "../contracts/equipment";
 import type { GameState, PlayerClass } from "../contracts/game";
 import type { HUDData } from "../contracts/ui";
 import type { CameraMode, LightId, LightingState } from "../contracts/presentation";
 
 export interface UIState {
+  inventory: InventorySnapshot | null;
+  overlay: InventoryOverlay;
+  focus: string | null;
   screen: GameState;
   floor: number;
   /** Semente do andar atual; null fora de uma partida com World. */
@@ -18,6 +22,7 @@ export interface UIState {
 }
 
 export const initialUIState: UIState = {
+  inventory: null, overlay: { mode: null }, focus: null,
   screen: "menu",
   floor: 1,
   seed: null,
@@ -32,6 +37,7 @@ export const initialUIState: UIState = {
 };
 
 export interface UIActions {
+  inventory(action: InventoryAction): void;
   startGame(playerClass: PlayerClass): void;
   pause(): void;
   resume(): void;

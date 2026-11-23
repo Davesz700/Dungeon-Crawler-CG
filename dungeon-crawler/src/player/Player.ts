@@ -1,3 +1,4 @@
+import type { InventoryModule } from "../contracts/equipment";
 import { ConeGeometry, Mesh, MeshBasicMaterial, type Camera, type Object3D, type Vector3 } from "three";
 import type { CombatSystem } from "../contracts/combat";
 import type { Collider, DamageResult } from "../contracts/entity";
@@ -14,6 +15,7 @@ import { PlayerViewModel } from "./PlayerViewModel.ts";
 import { PointerInput } from "./PointerInput.ts";
 import { PlayerVitals } from "./PlayerVitals.ts";
 import { OVERVIEW_LAYER } from "../contracts/presentation.ts";
+import { PlayerAvatar } from "./PlayerAvatar.ts";
 
 /** Dependências injetadas pela função de composição (Core). */
 export interface PlayerOptions {
@@ -28,6 +30,7 @@ export interface PlayerOptions {
   /** Opcional enquanto o módulo Combat não existe: sem ele o ataque é só visual. */
   combat?: CombatSystem;
   id?: string;
+  inventory?: InventoryModule;
 }
 
 /** Jogador em primeira pessoa. Orquestra controle, atributos, ataque e arma visível. */
@@ -36,6 +39,8 @@ export class Player implements PlayerModule {
   readonly faction = "player" as const;
   readonly collider: Collider = { radius: PLAYER_BODY.radius, height: PLAYER_BODY.height };
 
+  private readonly inventory?: InventoryModule;
+  private playerClass: PlayerClass = "warrior";
   private readonly camera: Camera;
   private readonly scene: Object3D;
   private readonly events: EventBus;
@@ -44,11 +49,12 @@ export class Player implements PlayerModule {
   private readonly attack: PlayerAttack;
   private readonly vitals = new PlayerVitals();
   private readonly viewModel = new PlayerViewModel();
+  private readonly avatar = new PlayerAvatar();
   private readonly subscriptions: (() => void)[] = [];
   private readonly marker = new Mesh(
-    new ConeGeometry(1.2,3,16),
-    new MeshBasicMaterial({color:"#d1554a", depthTest:false})
-  )
+    new ConeGeometry(0.18, 0.55, 12),
+    new MeshBasicMaterial({ color: "#d1554a", depthTest: false })
+  );
 
   private stats: ClassStats = CLASS_STATS.warrior;
   private blocking = false;
@@ -58,6 +64,7 @@ export class Player implements PlayerModule {
 
   constructor(options: PlayerOptions) {
     this.id = options.id ?? "player";
+    this.inventory = options.inventory;
     this.camera = options.camera;
     this.scene = options.scene;
     this.events = options.events;
@@ -66,10 +73,11 @@ export class Player implements PlayerModule {
     this.attack = new PlayerAttack(options.combat);
     this.vitals.refill(this.stats);
     this.viewModel.build("warrior");
+    this.avatar.build("warrior");
 
     // marker
     this.marker.name = "player-overview-marker";
-    this.marker.layers.set(OVERVIEW_LAYER)
+    this.marker.layers.set(OVERVIEW_LAYER);
     this.marker.renderOrder = 999;
 
   }
@@ -81,7 +89,8 @@ export class Player implements PlayerModule {
   initialize(): void {
     this.pointer.initialize();
     this.scene.add(this.viewModel.root);
-    this.scene.add(this.marker)
+    this.scene.add(this.avatar.root);
+    this.scene.add(this.marker);
     this.viewModel.root.visible = false;
     this.subscriptions.push(this.events.on("game:state-changed", ({ state }) => {
       this.gameState = state;
@@ -94,9 +103,12 @@ export class Player implements PlayerModule {
   }
 
   setPlayerClass(playerClass: PlayerClass): void {
+    this.playerClass = playerClass;
     this.stats = CLASS_STATS[playerClass];
+    this.refreshEquipment();
     this.vitals.refill(this.stats);
     this.viewModel.build(playerClass);
+    this.avatar.build(playerClass);
     this.emitHealth();
   }
 
@@ -105,7 +117,7 @@ export class Player implements PlayerModule {
     this.controller.setPosition(position);
     this.controller.applyToCamera(this.camera);
     this.viewModel.sync(this.camera);
-    this.syncMarker()
+    this.syncMarker();
 
   }
 
@@ -114,6 +126,9 @@ export class Player implements PlayerModule {
   }
 
   update(deltaTime: number): void {
+    this.refreshEquipment();
+    this.attack.update(deltaTime);
+    this.updateResource(deltaTime);
     if (this.inspecting) {
       this.syncMarker();
       return;
@@ -125,36 +140,44 @@ export class Player implements PlayerModule {
     }
     const look = this.pointer.consumeLook();
     this.controller.look(look.x, look.y);
-    const moving = this.controller.move(deltaTime);
+    const moving = this.controller.move(deltaTime, this.inventory?.bonuses().movement ?? 1);
     this.controller.applyToCamera(this.camera);
 
-    this.updateResource(deltaTime);
-    this.attack.update(deltaTime);
     if (this.pointer.consumeAttack()) this.tryAttack();
     this.viewModel.update(deltaTime, this.camera, { moving, blocking: this.blocking });
   }
 
   takeDamage(amount: number): DamageResult {
-    const reduction = this.blocking && this.stats.block ? this.stats.block.damageReduction : 0;
+    this.refreshEquipment();
+    const block = this.blocking && this.stats.block ? this.stats.block.damageReduction : 0;
+    const passive = this.inventory?.bonuses().protection ?? 0;
+    const reduction = 1 - (1 - passive) * (1 - block);
     const result = this.vitals.takeDamage(amount, reduction);
-    if (result.applied > 0) this.emitHealth();
+    if (block > 0) result.blocked = true;
+    if (result.applied > 0) { this.inventory?.wearProtection(block > 0); this.emitHealth(); }
     if (result.killed) this.events.emit("entity:died", { entityId: this.id });
     return result;
   }
 
   heal(amount: number): number {
+    this.refreshEquipment();
     const applied = this.vitals.heal(amount);
     if (applied > 0) this.emitHealth();
     return applied;
   }
 
+  restoreResource(amount: number): number { this.refreshEquipment(); return this.vitals.restoreResource(amount); }
+
+  getInteractionRay() { return { origin: this.controller.getEyePosition(), direction: this.controller.getForward() }; }
+
   getHUDData(): HUDData {
+    this.refreshEquipment();
     return {
       hp: Math.ceil(this.vitals.hp),
       maxHp: this.vitals.maxHp,
       resource: Math.floor(this.vitals.resource),
       maxResource: this.vitals.maxResource,
-      equippedItem: this.stats.equippedItem,
+      equippedItem: this.inventory?.snapshot().equipment.weapon?.definition.name ?? this.stats.equippedItem,
     };
   }
 
@@ -174,6 +197,7 @@ export class Player implements PlayerModule {
     this.subscriptions.length = 0;
     this.pointer.dispose();
     this.viewModel.dispose();
+    this.avatar.dispose();
     this.marker.removeFromParent();
     this.marker.geometry.dispose();
     this.marker.material.dispose();
@@ -189,26 +213,50 @@ export class Player implements PlayerModule {
 
   private tryAttack(): void {
     const profile = this.stats.attack;
-    if (this.blocking || !this.attack.ready || this.vitals.resource < profile.cost) return;
+    if (this.blocking || !this.attack.ready || (this.inventory?.snapshot().equipment.weapon?.cooldown ?? 0) > 0 || this.vitals.resource < profile.cost) return;
     // Espada: sai da base do corpo, na direção horizontal (acerta alvos baixos como slimes).
     // Magia: sai dos olhos e segue a mira da câmera, inclusive para cima/baixo.
     const request = profile.kind === "melee"
       ? buildAttackRequest(this.id, profile, this.controller.getPosition(), this.controller.getHorizontalForward())
       : buildAttackRequest(this.id, profile, this.controller.getEyePosition(), this.controller.getForward());
-    if (!this.attack.perform(request, profile.cooldown)) return;
+    const equipment = this.inventory?.bonuses();
+    if (equipment && this.inventory?.critical(equipment.precision)) { request.damage *= 2; request.critical = true; }
+    if (!this.attack.perform(request, profile.cooldown, result => {
+      if (equipment && result.accepted) {
+        this.inventory?.markAttack(equipment.weaponId, profile.cooldown);
+        if (result.kind === 'projectile' || result.hits.length > 0) this.inventory?.wearWeapon(equipment.weaponId);
+      }
+    })) return;
     this.vitals.spend(profile.cost);
     this.viewModel.playAttack();
+  }
+
+  private refreshEquipment(): void {
+    if (!this.inventory) return;
+    const b = this.inventory.bonuses(), base = CLASS_STATS[this.playerClass], w = b.weapon;
+    this.stats = {
+      ...base, maxHp: base.maxHp * b.health, maxResource: base.maxResource * b.resource,
+      attack: w.kind === 'melee' ? { kind: 'melee', damage: w.damage * b.damage, range: w.range, arcRadians: Math.PI / 2, cost: w.cost, cooldown: Math.max(.25, w.interval / b.attackSpeed) } :
+        { kind: 'projectile', damage: w.damage * b.damage, speed: w.speed ?? 15, radius: .25, maxDistance: w.range, cost: w.cost, cooldown: Math.max(.25, w.interval / b.attackSpeed) },
+      block: b.block > 0 ? { damageReduction: b.block, costPerSecond: 15 } : null
+    };
+    const oldHp = this.vitals.hp, oldMax = this.vitals.maxHp;
+    this.vitals.setLimits(this.stats.maxHp, this.stats.maxResource);
+    if (oldHp !== this.vitals.hp || oldMax !== this.vitals.maxHp) this.emitHealth();
+    this.avatar.equip(this.inventory.snapshot());
+    this.viewModel.equip(this.inventory.snapshot());
   }
 
   private emitHealth(): void {
     this.events.emit("player:health-changed", { hp: this.vitals.hp, maxHp: this.vitals.maxHp });
   }
 
-  private syncMarker():void {
-    const position = this.controller.getPosition()
-    const bounce = Math.sin(performance.now() / 1000 * 4) * 0.6;
-    this.marker.position.set(position.x, position.y + 1.5 + bounce, position.z);
-    this.marker.rotation.set(-Math.PI/2,this.controller.getDirection(),0,"YXZ")
+  private syncMarker(): void {
+    const position = this.controller.getPosition();
+    this.avatar.sync(position, this.controller.getDirection());
+    const bounce = Math.sin(performance.now() / 1000 * 4) * 0.1;
+    this.marker.position.set(position.x, position.y + 2.65 + bounce, position.z);
+    this.marker.rotation.set(-Math.PI / 2, this.controller.getDirection(), 0, "YXZ");
   }
 
   private syncControls(): void {
@@ -216,6 +264,8 @@ export class Player implements PlayerModule {
     this.pointer.setEnabled(active);
     this.viewModel.root.visible = !this.inspecting && (this.gameState === "playing" || this.gameState === "paused");
     this.marker.visible = this.gameState === "playing" || this.gameState === "paused";
+    this.avatar.root.visible = this.inspecting && this.marker.visible;
+    this.avatar.sync(this.controller.getPosition(), this.controller.getDirection());
     if (!active) this.blocking = false;
   }
 }

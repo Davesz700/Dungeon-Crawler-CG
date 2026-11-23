@@ -1,74 +1,68 @@
 # Módulo Items
 
-**Diretório:** `dungeon-crawler/src/items/`
-**Contratos:** `src/contracts/items.ts` e `player.ts`
-**Referências:** [ARCHITECTURE.md](../../ARCHITECTURE.md) §18.4 e §18.5
+Implementação orientada a dados em `dungeon-crawler/src/items/`. As regras e os
+valores iniciais estão em [items-design.md](items-design.md); decisões da equipe
+estão na seção 21 de [ARCHITECTURE.md](../../ARCHITECTURE.md).
 
-## Estado atual
+## Componentes
 
-O primeiro item funcional é a **poção de cura**. `ItemsManager` implementa `ItemsModule` e cuida do objeto no cenário, da detecção de coleta e da limpeza por andar. Inventário, armas e outros efeitos continuam pendentes.
+- `catalog.ts`: definições imutáveis e tipadas de armas, proteção, anéis, colares,
+  cura, mana e kit universal, com validações na inicialização.
+- `Inventory.ts`: exemplares, equipamento por classe, dois espaços de cinco
+  consumíveis, atributos, RNG de crítico, desgaste, reparo, recargas e ativos.
+- `ItemsManager.ts`: objetos no chão, garantias por andar, loot por derrota,
+  seleção por mira/proximidade/oclusão, troca confirmada e descarte de pilhas.
+- `contracts/equipment.ts`: dados compartilhados, snapshots e interface do
+  inventário; sem dependência de implementações de Player ou UI.
 
-```text
-src/items/
-└── ItemsManager.ts   poções, posicionamento, coleta e eventos
-```
+## Fluxo jogável
 
-## Contratos
+I abre/fecha o inventário e pausa pelo Core. E interage com um item na mira,
+a até duas unidades e sem parede no trajeto. Consumíveis são guardados, inclusive
+com HP cheio; excedentes ficam no chão. Troca de equipamentos abre comparação
+pausada, exige confirmação e devolve o exemplar anterior preservando seu estado.
 
-| Tipo | Uso |
-|---|---|
-| `Item` | `id`, `name` e `type` (`"weapon"` ou `"potion"`) |
-| `ItemCollector` | `collect(item): boolean`; `true` consome o item, `false` mantém no chão |
-| `ItemsModule` | `initialize`, `populate(map, floor)`, `update`, `reset`, `dispose` |
-| `PlayerModule.heal(amount)` | aplica cura limitada ao máximo e retorna o HP restaurado |
+1 e 2 usam os consumíveis correspondentes. Cura restaura até 25 HP; mana até 40,
+somente no Mago; ausência de efeito não consome. Kit abre seleção pausada,
+restaura um equipamento a 100% e só é consumido após reparo válido. É possível
+reparar antes da quebra e deixar uma pilha inteira no chão, com confirmação.
 
-## Posicionamento
-
-`populate(map, floor)`:
-
-1. Limpa os itens do andar anterior.
-2. Lista centros de células caminháveis que satisfaçam `canOccupy(center, 0.25)`.
-3. Descarta células a até 2 células do spawn e a até 1 célula da saída.
-4. Embaralha com RNG determinístico (`seedForFloor`). A composição oficial injeta `deriveContentSeed(world.getSeed(), "items")`; usos isolados mantêm o fallback baseado no número do andar.
-5. Cria poções até o limite: `1 + floor(andar / 2)`, no máximo 6.
-
-A mesma seed de andar produz as mesmas posições. As poções têm um grupo `name = "items"` na cena e cada garrafa usa geometria/material compartilhados.
-
-## Coleta
-
-- A cada `update(deltaTime)`, as garrafas giram e oscilam levemente.
-- A distância XZ até `getCollectorPosition()` é comparada com o raio de coleta (padrão: 55% de `map.cellSize`).
-- Dentro do raio, `collector.collect(item)` decide. Se aceitar, a garrafa sai da cena e o módulo publica `item:collected` com `{ itemId, name, type }`.
-- Se recusar (por exemplo, inventário cheio), a poção permanece no chão.
-
-Na composição oficial, o coletor é o Player: poção aplica `DEFAULT_POTION_HEAL` (25 HP) via `Player.heal` e retorna `true` apenas se houve cura. Com HP cheio, a poção permanece no chão.
-
-## Ciclo de vida
-
-- `initialize()` adiciona o grupo à cena uma única vez.
-- `reset()` remove todas as poções do andar e zera o estado de animação; recursos compartilhados permanecem.
-- `dispose()` limpa o andar, descarta geometrias/materiais compartilhados e remove o grupo da cena.
-- Itens no chão não persistem na troca de andar, no reinício nem no descarte.
+F ativa o colar equipado no Mago. O catálogo inicial contém Vento e Poder.
+Passivos são recalculados ao trocar; ativos já iniciados preservam a potência
+até acabar. Recargas e efeitos param com a simulação pausada e persistem entre
+andares. Troca, reparo ou recolher o mesmo exemplar não zeram sua recarga.
 
 ## Integração
 
-`src/ui/composeApp.ts` constrói `ItemsManager` depois do Player, injeta o coletor e lê `player.getPosition()` por referência. O Core chama `populate(map, floor)` depois do spawn de inimigos e registra os alvos no Combat.
+A composição cria Inventory, injeta sua interface no Player e no ItemsManager
+e o retorna ao Core. GameSession reinicia o inventário somente ao iniciar uma
+partida; troca de andar limpa somente os itens físicos. Player consulta os
+atributos efetivos e mantém HP/recurso atuais absolutos, limitados aos máximos.
 
-A HUD ainda não mostra quantidade de poções; a cura aparece em `player:health-changed` e no HUD de vida.
+Core interpreta comandos e intenções da UI e coordena os painéis e o estado de
+pausa. Fechar inventário aberto sobre uma pausa anterior não retoma a partida.
+Perder foco enquanto o inventário está aberto impede retomada automática.
+UI recebe snapshots por `inventory:changed` e apresentação por
+`inventory:overlay`; não aplica dano nem administra quantidades.
 
-## Testes
+Combat preserva dano/crítico do disparo e publica `HitResult.blocked` somente
+quando houve bloqueio ativo. Isso impede que armadura passiva dispare a reação
+de escudo na IA. A espada desgasta uma vez por ataque com acerto, mesmo em área.
 
-`tests/items.test.mjs` cobre:
+## Ciclo de vida e validação
 
-- spawn em células caminháveis, longe de spawn/saída;
-- determinismo por andar;
-- escala da quantidade com limite de 6;
-- coleta, evento e remoção da garrafa;
-- recusa do coletor mantendo o item;
-- `reset`/`dispose` e limpeza do grupo.
+Inventory não cria renderer, timers ou listeners globais. ItemsManager mantém
+um grupo próprio, compartilha geometrias/materiais, limpa o chão na transição,
+desinscreve loot e descarta recursos no encerramento. RNG de posicionamento,
+loot e crítico são separados.
 
-## Pendências
+Testes de inventário, itens, Player e Combat verificam limites de pilhas,
+restrições de classe, preservação de estado, proteção, quebra, reparo sem efeito,
+recarga, crítico e limpeza. `inventory-browser.html` exercita UI e módulos reais
+com teclado, mouse e relógio controlado; simula apenas Pointer Lock e fixa o
+sorteio de crítico no trecho que verifica o multiplicador.
 
-- Inventário e armas (`ItemType = "weapon"` ainda sem comportamento).
-- UI de inventário/contagem de poções.
-- Balanceamento de quantidade, cura e raio de coleta.
+Valores do catálogo e disponibilidade de loot são iniciais: balanceamento de
+partidas reais e Pointer Lock humano continuam exigindo teste manual. Chefe,
+salvamento permanente, crafting e novas ações como esquiva permanecem fora
+desta implementação.

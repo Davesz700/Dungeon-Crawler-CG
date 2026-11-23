@@ -1,3 +1,4 @@
+import type { InventorySnapshot } from "../contracts/equipment";
 import {
   BoxGeometry, Camera, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, Texture, type BufferGeometry,
 } from "three";
@@ -39,6 +40,12 @@ export class PlayerViewModel {
     this.playerClass = playerClass;
     if (playerClass === "warrior") this.buildWarrior();
     else this.buildMage();
+  }
+
+  equip(snapshot: InventorySnapshot): void {
+    const weapon = snapshot.equipment.weapon;
+    this.hand.scale.y = weapon?.definition.weapon?.kind === 'melee' ? (weapon.definition.weapon.range / 2) : weapon?.definitionId === 'staff-impact' ? 1.1 : weapon?.definitionId === 'staff-fast' ? .9 : 1;
+    this.offHand.visible = !!snapshot.equipment.shield;
   }
 
   playAttack(): void {
@@ -123,7 +130,7 @@ export class PlayerViewModel {
   }
 
   private mesh(
- parent: Group, geometry: BufferGeometry, material: MeshStandardMaterial | MeshStandardMaterial[], x: number, y: number, z: number,  ): Mesh {
+    parent: Group, geometry: BufferGeometry, material: MeshStandardMaterial | MeshStandardMaterial[], x: number, y: number, z: number,): Mesh {
     const mesh = new Mesh(geometry, material);
     mesh.position.set(x, y, z);
     mesh.renderOrder = 1000 + this.geometries.length; // desenhada por cima do cenário
@@ -134,7 +141,9 @@ export class PlayerViewModel {
 
   private clearMeshes(): void {
     for (const geometry of this.geometries) geometry.dispose();
+    const textures = new Set(this.materials.flatMap(m => m.map ? [m.map] : []));
     for (const material of this.materials) material.dispose();
+    for (const texture of textures) texture.dispose();
     this.geometries.length = 0;
     this.materials.length = 0;
     this.orb = null;

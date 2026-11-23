@@ -35,13 +35,18 @@ const CLASS_INFO: Record<PlayerClass, ClassInfo> = {
   },
 };
 
-const CONTROLS: { key: string; action: string }[] = [
+const CONTROLS: { key: string; action: string; }[] = [
   { key: "Esc", action: "Pausar / retomar" },
   { key: "WASD", action: "Mover" },
   { key: "Mouse", action: "Olhar em primeira pessoa" },
-  { key: "Clique esquerdo", action: "Atacar (visual; combate pendente)" },
+  { key: "Clique esquerdo", action: "Atacar / disparar" },
   { key: "Clique direito", action: "Escudo (Guerreiro)" },
   { key: "Shift", action: "Correr" },
+  { key: "I", action: "Inventário (pausa)" },
+  { key: "E", action: "Coletar / comparar item na mira" },
+  { key: "1 / 2", action: "Usar consumível" },
+  { key: "F", action: "Habilidade do colar" },
+  { key: "C", action: "Alternar câmera" },
 ];
 
 const screenSx: SxProps<Theme> = {
@@ -100,7 +105,7 @@ function Embers() {
   );
 }
 
-export function MainMenu({ onStart }: { onStart: (playerClass: PlayerClass) => void }) {
+export function MainMenu({ onStart }: { onStart: (playerClass: PlayerClass) => void; }) {
   const [view, setView] = useState<View>("home");
   const [selected, setSelected] = useState<PlayerClass>("warrior");
 

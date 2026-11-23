@@ -70,6 +70,8 @@ try {
     context.events.on("combat:projectile-ended", (event) => endings.push(event));
     context.events.on("player:health-changed", (event) => health.push(event));
     modules = composeApp(ui)(context); // Sem createCombat: integração oficial completa.
+    // Fixar somente o sorteio de crítico mantém este cenário de dano reproduzível.
+    modules.inventory.critical = () => false;
     return modules;
   }, scheduler);
   game.start();

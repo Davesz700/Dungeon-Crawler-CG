@@ -16,6 +16,7 @@ export interface Collider {
 export type Faction = "player" | "enemy";
 
 export interface DamageResult {
+  blocked?: boolean;
   requested: number;
   applied: number;
   remainingHp: number;

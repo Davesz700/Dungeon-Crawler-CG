@@ -1,5 +1,5 @@
 import type { Vector3 } from "three";
-import type { AttackRequest, CombatSystem } from "../contracts/combat";
+import type { AttackRequest, AttackResult, CombatSystem } from "../contracts/combat";
 import type { AttackProfile } from "./PlayerClass";
 
 /** Monta a requisição do contrato de Combat a partir do perfil da classe. */
@@ -40,8 +40,10 @@ export class PlayerAttack {
   }
 
   /** true se o ataque saiu. Sem Combat injetado (demo), o golpe é só visual. */
-  perform(request: AttackRequest, cooldown: number): boolean {
-    const accepted = this.combat ? this.combat.attack(request).accepted : true;
+  perform(request: AttackRequest, cooldown: number, onAccepted?: (result: AttackResult) => void): boolean {
+    const result = this.combat?.attack(request);
+    const accepted = result?.accepted ?? !this.combat;
+    if (accepted && result) onAccepted?.(result);
     if (accepted) this.cooldown = cooldown;
     return accepted;
   }

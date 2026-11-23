@@ -396,7 +396,7 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 
 ## 18. Itens, IA, combate e conclusão — estado e pendências
 
-**Status:** World procedural, Combat, IA dos inimigos, poções de cura, pontuação e vitória ao alcançar o quinto andar estão integrados ao `composeApp`. Chefe, inventário/armas e balanceamento definitivo continuam pendentes. Esta seção registra decisões de escopo e integração, não aprova novas assinaturas de contratos nem fixa valores de balanceamento.
+**Status:** World procedural, Combat, IA dos inimigos, poções de cura, pontuação e vitória ao alcançar o quinto andar estão integrados ao `composeApp`. Inventário, equipamentos, proteção, críticos, reparo e loot também foram integrados na seção 21; chefe e balanceamento definitivo continuam pendentes. Esta seção registra decisões de escopo e integração, não aprova novas assinaturas de contratos nem fixa valores de balanceamento.
 
 
 ### 18.1 Meta de integração e sequência
@@ -439,10 +439,10 @@ A IA atual define percepção, perda de alvo, velocidade, alcance, dano, prepara
 
 ### 18.4 Itens e efeitos no Player
 
-- O primeiro item funcional é uma poção de cura. Inventário completo e equipamentos adicionais ficam para expansão.
+- Poção de cura foi o primeiro item funcional. Inventário e equipamentos foram integrados posteriormente; regras atuais e catálogo estão na seção 21 e em `docs/modules/items-design.md`.
 - Items cuida do objeto no cenário, detecção de coleta e consumo aceito. Player valida e aplica efeitos por uma operação pública; Items não escreve no HP interno.
-- A operação de efeito informa se houve aceitação: `PlayerModule.heal(amount)` retorna o HP efetivamente restaurado. A composição usa 25 HP por poção, limitado ao máximo; coletor recusado (por exemplo, HP cheio) mantém o item no chão.
-- Implementação atual: coleta automática por proximidade (raio padrão de 55% da célula), poções posicionadas em células caminháveis longe do spawn/saída, quantidade `1 + floor(andar/2)` limitada a 6, evento `item:collected`.
+- A operação de efeito informa aceitação: `PlayerModule.heal(amount)` retorna o HP restaurado. Cura aplica até 25 HP ao usar a poção; mana aplica até 40 ao Mago. Sem efeito, o consumível não é gasto. HP cheio não impede guardar uma poção se houver espaço.
+- Implementação atual: E coleta por mira, proximidade de duas unidades e oclusão. Consumíveis são guardados em duas pilhas de até cinco e usados por 1/2; equipamento exige confirmação. Garantias por andar e loot seguem o catálogo; `item:collected` informa a coleta aceita.
 - Itens no chão pertencem ao andar e são limpos na transição, reinício e descarte.
 
 ### 18.5 Saída, persistência e conclusão
@@ -465,7 +465,7 @@ Preservar eventos existentes e seus emissores: Player publica alterações de vi
 | Combat & Entities | Resolução de ataques e IA básica | Implementado: Guerreiro atinge zumbi; zumbi navega e ataca; Mago dispara; facções, morte, pausa e limpeza respeitadas |
 | Items & Progression | Poção, gatilho de saída e conclusão | Implementado: poção coletada sem consumo duplicado, recusa tratada, saída solicita transição e vitória ocorre no quinto andar |
 | Player | Operação pública de efeitos e adaptação ao Combat | Implementado: cura respeita limite de HP e retorna o valor aplicado; ataques usam Combat injetado |
-| UI | Dados reais de coleta/progressão quando disponíveis | Andar, seed, score, eliminações e telas finais acompanham eventos; inventário/chefe ainda pendentes |
+| UI | Dados reais de coleta/progressão quando disponíveis | Andar, seed, score, eliminações, inventário e telas finais acompanham eventos; apresentação do chefe ainda pendente |
 | Core / Integração | Composição, ciclo de vida e verificação conjunta | Implementado: dependências injetadas; início, pausa, transição, reinício e descarte com módulos reais |
 
 Cada tarefa distribuída deve registrar resultado observável, responsável, dependências/contratos recebidos, limites de escopo, critério de aceitação e ponto de integração. Detalhes pendentes nas seções anteriores devem ser fechados pelos responsáveis antes das tarefas que deles dependem; mudanças incompatíveis continuam sujeitas ao alinhamento da equipe.
@@ -503,7 +503,7 @@ Os testes de infraestrutura, combate, navegação e IA são complementados pelo 
 - `tests/combat-browser.html`/`combat-browser.mjs` usam a composição oficial com Player, CombatManager, EntitiesManager, World e UI reais. O relógio é injetado pelo FrameScheduler do GameLoop; não há substituição das regras de dano/IA. Pointer Lock é simulado para dispensar gesto humano.
 - O teste cobre espada e magia, perseguição, dano inimigo e derrota na inspeção, eventos de vida/morte, contagem e pontuação nas telas finais, texturas carregadas por HTTP, pausa de IA/projéteis, mudança de mapa sem consultas ao anterior, rejeição de atacantes antigos, limpeza de projéteis no reinício/transição e descarte de recursos.
 - `progression-browser.html?fast-reinforcements` verifica os callbacks reais de seed da composição, poção recusada com HP cheio e aceita após dano, registro de reforço no Combat, score e saída real até o quinto andar. Verifica também pausa síncrona para o resumo, retomada, vitória sem pausa atrasada, avisos, reinício e descarte do marcador/céu. Não substitui balanceamento nem teste manual do mouse.
-- `npm run test:browser` executa apresentação, combate, progressão e texturas com e sem checker (cinco verificações). `npm run typecheck`, `npm test` e `npm run build` continuam os demais critérios. Captura real do mouse requer teste manual.
+- `npm run test:browser` executa apresentação, inventário, combate, progressão e texturas com e sem checker (seis verificações). `npm run typecheck`, `npm test` e `npm run build` continuam os demais critérios. Captura real do mouse requer teste manual.
 - Evidências e relatórios em `docs/entrega-*/` permanecem locais e ignorados pelo Git; o antigo `docs/modules/img/entrega-*/` não existe mais. Os arquivos de textura de runtime em `public/textures/` continuam versionados.
 
 
@@ -516,3 +516,258 @@ Os testes de infraestrutura, combate, navegação e IA são complementados pelo 
 - Geradores determinísticos em `scripts/textures/` produzem os PNGs de runtime. O exportador de UVs inclui peças dos personagens e do cenário, além de JSON com os atributos de vértices; esses artefatos de relatório permanecem locais.
 - O relevo do zumbi e do slime foi reduzido para preservar a legibilidade sob iluminação próxima. A parametrização esférica mantém a convergência nos polos e a deformação intencional do slime.
 - `textures-browser.html` usa a composição real e tempo parado para inspeção e capturas reproduzíveis. O runner verifica carga HTTP normal e checker; `--texture-screenshots` exporta evidências locais. Não substitui o teste de gameplay com tempo avançando.
+
+## 21. Inventário, equipamentos e combate — ponto de retomada
+
+**Consolidado em 21/11/2026; atualizado em 23/11/2026.** Esta seção separa decisões do usuário, propostas
+em discussão e implementação existente. Registrar uma ideia aqui não autoriza
+tratá-la como regra aprovada nem como funcionalidade já implementada.
+
+### 21.1 Decisões definidas
+
+- **Inventário pausado:** abrir o inventário pausa a partida e libera o mouse.
+- **Sem mochila:** o jogador carrega somente equipamentos em uso; não armazena
+  peças de equipamento sobressalentes.
+- **Consumíveis:** dois espaços livres, cada um com uma pilha de até cinco
+  unidades do mesmo tipo. Cada espaço pode receber cura, recuperação de recurso
+  (mana/stamina conforme a classe) ou kit de reparo. É permitido dedicar ambos
+  os espaços ao mesmo tipo, carregando até dez unidades no total desse tipo.
+  Não há espaço reservado obrigatoriamente para cura, recurso ou reparo.
+- **Coleta e troca:** E, mirando no item e estando próximo, inicia a interação.
+  Consumíveis completam pilhas existentes e usam espaços livres; o excedente
+  permanece no chão. Equipamentos mostram comparação com a peça atual antes
+  da confirmação. Confirmar equipa o novo e deixa o anterior no chão,
+  preservando a durabilidade e a recarga do exemplar anterior.
+- **Uso de consumíveis:** teclas 1 e 2 usam os respectivos espaços. Se o item
+  for um kit de reparo, abrir o inventário pausado para escolher o equipamento
+  alvo; consumir o kit somente depois de um reparo válido. Cancelar a seleção
+  não consome o kit. A integração substitui a coleta automática com cura imediata
+  da versão anterior.
+- **Persistência da partida:** na troca de andar, preservar equipamentos,
+  consumíveis, durabilidade, recargas e efeitos temporários com seu tempo
+  restante. Itens deixados no chão pertencem ao andar anterior e são descartados
+  na transição. Não reiniciar recargas ou durações ao gerar outro andar.
+- **Morte e nova partida:** morte encerra a partida. Reiniciar restaura o
+  equipamento inicial, com durabilidade cheia, e descarta o loot coletado.
+  Nova partida não herda bônus, itens ou efeitos temporários da anterior;
+  a progressão é somente dentro de cada partida, sem progressão permanente.
+- **Equipamento inicial:** Guerreiro começa com espada, escudo, elmo, peitoral,
+  calça e botas básicos; Mago começa com cajado, túnica, chapéu e botas básicos.
+  Todos os equipamentos iniciais têm durabilidade cheia. Anel e colar começam
+  vazios. Guerreiro começa com duas poções de cura em um espaço e um kit de
+  reparo no outro. Mago começa com duas poções de cura em um espaço e duas
+  poções de mana no outro, substituindo o kit de reparo inicialmente proposto
+  para essa classe. Valores dos equipamentos básicos serão definidos no catálogo e
+  balanceados. Loot pode oferecer alternativas de atributos, sem que toda peça
+  encontrada seja superior em todos os atributos.
+- **Poção de mana:** restaura **40 de mana**, limitada ao máximo do personagem.
+  Só pode ser usada pelo Mago. Com mana cheia, não é consumida. Ocupa um dos
+  dois espaços livres e segue o limite de cinco unidades por pilha. Mago começa
+  com duas unidades, conforme o conjunto inicial acima. O loot é filtrado pela classe; o Guerreiro não coleta poções de mana.
+  Distribuição e valores iniciais estão definidos em `docs/modules/items-design.md`.
+- **Arquitetura orientada a dados (data driven design):** itens devem ser
+  descritos por definições de dados; o código implementa os comportamentos
+  disponíveis, sem exigir lógica exclusiva para cada item novo.
+- **Acessórios:** anéis e colares concedem bônus percentuais de atributos.
+  Exemplos discutidos: velocidade de ataque, vida máxima, redução de dano,
+  dano causado e chance de crítico. As regras de proteção e crítico estão
+  definidas nesta seção; soma de bônus e catálogo inicial foram fechados em
+  `docs/modules/items-design.md` para a primeira implementação.
+- **Colares:** são acessórios mais poderosos, podendo oferecer habilidades
+  ativas. Exemplo desejado: ativar um bônus de 50% na velocidade de movimento.
+  Ativação com F; duração, recarga, passivos e potência inicial estão definidos
+  no catálogo em `docs/modules/items-design.md`.
+- **Armadura:** reduz uma porcentagem do dano recebido, em vez de aumentar a
+  vida máxima. Esta decisão substitui a ideia anterior de armaduras concederem
+  vida/atributos brutos como sua função defensiva.
+- **Composição da proteção:** cada redução de dano de armaduras e acessórios
+  atua sobre o dano restante. A redução passiva conjunta é
+  `min(0.75, 1 - produto(1 - redução de cada fonte))`, limitada a **75%**.
+  O escudo, quando erguido e com recurso disponível, reduz o dano restante após
+  essa proteção passiva. Com os 60% de bloqueio atuais, o limite combinado é
+  90%: `dano recebido = dano bruto × (1 - redução passiva) × (1 - bloqueio)`.
+  Exemplo: duas fontes passivas de 20% e 10% resultam em 28%; um golpe de
+  100 causa 72 sem escudo ou 28,8 com bloqueio de 60%.
+- **Vida atual absoluta:** aumentar a vida máxima não aumenta a vida atual
+  proporcionalmente nem cura automaticamente. Exemplo: 70/100 HP passa a
+  70/120 HP ao equipar um bônus de vida máxima.
+- **Precisão e crítico:** o atributo se chama **Precisão** e representa
+  diretamente a chance de crítico. Críticos causam **2× o dano** e a chance
+  final é limitada a **50%**. Bônus de acessórios são percentuais relativos:
+  precisão de 10% com bônus de +20% resulta em 12%, não 30%.
+  Há um sorteio por ataque; todos os alvos de um mesmo golpe em área
+  compartilham o resultado. Magia preserva o resultado e o dano definidos no
+  disparo, mesmo após trocar equipamentos. A arma quebrada tem sua precisão
+  reduzida pela metade: sem outros modificadores, 10% passa a 5%.
+- **Recargas inerentes aos itens:** a recarga faz parte do item. Os detalhes de
+  persistência seguem o exemplar ao trocar, derrubar ou recolher; pausa congela
+  recargas e efeitos. Trocar a arma não reinicia o intervalo de ataque pendente.
+  Restrições adicionais das habilidades de colar constam no documento de design.
+- **Arma quebrada:** ao chegar a zero de durabilidade, a arma permanece no
+  equipamento e continua utilizável com **50% do dano, da velocidade de ataque
+  e da precisão**, mantendo o **custo de stamina original**. Metade da velocidade
+  de ataque significa dobrar o intervalo entre ataques, não reduzi-lo. Ela não
+  desaparece nem deixa seu espaço vazio. Esta regra substitui a decisão anterior
+  de quebra com desaparecimento.
+- **Desgaste da proteção:** golpe efetivamente recebido sem bloqueio desgasta
+  uma peça de armadura, alternando entre as peças equipadas. Não desgastar todas
+  as peças pelo mesmo golpe nem exigir localização corporal do impacto.
+  Golpe bloqueado desgasta o escudo, sem também desgastar armadura nesse golpe,
+  mesmo que parte do dano atravesse o bloqueio. O desgaste inicial é uma unidade por evento; os máximos estão no catálogo
+  inicial e devem ser verificados em partidas.
+- **Colares:** a ativação da habilidade provoca desgaste; o bônus passivo não
+  consome durabilidade continuamente. O valor inicial é uma unidade por ativação
+  aceita, com durabilidade máxima de seis. Anéis não possuem desgaste.
+- **Outros equipamentos quebrados:** armadura mantém metade da redução de dano;
+  escudo mantém metade da eficiência de bloqueio, com o custo de stamina original;
+  colar mantém metade dos bônus passivos e da potência da habilidade, sem reduzir
+  custos ou recarga. Exemplo: bônus de movimento de +50% vira +25%, sem alterar
+  a velocidade base. O catálogo inicial usa amplitude do bônus como potência,
+  mantendo duração e recarga da habilidade.
+- **Kit universal de reparo:** consumível encontrado na dungeon, utilizável
+  para reparar um equipamento escolhido por uso, incluindo armas, armaduras,
+  escudos e colares. Usar uma unidade restaura a durabilidade a **100% do máximo**
+  e remove a penalidade de quebra, recuperando os atributos normais. O kit disputa
+  os dois espaços de consumíveis com as poções e segue o limite de cinco por
+  pilha. Pode ser usado antes da quebra; se a durabilidade já estiver cheia,
+  não consome o kit. Há um kit garantido por andar jogável, com extras possíveis
+  no loot, conforme `docs/modules/items-design.md`.
+- **Equipamentos visíveis:** armaduras, armas, escudos e colares devem aparecer
+  no personagem. Anéis precisam de representação na interface, sem modelo
+  equipado visível. Espada e cajado continuam visíveis em primeira pessoa.
+
+| Classe | Espaços de equipamento | Consumíveis |
+|---|---|---|
+| Guerreiro | Elmo, peitoral, calça, botas, espada, escudo e anel | Dois espaços, até cinco unidades por pilha |
+| Mago | Túnica, chapéu, botas, cajado, colar e anel | Dois espaços, até cinco unidades por pilha |
+
+### 21.2 Direção desejada para armas, críticos e durabilidade
+
+O usuário propôs que espadas tenham **dano, velocidade de ataque, custo de
+stamina, durabilidade e um atributo ligado à chance de crítico**, agora
+denominado Precisão. A intenção da durabilidade é incentivar a busca por novos itens.
+Também foi proposta sua extensão aos equipamentos que executam ações, além de
+bônus de chance de crítico em acessórios.
+
+A denominação **Precisão**, a chance máxima de 50%, o multiplicador de 2×,
+os bônus relativos dos acessórios e o sorteio por ataque foram aprovados em
+23/11/2026, conforme §21.1. Também foram aprovados desgaste de uma peça de
+armadura por golpe não bloqueado, desgaste de escudo por bloqueio e de colar
+por ativação, penalidades de quebra e kit universal, conforme §21.1.
+Os gatilhos, quantidades de desgaste e valores por equipamento foram fechados
+por delegação do usuário em 23/11/2026, no documento de design vinculado abaixo.
+Os números de catálogo permanecem ajustáveis após testes de jogabilidade.
+
+**Decisões complementares por delegação:** espada desgasta uma unidade por
+ataque que acerta ao menos um alvo; cajado desgasta uma por disparo aceito,
+mesmo errando. Ativações recusadas não desgastam. Recargas do exemplar não
+reiniciam ao retirar/recolocar; pausa congela o tempo. Se a vida máxima cair
+abaixo da atual, limitar ao novo máximo sem conceder cura.
+
+**Decisão revisada em 23/11/2026:** durabilidade zero deixa a arma quebrada e
+utilizável, mas bem mais fraca que a arma íntegra; um consumível encontrado na
+dungeon restaura 100% da durabilidade máxima e os atributos normais, conforme
+§21.1. Foi aprovada a redução de 50% no dano, na velocidade de ataque e na precisão,
+preservando o custo de stamina; o intervalo entre ataques é dobrado. Precisão
+representa diretamente a chance de crítico, conforme §21.1. A penalidade representa
+um estado do exemplar, sem reduzir repetidamente os atributos-base a cada ataque.
+O reparo restaura os atributos íntegros. Não aplicar o fator à durabilidade máxima,
+a identificadores ou às recargas de habilidades distintas do intervalo de ataque.
+
+### 21.3 Organização arquitetural para a implementação
+
+A implementação deve preservar a divisão dos módulos existente. A direção
+abaixo foi escolhida para a primeira versão; examinar consumidores antes de
+criar ou alterar contratos compartilhados:
+
+| Responsabilidade | Proposta |
+|---|---|
+| Catálogo | Definição do item: identificador, nome, categoria, espaço, classe permitida, modificadores, habilidade, visual, durabilidade máxima, gatilho de desgaste e efeito da quebra |
+| Estado por exemplar | Identificação própria, referência à definição, quantidade quando aplicável, durabilidade e recarga variáveis |
+| Representação no chão | Objeto visual que referencia o exemplar; separado do estado dos equipamentos do jogador |
+| Items | Administrar equipamento, consumíveis, coleta, troca e loot |
+| Player | Manter vida/recurso e executar as ações com os atributos efetivos |
+| Combat | Resolver impactos e dano; mudanças para críticos e proteção exigem examinar os consumidores atuais |
+| UI | Mostrar espaços, comparar equipamentos e emitir intenções de coletar, equipar ou usar |
+| Core | Conectar os módulos, coordenar pausa e ciclo de vida da partida |
+
+O catálogo inicial usará objetos TypeScript tipados, com definições imutáveis e
+efeitos conhecidos implementados no código. Bônus devem ser recalculados a
+partir da classe e dos equipamentos, sem acumular modificadores antigos ao
+substituir uma peça. Coleta e uso devem ser operações completas: retirar o
+objeto do chão somente depois de aceitar a coleta e consumir uma unidade
+somente depois de aceitar seu efeito.
+
+### 21.4 Ideias para dinamizar o combate — brainstorming
+
+Estas possibilidades foram sugeridas, mas **não foram aprovadas para implementação**:
+
+- Ataque leve e pesado, com preparação, impacto e recuperação reconhecíveis.
+- Guerreiro com ataque pesado que interrompe inimigos; Mago com disparo carregado.
+- Bloqueio preciso que abre oportunidade de contra-ataque.
+- Esquiva ou avanço curto com custo de recurso; eventual invulnerabilidade precisa
+  ser decidida separadamente.
+
+### 21.5 O que está implementado e ponto de continuação
+
+- **Branch de trabalho:** `feat/player-class-models`. Modelos e documentação
+  estão locais, sem commit ou push nesta etapa.
+- `PlayerAvatar` representa as duas classes na vista elevada, com modelos
+  geométricos, texturas existentes e peças nomeadas. Guerreiro: elmo, peitoral,
+  calça, botas, espada e escudo. Mago: túnica, chapéu, botas, cajado e colar.
+- Primeira pessoa continua usando `PlayerViewModel`; o corpo não invade a câmera.
+  O marcador de direção foi reduzido e elevado para não cobrir o modelo.
+- Recursos dos modelos são liberados na troca de classe e no descarte. Foram
+  executados typecheck, 26 arquivos de testes, build e a verificação de
+  apresentação/câmeras no navegador durante a criação dos modelos, com sucesso.
+- Inventário, troca, pilhas, loot, proteção, crítico, desgaste/reparo e habilidades
+  estão integrados. PlayerAvatar acompanha equipamento e quebra; a primeira
+  pessoa acompanha alcance da arma. Poções são coletadas por E e guardadas.
+  O estado antigo de equipamento fixo e cura na coleta foi substituído.
+
+### 21.6 Decisões finais por delegação e próximos passos
+
+Em 23/11/2026, o usuário delegou as escolhas restantes para priorizar equilíbrio
+e diversão. O detalhamento está em
+[Itens e inventário — regras e catálogo inicial](docs/modules/items-design.md).
+Esse documento fecha catálogo TypeScript, soma dos bônus não defensivos,
+gatilhos e quantidades de desgaste, anéis sem durabilidade, descarte manual de
+pilhas, compatibilidade de classe, colares iniciais e distribuição do loot.
+
+Direção escolhida:
+
+- Uma arma de cada classe é inicial; duas alternativas por classe oferecem
+  escolhas de alcance, ritmo, custo e durabilidade, sem afixos aleatórios.
+- Duas curas e um kit são garantidos em cada andar jogável; Mago também encontra
+  duas poções de mana. Equipamentos e acessórios ficam em pontos de exploração.
+- Derrotas concedem pontos e podem gerar consumíveis extras: chance de 20%,
+  até seis drops aleatórios por andar. As garantias não dependem desse sorteio.
+- Catálogo define atributos, máximo de durabilidade, gatilho e penalidade.
+  Cada exemplar mantém seu estado; reparo restaura sem reiniciar recargas.
+- Inventário em I, coleta com E até duas unidades sem atravessar paredes,
+  consumíveis em 1/2 e habilidade do colar em F. Comparação de equipamento pausa.
+- Pilhas podem ser deixadas inteiras no chão para liberar espaço. Item
+  incompatível com a classe permanece no chão com indicação do motivo.
+- Os números iniciais deverão ser verificados com partidas completas das duas
+  classes. Não declarar equilíbrio comprovado somente por registrar o catálogo.
+
+O usuário autorizou implementar todos os módulos necessários. Foram adicionados
+`contracts/equipment.ts`, Inventory e catálogo tipado; ItemsManager foi adaptado
+para coleta manual e loot, e Core coordena os painéis de pausa. Combat carrega
+a indicação de crítico e de bloqueio ativo; Player calcula atributos e desgaste
+a partir dos resultados, preservando ataques em voo. UI recebe snapshots e
+emite intenções. Critérios e casos de validação estão no documento de design.
+Ataque pesado como ação separada, esquiva e outras ideias de §21.4 continuam
+fora desta implementação. Balanceamento final depende de partidas reais.
+
+
+### 21.7 Verificação da implementação
+
+Typecheck, 28 arquivos de testes de lógica e build foram executados com sucesso.
+As seis verificações de navegador passaram: apresentação/câmeras, inventário,
+combate real, progressão até o quinto andar e texturas normal/checker. O teste
+integrado de inventário usa teclado/mouse e verifica coleta por mira, comparação,
+descarte, reparo/cancelamento, crítico em área, desgaste, persistência, reinício,
+mana e colar. Pointer Lock é simulado; balanceamento final e sensação dos
+controles exigem partidas manuais. Alterações permanecem locais nesta branch,
+sem commit/push automático.

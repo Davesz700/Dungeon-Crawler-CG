@@ -21,7 +21,7 @@ function player(position, hp = 500) {
       const reduced = this.blocking ? amount * 0.4 : amount;
       const applied = Math.min(reduced, this.hp);
       this.hp -= applied;
-      return { requested: amount, applied, remainingHp: this.hp, killed: this.hp === 0 };
+      return { requested: amount, applied, remainingHp: this.hp, killed: this.hp === 0, blocked: this.blocking };
     },
   };
 }
@@ -122,4 +122,11 @@ test("enemy:reinforcement sai uma vez por reforço, com o id do novo inimigo", (
   assert.ok(manager.getTargets().some((e) => e.id === spawned[0].entityId));
   manager.dispose();
   world.dispose();
+});
+
+test("armadura passiva reduz dano sem provocar reação de escudo", () => {
+ const {hero,log,runUntil,cleanup}=duel();
+ hero.takeDamage=function(amount){const applied=amount*.7;this.hp-=applied;return {requested:amount,applied,remainingHp:this.hp,killed:false};};
+ runUntil(()=>log.some(([name,p])=>name==='enemy:attack'&&p.phase==='strike'));
+ assert.ok(hero.hp<500);assert.equal(log.filter(([name])=>name==='enemy:blocked').length,0);cleanup();
 });

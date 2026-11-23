@@ -30,7 +30,7 @@ export class PlayerController {
     return this.position.clone();
   }
 
-  getDirection():number{
+  getDirection(): number {
     return this.yaw;
   }
 
@@ -49,11 +49,11 @@ export class PlayerController {
   }
 
   /** Move no plano XZ. Retorna true se houve deslocamento. */
-  move(deltaTime: number): boolean {
+  move(deltaTime: number, multiplier = 1): boolean {
     const intent = this.readIntent();
     if (intent.lengthSq() === 0) return false;
     const sprint = KEYS.sprint.some((code) => this.input.isKeyDown(code));
-    const speed = PLAYER_BODY.walkSpeed * (sprint ? PLAYER_BODY.sprintMultiplier : 1);
+    const speed = PLAYER_BODY.walkSpeed * Math.min(2.5, multiplier * (sprint ? PLAYER_BODY.sprintMultiplier : 1));
     return this.slide(intent.normalize().multiplyScalar(speed * deltaTime));
   }
 

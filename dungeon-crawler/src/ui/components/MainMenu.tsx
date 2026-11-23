@@ -12,26 +12,25 @@ import Typography from "@mui/material/Typography";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { PlayerClass } from "../../contracts/game";
 import { emberDriftA, emberDriftB, fadeIn } from "../motion.ts";
-import { SwordIcon, WandIcon } from "./icons.tsx";
 
 type View = "home" | "class-select" | "controls" | "credits";
 
 interface ClassInfo {
   label: string;
   tagline: string;
-  icon: typeof SwordIcon;
+  portrait: string;
 }
 
 const CLASS_INFO: Record<PlayerClass, ClassInfo> = {
   warrior: {
     label: "Guerreiro",
     tagline: "Espada e escudo · corpo a corpo",
-    icon: SwordIcon,
+    portrait: `${import.meta.env.BASE_URL}portraits/warrior.png`,
   },
   mage: {
     label: "Mago",
     tagline: "Cajado e projéteis · à distância",
-    icon: WandIcon,
+    portrait: `${import.meta.env.BASE_URL}portraits/mage.png`,
   },
 };
 
@@ -76,7 +75,8 @@ const screenWithHeaderSx: SxProps<Theme> = {
 
 const headerSx: SxProps<Theme> = {
   alignItems: "center",
-  width: { xs: "92vw", sm: 760 },
+  width: "100%",
+  maxWidth: 760,
   textAlign: "left",
 };
 
@@ -131,33 +131,34 @@ export function MainMenu({ onStart }: { onStart: (playerClass: PlayerClass) => v
           <Button variant="text" data-action="back" onClick={() => setView("home")}>Voltar</Button>
           <Typography variant="h2" sx={{ fontSize: 26 }}>Escolha sua classe</Typography>
         </Stack>
-        <Stack direction="row" spacing={2.5} sx={{ flexWrap: "wrap", justifyContent: "center", width: { xs: "92vw", sm: 760 } }}>
+        <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2.5, width: "100%", maxWidth: 700 }}>
           {(Object.keys(CLASS_INFO) as PlayerClass[]).map((playerClass) => {
             const info = CLASS_INFO[playerClass];
             const isSelected = playerClass === selected;
-            const ClassIcon = info.icon;
             return (
               <Card
                 key={playerClass}
                 sx={{
-                  flex: "1 1 280px",
-                  maxWidth: 340,
                   borderColor: isSelected ? "primary.main" : "divider",
                   boxShadow: isSelected ? "0 0 0 1px rgba(227, 173, 99, 0.35), 0 8px 24px rgba(227, 173, 99, 0.12)" : "none",
                 }}
               >
                 <CardActionArea
                   data-select-class={playerClass}
+                  aria-pressed={isSelected}
                   onClick={() => setSelected(playerClass)}
                   sx={{ p: 2.5, alignItems: "stretch" }}
                 >
                   <CardContent sx={{ p: 0, textAlign: "left" }}>
                     <Box sx={{
-                      height: 110, border: "1px dashed #4a5d53", borderRadius: 2, mb: 2,
-                      display: "flex", alignItems: "center", justifyContent: "center", color: "primary.main",
-                      background: "radial-gradient(circle, rgba(227, 173, 99, 0.08), transparent 70%)",
+                      height: { xs: 220, sm: 250 }, border: "1px solid", borderColor: "divider", borderRadius: 2, mb: 2,
+                      overflow: "hidden",
+                      background: playerClass === "mage"
+                        ? "radial-gradient(ellipse at 50% 45%, #33424f, #12201d 78%)"
+                        : "radial-gradient(ellipse at 50% 45%, #494537, #12201d 78%)",
                     }}>
-                      <ClassIcon width={40} height={40} />
+                      <Box component="img" src={info.portrait} alt={`Modelo 3D do ${info.label}`} width={640} height={800}
+                        draggable={false} sx={{ display: "block", width: "100%", height: "100%", objectFit: "contain", p: 1, filter: "drop-shadow(0 10px 10px #0007)" }} />
                     </Box>
                     <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between" }}>
                       <Typography variant="h3" sx={{ fontSize: 21 }}>{info.label}</Typography>
@@ -169,7 +170,7 @@ export function MainMenu({ onStart }: { onStart: (playerClass: PlayerClass) => v
               </Card>
             );
           })}
-        </Stack>
+        </Box>
         <Button variant="contained" color="primary" size="large" data-action="confirm" sx={{ width: { xs: "80vw", sm: 300 } }} onClick={() => onStart(selected)}>
           Começar
         </Button>

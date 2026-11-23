@@ -31,7 +31,7 @@ test("troca de classe descarta recursos antigos uma vez e não acumula corpos", 
   warrior.traverse(part => {
     if (part instanceof Mesh) {
       resources.add(part.geometry);
-      resources.add(part.material);
+      for (const material of [part.material].flat()) resources.add(material);
     }
   });
   for (const resource of resources) resource.addEventListener("dispose", () => counts.set(resource, (counts.get(resource) ?? 0) + 1));

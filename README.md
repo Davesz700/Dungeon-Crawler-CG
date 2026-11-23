@@ -136,6 +136,11 @@ os equipamentos em uso e dois espaços livres de consumíveis, com até cinco po
 pilha. Guerreiro começa com duas curas e um kit; Mago, com duas curas e duas
 poções de mana. Não há mochila para peças extras.
 
+O painel usa ícones SVG de cada peça, organizados pela posição no corpo, e
+mostra os atributos em tooltips ao passar o mouse ou focar com Tab (no toque,
+manter pressionado). Barras indicam durabilidade; consumíveis exibem a quantidade.
+Os mesmos ícones aparecem nos atalhos da HUD, na comparação e no reparo.
+
 | Comando | Ação |
 |---|---|
 | I | Inventário pausado; fechar preserva pausa anterior |
@@ -158,6 +163,10 @@ conjunto inicial e remove o loot anterior. Anéis não sofrem desgaste.
 O catálogo tipado em `src/items/catalog.ts` inclui alternativas de armas,
 armaduras reforçadas, anéis, dois colares e consumíveis. Cada andar jogável tem
 suprimentos e equipamento garantidos, mais drops extras limitados de inimigos.
+Os modelos em `src/shared/models/` são usados pelos itens no chão, pelas armas
+em primeira pessoa e pelos equipamentos do corpo. Malhas, UVs, texturas,
+proporções das variantes e aparência de quebra são compartilhados; o chão
+apenas reposiciona a peça e a mão aplica o tratamento de sobreposição da câmera.
 Regras e valores completos em [docs/modules/items-design.md](docs/modules/items-design.md).
 Guia do módulo em [docs/modules/items.md](docs/modules/items.md).
 

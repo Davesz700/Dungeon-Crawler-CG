@@ -1,15 +1,17 @@
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, Vector3, type Object3D } from 'three';
+import { Box3, Group, Ray, Vector3, type Object3D } from 'three';
 import type { EventBus } from '../contracts/event-bus';
 import type { ItemsModule } from '../contracts/items';
 import type { InteractionRay, InventoryModule, ItemInstance, ItemInteraction, ItemView } from '../contracts/equipment';
 import type { WorldMap } from '../contracts/world';
 import { CATALOG, CLASS_SLOTS, definition } from './catalog.ts';
 import { seededRandom } from '../shared/random.ts';
-import { loadTexture } from '../shared/loadTexture.ts';
+import { createItemModel } from '../shared/models/ItemModel.ts';
+import { disposeModel } from '../shared/models/ModelBuilder.ts';
 export const DEFAULT_POTION_HEAL = 25;
 interface Pickup {
   item: ItemInstance;
   object: Group;
+  bounds: Box3;
 }
 export interface ItemsManagerOptions {
   scene: Object3D;
@@ -32,12 +34,6 @@ export class ItemsManager implements ItemsModule {
   private defeated = new Set<string>();
   private off: (() => void) | null = null;
   private focus: string | null = null;
-  private readonly texture = loadTexture('items/liquid.png');
-  private readonly materials = new Map<string, MeshStandardMaterial>();
-  private readonly box = new BoxGeometry(.38, .28, .25);
-  private readonly bottle = new CylinderGeometry(.14, .19, .4, 10);
-  private readonly neck = new CylinderGeometry(.06, .07, .15, 8);
-  private readonly orb = new SphereGeometry(.12, 8, 6);
   constructor(privateOptions: ItemsManagerOptions) { this.options = privateOptions; this.root.name = 'items'; }
   private readonly options: ItemsManagerOptions;
   initialize(): void {
@@ -90,44 +86,19 @@ export class ItemsManager implements ItemsModule {
   }
   private create(id: string): ItemInstance { return { id: `pickup-${this.nextId++}`, definitionId: id, quantity: 1, durability: definition(id).durability ?? null, cooldown: 0 }; }
   private view(item: ItemInstance): ItemView { return { ...item, definition: definition(item.definitionId) }; }
-  private material(id: string): MeshStandardMaterial {
-    let mat = this.materials.get(id);
-    if (!mat) {
-      const d = definition(id);
-      mat = new MeshStandardMaterial({ color: d.color, map: d.effect === 'heal' || d.effect === 'mana' ? this.texture : null, roughness: .7, metalness: d.category === 'equipment' ? .35 : 0 });
-      this.materials.set(id, mat);
-    }
-    return mat;
-  }
   private spawn(item: ItemInstance, position: Vector3): void {
-    const object = new Group(), d = definition(item.definitionId), mat = this.material(d.id);
+    const object = new Group(), d = definition(item.definitionId);
+    const model = createItemModel(this.view(item));
+    const bounds = new Box3().setFromObject(model), center = bounds.getCenter(new Vector3());
+    // O modelo conserva suas proporções; só mudam o pivô e a posição no cenário.
+    model.position.set(-center.x, -bounds.min.y, -center.z);
+    object.add(model);
     object.name = d.effect === 'heal' || d.effect === 'mana' ? 'potion' : d.id;
     object.userData.itemId = item.id;
-    if (d.effect === 'heal' || d.effect === 'mana') {
-      const body = new Mesh(this.bottle, mat), top = new Mesh(this.neck, mat);
-      body.position.y = .23;
-      top.position.y = .49;
-      object.add(body, top);
-    }
-    else if (d.slot === 'weapon') {
-      const blade = new Mesh(this.box, mat);
-      blade.scale.set(.18, 3.3, .3);
-      blade.position.y = .6;
-      object.add(blade);
-      if (d.weapon?.kind === 'projectile') {
-        const orb = new Mesh(this.orb, mat);
-        orb.position.y = 1.1;
-        object.add(orb);
-      }
-    }
-    else {
-      const model = new Mesh(this.box, mat);
-      model.position.y = .25;
-      object.add(model);
-    }
+    const localBounds = new Box3().setFromObject(object);
     object.position.copy(position).setY(.06);
     this.root.add(object);
-    this.pickups.push({ item: { ...item }, object });
+    this.pickups.push({ item: { ...item }, object, bounds: localBounds });
   }
   update(dt: number): void {
     for (const p of this.pickups) {
@@ -144,16 +115,16 @@ export class ItemsManager implements ItemsModule {
   private find(ray: InteractionRay): Pickup | null {
     if (!this.map)
       return null;
-    const direction = ray.direction.clone().normalize();
+    const pointer = new Ray(ray.origin, ray.direction.clone().normalize());
+    const hit = new Vector3();
     let found: Pickup | null = null, best = Infinity;
     for (const p of this.pickups) {
-      const center = p.object.position.clone().add(new Vector3(0, .4, 0)), delta = center.clone().sub(ray.origin);
-      const t = delta.dot(direction);
-      if (t < 0 || delta.length() > 2 || delta.clone().addScaledVector(direction, -t).length() > .48 || t >= best)
-        continue;
-      if (this.map.sweepSphere(ray.origin, center, .01))
-        continue;
-      best = t;
+      p.object.updateWorldMatrix(true, false);
+      const bounds = p.bounds.clone().applyMatrix4(p.object.matrixWorld).expandByScalar(.15);
+      if (!pointer.intersectBox(bounds, hit)) continue;
+      const distance = hit.distanceTo(ray.origin);
+      if (distance > 2 || distance >= best || this.map.sweepSphere(ray.origin, hit, .01)) continue;
+      best = distance;
       found = p;
     }
     return found;
@@ -208,11 +179,25 @@ export class ItemsManager implements ItemsModule {
     candidates.sort((a, b) => a.distanceToSquared(p) - b.distanceToSquared(p));
     return candidates[0] ?? null;
   }
-  private remove(p: Pickup): void { this.root.remove(p.object); this.pickups = this.pickups.filter(x => x !== p); }
-  reset(): void { this.root.clear(); this.pickups = []; this.map = null; this.drops = 0; this.defeated.clear(); this.focus = null; this.options.events.emit('item:focus', { name: null }); }
-  dispose(): void { this.reset(); this.off?.(); this.off = null; for (const m of this.materials.values())
-    m.dispose(); this.materials.clear(); this.texture?.dispose(); for (const g of [this.box, this.bottle, this.neck, this.orb])
-    g.dispose(); this.root.removeFromParent(); }
+  private remove(p: Pickup): void {
+    disposeModel(p.object);
+    this.pickups = this.pickups.filter(x => x !== p);
+  }
+  reset(): void {
+    for (const pickup of this.pickups) disposeModel(pickup.object);
+    this.pickups = [];
+    this.map = null;
+    this.drops = 0;
+    this.defeated.clear();
+    this.focus = null;
+    this.options.events.emit('item:focus', { name: null });
+  }
+  dispose(): void {
+    this.reset();
+    this.off?.();
+    this.off = null;
+    this.root.removeFromParent();
+  }
   private notice(message: string): void { this.options.events.emit('game:notice', { message }); }
   private freeCells(map: WorldMap): Vector3[] {
     const cells: Vector3[] = [], size = map.cellSize, spawn = map.getSpawnPoint(), exit = map.getExitPoint();

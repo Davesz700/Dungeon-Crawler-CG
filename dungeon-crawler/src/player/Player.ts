@@ -105,10 +105,10 @@ export class Player implements PlayerModule {
   setPlayerClass(playerClass: PlayerClass): void {
     this.playerClass = playerClass;
     this.stats = CLASS_STATS[playerClass];
-    this.refreshEquipment();
-    this.vitals.refill(this.stats);
     this.viewModel.build(playerClass);
     this.avatar.build(playerClass);
+    this.refreshEquipment();
+    this.vitals.refill(this.stats);
     this.emitHealth();
   }
 

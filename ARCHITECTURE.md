@@ -771,3 +771,25 @@ descarte, reparo/cancelamento, crítico em área, desgaste, persistência, rein�
 mana e colar. Pointer Lock é simulado; balanceamento final e sensação dos
 controles exigem partidas manuais. Alterações permanecem locais nesta branch,
 sem commit/push automático.
+
+### 21.8 Modelos compartilhados de itens
+
+`src/shared/models/` concentra a construção de equipamentos e consumíveis.
+ItemsManager e Player usam os mesmos construtores, sem dependência de uma
+implementação concreta do outro módulo. O pickup centraliza a peça e posiciona
+sua base no chão; a mão mantém pose/animação e sobreposição próprias. O corpo
+usa os mesmos modelos em seus encaixes. As proporções das variantes, UVs,
+texturas, reforço e escurecimento por quebra são comuns às representações.
+
+Cada modelo é dono de suas geometrias, materiais e texturas; recursos podem
+ser compartilhados entre malhas desse modelo, nunca entre exemplares que serão
+descartados separadamente. Coleta, troca, transição e encerramento fazem a
+limpeza correspondente. O volume visual do pickup, com tolerância de 0,15,
+orienta a seleção por mira, preservando alcance de duas unidades e oclusão.
+Os construtores antigos de personagem permanecem como pontos de composição;
+não criam renderer nem loop próprios.
+
+A verificação desta alteração passou em TypeScript/build, 29 arquivos de testes
+de lógica e nas seis verificações de navegador. Os testes de modelos comparam
+malhas, UVs e materiais, verificam quebra/reparo e descarte de recursos; a coleta
+também é verificada mirando o topo do cajado e com obstrução por parede.

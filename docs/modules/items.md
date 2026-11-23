@@ -14,6 +14,10 @@ estão na seção 21 de [ARCHITECTURE.md](../../ARCHITECTURE.md).
   seleção por mira/proximidade/oclusão, troca confirmada e descarte de pilhas.
 - `contracts/equipment.ts`: dados compartilhados, snapshots e interface do
   inventário; sem dependência de implementações de Player ou UI.
+- `shared/models/ItemModel.ts` e `EquipmentModels.ts`: malhas, UVs, materiais,
+  proporções e aparência de quebra usados no chão, na mão e no corpo. A seleção
+  por mira usa o volume da peça, incluindo o topo de cajados, com tolerância de
+  0,15 unidade; o limite de duas unidades e a oclusão por paredes permanecem.
 
 ## Fluxo jogável
 
@@ -52,8 +56,10 @@ de escudo na IA. A espada desgasta uma vez por ataque com acerto, mesmo em área
 ## Ciclo de vida e validação
 
 Inventory não cria renderer, timers ou listeners globais. ItemsManager mantém
-um grupo próprio, compartilha geometrias/materiais, limpa o chão na transição,
-desinscreve loot e descarta recursos no encerramento. RNG de posicionamento,
+um grupo próprio; cada modelo possui seus recursos, compartilhados somente
+entre as malhas daquele modelo. Coleta, troca e transição descartam os recursos
+do item removido sem afetar as versões na mão/no corpo. Encerramento também
+desinscreve loot e remove o grupo. RNG de posicionamento,
 loot e crítico são separados.
 
 Testes de inventário, itens, Player e Combat verificam limites de pilhas,
@@ -61,6 +67,8 @@ restrições de classe, preservação de estado, proteção, quebra, reparo sem 
 recarga, crítico e limpeza. `inventory-browser.html` exercita UI e módulos reais
 com teclado, mouse e relógio controlado; simula apenas Pointer Lock e fixa o
 sorteio de crítico no trecho que verifica o multiplicador.
+`item-models.test.mjs` compara as malhas/UVs/materiais das representações, verifica
+os 31 itens do catálogo e a atualização visual após quebra e reparo.
 
 Valores do catálogo e disponibilidade de loot são iniciais: balanceamento de
 partidas reais e Pointer Lock humano continuam exigindo teste manual. Chefe,

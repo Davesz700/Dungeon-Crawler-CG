@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Group,Vector3 } from 'three';
+import { Box3,Group,Mesh,Vector3 } from 'three';
 import { EventBus } from '../src/core/EventBus.ts';
 import { Inventory } from '../src/items/Inventory.ts';
 import { ItemsManager } from '../src/items/ItemsManager.ts';
@@ -32,4 +32,23 @@ test('loot não duplica por evento e respeita autoria, teto e reinício do andar
  const s=setup();const defeat=(id,killerId='player')=>s.events.emit('enemy:defeated',{entityId:id,killerId,floor:1,kind:'zombie',points:25,position:new Vector3(8,0,8)});
  for(let n=0;n<200;n++){defeat('enemy'+n);defeat('enemy'+n);}
  assert.equal(s.root.children.length,10);const count=s.root.children.length;defeat('foreign','other');assert.equal(s.root.children.length,count);s.manager.dispose();
+});
+test('mira considera o topo visível do cajado e mantém o bloqueio por parede',()=>{
+ const s=setup('mage');s.manager.populate(s.world,2);
+ const staff=s.root.children.find(p=>p.name==='staff-impact');
+ const bounds=new Box3().setFromObject(staff);
+ const ray={origin:new Vector3(staff.position.x,bounds.max.y-.02,staff.position.z+.8),direction:new Vector3(0,0,-1)};
+ assert.equal(s.manager.interact(ray)?.item.definitionId,'staff-impact');
+ s.world.sweepSphere=()=>({distance:.1,position:new Vector3()});
+ assert.equal(s.manager.interact(ray),null);s.manager.dispose();
+});
+test('coletar e limpar o andar libera os recursos próprios dos modelos uma única vez',()=>{
+ const s=setup(),potion=s.root.children.find(p=>p.name==='potion');
+ const counts=new Map();
+ const track=root=>root.traverse(part=>{if(part instanceof Mesh)for(const resource of [part.geometry,...[part.material].flat()])if(!counts.has(resource)){counts.set(resource,0);resource.addEventListener('dispose',()=>counts.set(resource,counts.get(resource)+1));}});
+ track(potion);s.manager.interact(rayTo(potion));
+ assert.ok([...counts.values()].every(n=>n===1),'coleta libera o modelo removido');
+ const before=new Set(counts.keys());track(s.root);s.manager.reset();s.manager.dispose();
+ assert.ok([...counts.values()].every(n=>n===1),'reset/dispose não descartam duas vezes');
+ assert.ok(counts.size>before.size);
 });

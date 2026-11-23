@@ -387,12 +387,13 @@ Em caso de lacunas, implementar a menor infraestrutura reversível e registrar a
 
 - `CameraViews`, no Core, mantém a seleção entre a câmera do Player (perspectiva, FOV 60°) e uma câmera de observação oblíqua elevada (perspectiva, FOV 50°). Apenas o renderer existente desenha a vista ativa. Resize atualiza ambas as matrizes e reenquadra a sala.
 - `KeyC` é lida pelo InputManager e tratada pelo Core; `ui:toggle-camera` oferece a mesma ação pelo painel. A troca só é permitida em `playing` e publica `view:camera-changed` com `CameraMode`.
+- A vista elevada representa a exploração por sala. `RoomFog`, pertencente ao World, desenha fumaça volumétrica com ruído 3D, bordas difusas e movimento por tempo simulado. Uma caixa serve somente de limite do cálculo do shader; suas faces não são desenhadas. O núcleo denso e a margem além da sala encobrem inimigos e itens. Core informa a posição do Player ao World; entrar numa sala remove sua fumaça pelo restante do andar. A sala inicial começa revelada, e gerar outro andar reinicia a exploração. A camada elevada isola o efeito da primeira pessoa. Geometria, shader e textura de densidade são compartilhados entre nuvens do mesmo andar e liberados no reset, inclusive depois de explorar todas as salas. O cenário fixo de testes não precisa implementar exploração.
 - Player observa a mudança de vista e suspende movimento, olhar, escudo e ataques na inspeção, oculta a arma e desabilita PointerInput. A liberação intencional do lock não publica pausa; Escape/perda real do lock em primeira pessoa mantém o comportamento de pausa.
 - Inspeção não é GameState e não pausa inimigos. Pausa/retomada preserva a vista; início/reinício e retorno ao menu restauram primeira pessoa.
 - `contracts/presentation.ts` acrescenta os tipos CameraMode, LightId, LightingState e LightingControls, sem modificar assinaturas dos módulos existentes. `GameModules.lighting` é opcional; `DungeonWorld` o implementa e continua proprietário das luzes e de sua limpeza.
 - UI publica `ui:set-light`/`ui:reset-lights`; Core valida estado/vista e chama LightingControls. UI observa `world:lighting-changed`, sem importar World concreto.
 - Geração de andar mantém os estados das luzes; GameSession restaura todos no começo de uma partida. O painel de iluminação é temporário para esta entrega e fica na vista elevada.
-- A composição escala os inimigos pelo andar e inclui poções de cura. Tochas interativas e exploração de salas seguem pendentes.
+- A composição escala os inimigos pelo andar e inclui poções de cura. Tochas interativas seguem pendentes; exploração de salas está implementada na visão elevada.
 
 ## 18. Itens, IA, combate e conclusão — estado e pendências
 
@@ -422,7 +423,7 @@ O mapa procedural já está disponível para integrar e depurar os demais módul
 - Player nasce em uma sala inicial segura; a saída fica em outra sala alcançável. A área de segurança e as distâncias mínimas são configuráveis em `WorldConfig` e ainda precisam de valores acordados.
 - Inimigos e itens são posicionados somente após o mapa estar pronto. As posições devem ser válidas para seu volume; quantidades começam pequenas e configuráveis por andar. A composição atual escala inimigos com o andar e limita as poções a 6.
 - World fornece as consultas de navegação e colisão pelos contratos. Adaptadores devem consultar o mapa atual após cada transição, sem manter referências ao mapa descartado.
-- Identificadores de salas só devem entrar no contrato se houver consumidor concreto. O mapa de exploração pode ser desenvolvido depois.
+- A exploração visual usa internamente as salas do layout procedural. O contrato opcional `WorldModule.updateExploration(position, deltaTime)` permite ao Core informar posição/tempo sem expor o genoma nem acoplar World a Player.
 
 Antes da tarefa de geração: fechar dimensões, quantidade e tamanho das salas, largura dos corredores, limites de tentativas e comportamento quando uma configuração não permitir gerar um mapa válido.
 

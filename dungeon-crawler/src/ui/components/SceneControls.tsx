@@ -33,6 +33,9 @@ export function SceneControls({ state, actions }: { state: UIState; actions: UIA
         {overview ? "Voltar ao jogador · C" : "Vista elevada · C"}
       </Button>
       {overview && <>
+        <Typography variant="caption" sx={{ display: "block", mt: 1, color: "text.secondary" }}>
+          Áreas escurecidas ainda não foram exploradas.
+        </Typography>
         <Typography variant="subtitle2" sx={{ mt: 1.5 }}>Iluminação da cena</Typography>
         <Stack>
           {lights.map(({ id, label, detail }) => (

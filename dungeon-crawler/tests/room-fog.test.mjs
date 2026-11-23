@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { RoomFog } from '../src/world/RoomFog.ts';
+import { OVERVIEW_LAYER } from '../src/contracts/presentation.ts';
+
+test('exploração revela somente a sala visitada e mantém névoa fora da primeira pessoa', () => {
+  const fog = new RoomFog([{ id: 1, x: 1, y: 1, w: 4, h: 4 }, { id: 2, x: 8, y: 8, w: 3, h: 3 }], 2, 3);
+  const [first, second] = fog.root.children;
+  const camera = new PerspectiveCamera();
+  assert.equal(first.layers.test(camera.layers), false);
+  camera.layers.enable(OVERVIEW_LAYER);
+  assert.equal(first.layers.test(camera.layers), true);
+  const clock = first.material.uniforms.time;
+  fog.update(new Vector3(0, 0, 0), 2);
+  assert.equal(clock.value, 2);
+  assert.equal(fog.root.children.length, 2, 'corredor não revela salas vizinhas');
+  fog.update(new Vector3(3, 0, 3), 0);
+  assert.equal(clock.value, 2, 'tempo parado não anima a fumaça');
+  assert.deepEqual(fog.root.children, [second]);
+  fog.update(new Vector3(0, 0, 0), 1);
+  assert.deepEqual(fog.root.children, [second], 'sala explorada não volta a ficar encoberta');
+  const resources = [second.geometry, second.material, second.material.uniforms.noiseVolume.value];
+  const counts = resources.map(() => 0);
+  resources.forEach((r, i) => r.addEventListener('dispose', () => counts[i]++));
+  fog.update(new Vector3(17, 0, 17), 0);
+  assert.equal(fog.root.children.length, 0);
+  fog.dispose();
+  assert.deepEqual(counts, [1, 1, 1], 'libera recursos mesmo após revelar todas as salas');
+});

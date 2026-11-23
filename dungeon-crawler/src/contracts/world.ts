@@ -37,6 +37,8 @@ export interface WorldModule extends Initializable, Resettable, Disposable {
   getMap(): WorldMap;
   /** Grupo estável durante a vida do módulo, inclusive entre andares. */
   getRoot(): Group;
+  /** Marca como explorada a sala que contém a posição do jogador, se houver. */
+  updateExploration?(position: Vector3, deltaTime?: number): void;
   /** Libera recursos do andar; permite generate() novamente. */
   reset(): void;
 }

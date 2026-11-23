@@ -181,7 +181,7 @@ reinício. Não há áudio implementado.
 - **Items / Player / UI:** validar os valores iniciais e a economia do catálogo
   em partidas completas. Inventário, coleta, equipamento, crítico, reparo,
   proteção e habilidades já estão implementados.
-- **Acabamento:** áudio, tochas interativas e registro de salas exploradas.
+- **Acabamento:** áudio e tochas interativas.
 
 ## Preparação da integração de Combat
 
@@ -201,6 +201,7 @@ Entities recebe o mesmo Combat e o Player (como leitura `Damageable`) para a IA.
 
 - **C** alterna entre primeira pessoa (FOV 60°) e vista oblíqua elevada (FOV 50°), ambas em perspectiva.
 - A vista elevada é apenas para observação. Inimigos continuam ativos e podem atacar/matar o Player; seus controles de movimento, olhar e ataque ficam desativados.
+- Salas ainda não exploradas ficam encobertas por fumaça volumétrica animada na vista elevada. Entrar numa sala a revela até o fim do andar; cada novo andar reinicia a exploração.
 - O painel da vista elevada liga/desliga as luzes hemisférica, direcional e pontual individualmente; **Restaurar iluminação** liga todas.
 - Pausa/retomada preserva a vista; nova partida/reinício restaura primeira pessoa e luzes ligadas.
 - No cenário fixo de testes (`FixedWorld`), dois caixotes iguais em `(9, 0.45, 9)` e `(9, 0.45, 3)` permitem comparar tamanho aparente com distância.
@@ -213,7 +214,7 @@ cd dungeon-crawler
 npm run test:browser -- --screenshots
 ```
 
-Na entrega 03, combate e IA ainda não estavam integrados; passaram a funcionar na entrega 04. Tochas interativas e mapa de exploração continuam pendentes.
+Na entrega 03, combate e IA ainda não estavam integrados; passaram a funcionar na entrega 04. Tochas interativas continuam pendentes; a vista elevada já registra as salas exploradas no andar atual.
 
 ## Entrega 04 — IA dos inimigos e texturas (Combat & Entities)
 

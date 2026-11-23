@@ -32,14 +32,22 @@ test("World mantém root estável, descarta o andar e permite regenerar", () => 
   assert.ok(stats.history.length >= 2);
   assert.ok(stats.evaluations > 0);
   assert.ok(meshCount(root) >= 3);
+  const firstMeshCount = meshCount(root);
 
-  let geometries = 0;
-  let materials = 0;
+  const disposed = new Map();
+  const track = (resource) => {
+    if (disposed.has(resource)) return;
+    disposed.set(resource, 0);
+    resource.addEventListener('dispose', () => disposed.set(resource, disposed.get(resource) + 1));
+  };
   root.traverse((object) => {
     if (object instanceof Mesh) {
-      object.geometry.addEventListener("dispose", () => geometries++);
+      track(object.geometry);
       const objectMaterials = Array.isArray(object.material) ? object.material : [object.material];
-      for (const material of objectMaterials) material.addEventListener("dispose", () => materials++);
+      for (const material of objectMaterials) {
+        track(material);
+        if (material.uniforms?.noiseVolume) track(material.uniforms.noiseVolume.value);
+      }
     }
   });
 
@@ -47,12 +55,12 @@ test("World mantém root estável, descarta o andar e permite regenerar", () => 
   assert.throws(() => world.getMap(), /generate/);
   assert.throws(() => world.getGenerationStats(), /gerou/);
   assert.equal(meshCount(root), 0);
-  assert.equal(geometries, 3);
-  assert.equal(materials, 3);
+  assert.ok(disposed.size >= 6);
+  for (const count of disposed.values()) assert.equal(count, 1, 'cada recurso é liberado uma vez');
 
   world.generate(123);
   assert.equal(world.getRoot(), root);
-  assert.equal(meshCount(root), 3);
+  assert.equal(meshCount(root), firstMeshCount);
   const secondMap = world.getMap();
   assert.deepEqual(secondMap.getSpawnPoint(), firstMap.getSpawnPoint());
   assert.deepEqual(secondMap.getExitPoint(), firstMap.getExitPoint());

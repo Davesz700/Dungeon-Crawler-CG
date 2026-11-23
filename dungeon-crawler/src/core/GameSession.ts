@@ -90,6 +90,7 @@ export class GameSession {
     const { player, enemies, combat, items } = this.modules;
     if (isPlaying()) this.modules.inventory?.update(deltaTime);
     if (isPlaying()) player?.update(deltaTime);
+    if (isPlaying() && player) this.modules.world?.updateExploration?.(player.getPosition(), deltaTime);
     if (isPlaying()) enemies?.update(deltaTime);
     if (isPlaying()) combat?.update(deltaTime);
     if (isPlaying()) items?.update(deltaTime);
@@ -148,6 +149,7 @@ export class GameSession {
       world.generate(seed);
       const map = world.getMap();
       player?.setPosition(map.getSpawnPoint());
+      if (player) world.updateExploration?.(player.getPosition());
       enemies?.spawn(map, floor);
       if (player) combat?.registerTarget(player);
       for (const target of enemies?.getTargets() ?? []) combat?.registerTarget(target);

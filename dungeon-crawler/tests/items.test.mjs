@@ -1,151 +1,54 @@
-import assert from "node:assert/strict";
-import test from "node:test";
-import { Group, Vector3 } from "three";
-import { EventBus } from "../src/core/EventBus.ts";
-import { ItemsManager } from "../src/items/ItemsManager.ts";
-
-function openMap(size = 10, cellSize = 2) {
-  return {
-    width: size,
-    height: size,
-    cellSize,
-    exitRadius: cellSize * 0.4,
-    isWalkable: (x, z) => x >= 0 && x < size && z >= 0 && z < size,
-    canOccupy: () => true,
-    sweepSphere: () => null,
-    getSpawnPoint: () => new Vector3(cellSize / 2, 0, cellSize / 2),
-    getExitPoint: () => new Vector3((size - 0.5) * cellSize, 0, (size - 0.5) * cellSize),
-  };
-}
-
-function setup(map = openMap(), options = {}) {
-  const scene = new Group();
-  const events = new EventBus();
-  const collectorPosition = new Vector3(-100, 0, -100);
-  const collected = [];
-  const manager = new ItemsManager({
-    scene,
-    events,
-    collector: {
-      collect: (item) => {
-        collected.push(item);
-        return true;
-      },
-    },
-    getCollectorPosition: () => collectorPosition,
-    ...options,
-  });
-  events.on("item:collected", (payload) => collected.push(payload));
-  manager.initialize();
-  return { scene, events, manager, collectorPosition, collected, map };
-}
-
-function itemsRoot(scene) {
-  return scene.getObjectByName("items");
-}
-
-test("poções nascem em células caminháveis, longe do spawn e da saída", () => {
-  const { scene, manager, map } = setup();
-  manager.populate(map, 1);
-  const root = itemsRoot(scene);
-  assert.equal(root.children.length, 1);
-  for (const potion of root.children) {
-    const x = Math.floor(potion.position.x / map.cellSize);
-    const z = Math.floor(potion.position.z / map.cellSize);
-    assert.ok(map.isWalkable(x, z));
-    assert.ok(Math.max(Math.abs(x - 0), Math.abs(z - 0)) > 2);
-    assert.ok(Math.max(Math.abs(x - 9), Math.abs(z - 9)) > 1);
-  }
-  manager.dispose();
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { Box3,Group,Mesh,Vector3 } from 'three';
+import { EventBus } from '../src/core/EventBus.ts';
+import { Inventory } from '../src/items/Inventory.ts';
+import { ItemsManager } from '../src/items/ItemsManager.ts';
+function map(){return {width:12,height:12,cellSize:2,exitRadius:.8,isWalkable:(x,z)=>x>=0&&z>=0&&x<12&&z<12,canOccupy:()=>true,sweepSphere:()=>null,getSpawnPoint:()=>new Vector3(1,0,1),getExitPoint:()=>new Vector3(23,0,23)};}
+function setup(kind='warrior',seed=42){const scene=new Group(),events=new EventBus(),inventory=new Inventory(events);inventory.start(kind,42);const position=new Vector3(1,0,1);const world=map();const manager=new ItemsManager({scene,events,inventory,playerId:'player',getCollectorPosition:()=>position,getRay:()=>({origin:position.clone().setY(1.6),direction:new Vector3(0,0,-1)}),seedForFloor:()=>seed});manager.initialize();manager.populate(world,1);return {scene,events,inventory,position,world,manager,root:scene.getObjectByName('items')};}
+const rayTo=p=>({origin:p.position.clone().add(new Vector3(0,1.5,.5)),direction:new Vector3(0,-1.1,-.5).normalize()});
+test('garantias por classe, posições livres e seed reproduzível',()=>{
+ for(const kind of ['warrior','mage']){const a=setup(kind),b=setup(kind);assert.equal(a.root.children.length,kind==='mage'?6:4);assert.deepEqual(a.root.children.map(p=>p.position.toArray()),b.root.children.map(p=>p.position.toArray()));for(const p of a.root.children){assert.ok(a.world.canOccupy(p.position,.25));assert.ok(p.position.distanceTo(a.world.getSpawnPoint())>4);}a.manager.dispose();b.manager.dispose();}
 });
-
-test("posições são determinísticas para o mesmo andar", () => {
-  const first = setup();
-  first.manager.populate(first.map, 3);
-  const firstPositions = itemsRoot(first.scene).children.map((item) => item.position.clone());
-
-  const second = setup();
-  second.manager.populate(second.map, 3);
-  const secondPositions = itemsRoot(second.scene).children.map((item) => item.position.clone());
-
-  assert.equal(firstPositions.length, secondPositions.length);
-  for (let i = 0; i < firstPositions.length; i++) {
-    assert.ok(firstPositions[i].distanceTo(secondPositions[i]) < 1e-9);
-  }
-  first.manager.dispose();
-  second.manager.dispose();
+test('proximidade sozinha não coleta; E aceita coleta parcial com HP cheio',()=>{
+ const {root,position,inventory,manager}=setup();const p=root.children.find(p=>p.name==='potion');position.copy(p.position);manager.update(.1);assert.equal(root.children.length,4);
+ assert.ok(manager.interact(rayTo(p)));assert.equal(inventory.snapshot().consumables[0].quantity,3);assert.equal(root.children.length,3);manager.dispose();
 });
-
-test("seed injetada muda os itens no mesmo mapa e pode ser reproduzida", () => {
-  let seed = 42;
-  const { manager, map, scene } = setup(openMap(), { seedForFloor: () => seed });
-  const snapshot = () => {
-    manager.populate(map, 2);
-    return itemsRoot(scene).children.map((item) => item.position.toArray());
-  };
-  const first = snapshot();
-  assert.deepEqual(snapshot(), first);
-  seed = 99;
-  assert.notDeepEqual(snapshot(), first);
-  seed = 42;
-  assert.deepEqual(snapshot(), first);
-  manager.dispose();
+test('mira bloqueada e item distante não podem ser coletados',()=>{
+ const s=setup();const p=s.root.children[0];assert.equal(s.manager.interact({origin:new Vector3(0,5,0),direction:new Vector3(0,-1,0)}),null);
+ s.world.sweepSphere=()=>({distance:.1,position:new Vector3()});assert.equal(s.manager.interact(rayTo(p)),null);assert.equal(s.root.children.length,4);s.manager.dispose();
 });
-
-test("a quantidade de poções cresce com o andar e respeita o limite", () => {
-  const { manager, map, scene } = setup();
-  manager.populate(map, 1);
-  assert.equal(itemsRoot(scene).children.length, 1);
-  manager.populate(map, 2);
-  assert.equal(itemsRoot(scene).children.length, 2);
-  manager.populate(map, 20);
-  assert.equal(itemsRoot(scene).children.length, 6);
-  manager.dispose();
+test('troca exige confirmação e devolve equipamento anterior com estado preservado',()=>{
+ const s=setup();const p=s.root.children.find(p=>p.name.startsWith('sword-'));const before=s.inventory.snapshot().equipment.weapon;s.inventory.wearWeapon(before.id);
+ const interaction=s.manager.interact(rayTo(p));assert.equal(interaction.equipment,true);assert.equal(s.inventory.snapshot().equipment.weapon.definitionId,'sword-basic');
+ assert.equal(s.manager.confirmSwap(interaction.item.id),true);assert.equal(s.inventory.snapshot().equipment.weapon.definitionId,'sword-short');
+ assert.equal(s.root.children.length,4);const old=s.root.children.find(p=>p.name==='sword-basic');const result=s.manager.interact(rayTo(old));assert.equal(result.item.durability,39);s.manager.dispose();
 });
-
-test("coletar remove a poção, emite evento e permite coletar a seguinte", () => {
-  const { manager, map, scene, collectorPosition, collected } = setup();
-  manager.populate(map, 2);
-  const root = itemsRoot(scene);
-  assert.equal(root.children.length, 2);
-
-  collectorPosition.copy(root.children[0].position);
-  manager.update(0.016);
-  assert.equal(root.children.length, 1);
-  assert.equal(collected.filter((entry) => entry.itemId).length, 1);
-  assert.ok(collected.some((entry) => entry.type === "potion" && entry.name === "Poção de cura"));
-
-  collectorPosition.copy(root.children[0].position);
-  manager.update(0.016);
-  assert.equal(root.children.length, 0);
-  manager.dispose();
+test('descartar pilha preserva quantidade e limpeza não elimina inventário',()=>{
+ const s=setup();assert.equal(s.manager.dropStack(0),true);assert.equal(s.inventory.snapshot().consumables[0],null);const p=s.root.children.at(-1);const result=s.manager.interact(rayTo(p));assert.equal(result.item.quantity,2);
+ s.manager.populate(s.world,2);assert.equal(s.inventory.snapshot().consumables[0].quantity,2);s.manager.reset();assert.equal(s.root.children.length,0);s.manager.dispose();assert.equal(s.root.parent,null);
 });
-
-test("coletor que recusa mantém a poção no chão", () => {
-  const scene = new Group();
-  const collectorPosition = new Vector3(-100, 0, -100);
-  const manager = new ItemsManager({
-    scene,
-    events: new EventBus(),
-    collector: { collect: () => false },
-    getCollectorPosition: () => collectorPosition,
-  });
-  manager.initialize();
-  const map = openMap();
-  manager.populate(map, 1);
-  const potion = itemsRoot(scene).children[0];
-  collectorPosition.copy(potion.position);
-  manager.update(0.016);
-  assert.equal(itemsRoot(scene).children.length, 1);
-  manager.dispose();
+test('loot não duplica por evento e respeita autoria, teto e reinício do andar',()=>{
+ const s=setup();const defeat=(id,killerId='player')=>s.events.emit('enemy:defeated',{entityId:id,killerId,floor:1,kind:'zombie',points:25,position:new Vector3(8,0,8)});
+ for(let n=0;n<200;n++){defeat('enemy'+n);defeat('enemy'+n);}
+ assert.equal(s.root.children.length,10);const count=s.root.children.length;defeat('foreign','other');assert.equal(s.root.children.length,count);s.manager.dispose();
 });
-
-test("reset limpa o chão e dispose remove o grupo", () => {
-  const { manager, map, scene } = setup();
-  manager.populate(map, 2);
-  assert.equal(itemsRoot(scene).children.length, 2);
-  manager.reset();
-  assert.equal(itemsRoot(scene).children.length, 0);
-  manager.dispose();
-  assert.equal(itemsRoot(scene), undefined);
+test('mira considera o topo visível do cajado e mantém o bloqueio por parede',()=>{
+ const s=setup('mage');s.manager.populate(s.world,2);
+ const staff=s.root.children.find(p=>p.name==='staff-impact');
+ const bounds=new Box3().setFromObject(staff);
+ const ray={origin:new Vector3(staff.position.x,bounds.max.y-.02,staff.position.z+.8),direction:new Vector3(0,0,-1)};
+ assert.equal(s.manager.interact(ray)?.item.definitionId,'staff-impact');
+ s.world.sweepSphere=()=>({distance:.1,position:new Vector3()});
+ assert.equal(s.manager.interact(ray),null);s.manager.dispose();
+});
+test('coletar e limpar o andar libera os recursos próprios dos modelos uma única vez',()=>{
+ const s=setup(),potion=s.root.children.find(p=>p.name==='potion');
+ const counts=new Map();
+ const track=root=>root.traverse(part=>{if(part instanceof Mesh)for(const resource of [part.geometry,...[part.material].flat()])if(!counts.has(resource)){counts.set(resource,0);resource.addEventListener('dispose',()=>counts.set(resource,counts.get(resource)+1));}});
+ track(potion);s.manager.interact(rayTo(potion));
+ assert.ok([...counts.values()].every(n=>n===1),'coleta libera o modelo removido');
+ const before=new Set(counts.keys());track(s.root);s.manager.reset();s.manager.dispose();
+ assert.ok([...counts.values()].every(n=>n===1),'reset/dispose não descartam duas vezes');
+ assert.ok(counts.size>before.size);
 });

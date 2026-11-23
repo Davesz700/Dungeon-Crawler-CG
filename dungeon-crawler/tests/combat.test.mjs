@@ -250,3 +250,16 @@ test("magia vertical e inclinada detecta entrada pelo topo/base do cilindro", ()
   assert.ok(Math.abs(3 + direction.y * distance - 1.2) < 1e-6);
   assert.equal(segmentCylinderDistance(new Vector3(0, 3, 0), new Vector3(0, -1, 0), 1, 0.2, enemy), null);
 });
+
+test('projétil preserva dano e crítico do disparo após mudar a requisição',()=>{
+ const {combat,log}=setup();
+ const player=target('player','player',0,0),enemy=target('enemy','enemy',0,3,{hp:100});
+ combat.registerTarget(player);combat.registerTarget(enemy);
+ const shot=projectile('player',new Vector3(0,1,0),new Vector3(0,0,1),{damage:60,critical:true});
+ assert.equal(combat.attack(shot).accepted,true);
+ shot.damage=1;shot.critical=false;
+ combat.update(.4);
+ assert.equal(enemy.hp,40);
+ assert.equal(log.find(([kind])=>kind==='hit')[1].hit.critical,true);
+ combat.dispose();
+});

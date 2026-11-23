@@ -97,7 +97,7 @@
         assert(viewport.querySelectorAll("canvas").length === 1, "canvas único");
         await waitFor(() => ui.textContent.includes("80 / 80") && ui.textContent.includes("Cajado"), "HUD do Player");
         assert(ui.textContent.includes("Seed"), "HUD mostra a seed do andar");
-        assert(services.scene.getObjectByName("items")?.children.length === 1, "poção do andar 1 na cena");
+        assert(services.scene.getObjectByName("items")?.children.length === 6, "suprimentos e arma garantidos do Mago na cena");
         const [zombie] = modules.enemies.getTargets();
         assert(modules.combat === combat && targets.get(modules.player.id) === modules.player && targets.get(zombie.id) === zombie, "Combat recebe Player e zumbi reais");
         assert(combatUpdates > 0, "Combat atualizado pelo loop");
@@ -115,6 +115,8 @@
         assert(services.scene.getObjectByName("entities").children[0] === zombie.object3D, "zumbi na cena");
         assert(modules.world.getMap().canOccupy(zombie.getPosition(), zombie.collider.radius), "zumbi em posição livre");
         const base = modules.player.getPosition();
+        const avatar = services.scene.getObjectByName("player-avatar");
+        assert(avatar?.getObjectByName("mage-model") && !avatar.visible, "corpo do Mago criado e oculto em primeira pessoa");
         assert(Math.abs(services.camera.position.y - base.y - PLAYER_BODY.eyeHeight) < 1e-6, "câmera nos olhos do Player");
         assert(services.camera.position.x === base.x && services.camera.position.z === base.z, "câmera em primeira pessoa");
         const canvas = services.renderer.domElement;
@@ -132,6 +134,7 @@
         assert(game.state === "playing" && document.pointerLockElement === null, "liberação intencional do mouse sem pausa");
         assert(renderedCamera !== services.camera && renderedCamera.isPerspectiveCamera, "renderer usa segunda câmera perspectiva");
         assert(!services.scene.getObjectByName("player-view-model").visible, "arma oculta na vista elevada");
+        assert(avatar.visible && avatar.position.equals(modules.player.getPosition()), "corpo acompanha o jogador na vista elevada");
         const overviewCamera = renderedCamera;
         const oldAnimation = zombie.object3D.children[0].position.y;
         const attacksBeforeOverview = attackRequests;
@@ -185,6 +188,7 @@
         await click("toggle-camera");
 
         modules.player.takeDamage(13);
+        const preservedHealth = modules.player.hp;
         const geometries = new Set();
         const disposedGeometries = new Set();
         modules.world.getRoot().traverse((object) => {
@@ -194,7 +198,7 @@
         });
         services.requestNextFloor();
         await frame(); await frame();
-        assert(modules.progression.getCurrentFloor() === 2 && modules.player.hp === 67, "andar preserva HP");
+        assert(modules.progression.getCurrentFloor() === 2 && modules.player.hp === preservedHealth, "andar preserva HP");
         assert(geometries.size > 0 && disposedGeometries.size === geometries.size, "libera cenário anterior");
         assert(modules.player.getPosition().equals(modules.world.getMap().getSpawnPoint()), "spawn no novo mapa");
         assert(modules.enemies.getTargets().length === enemyTotal(2) && modules.enemies.getTargets()[0] !== zombie, "novo andar recria inimigos escalados");
@@ -216,6 +220,7 @@
         await click("play");
         await click("confirm");
         assert(modules.player.maxHp === 120, "nova partida Guerreiro");
+        assert(avatar.getObjectByName("warrior-model") && !avatar.getObjectByName("mage-model") && !avatar.visible, "nova classe troca o corpo e mantém primeira pessoa");
         window.dispatchEvent(new Event("blur"));
         assert(game.state === "paused", "pausa ao perder foco");
         await click("resume");

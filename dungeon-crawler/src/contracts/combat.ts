@@ -3,6 +3,7 @@ import type { Damageable } from "./entity";
 import type { Disposable, Resettable, Updatable } from "./game";
 
 export interface AttackBase {
+  critical?: boolean;
   attackerId: string;
   origin: Vector3;
   direction: Vector3;
@@ -25,15 +26,17 @@ export interface ProjectileAttack extends AttackBase {
 export type AttackRequest = MeleeAttack | ProjectileAttack;
 
 export interface HitResult {
+  blocked?: boolean;
+  critical?: boolean;
   targetId: string;
   damageDealt: number;
   killed: boolean;
 }
 
 export type AttackResult =
-  | { accepted: false; reason: "invalid-request" | "attacker-unavailable" }
-  | { accepted: true; kind: "melee"; hits: HitResult[] }
-  | { accepted: true; kind: "projectile"; projectileId: string };
+  | { accepted: false; reason: "invalid-request" | "attacker-unavailable"; }
+  | { accepted: true; kind: "melee"; hits: HitResult[]; }
+  | { accepted: true; kind: "projectile"; projectileId: string; };
 
 export interface CombatSystem extends Updatable, Resettable, Disposable {
   /**

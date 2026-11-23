@@ -22,6 +22,16 @@ export class PlayerVitals {
     this.currentResource = stats.maxResource;
   }
 
+  setLimits(hp: number, resource: number): void {
+    this.hpLimit = hp; this.resourceLimit = resource;
+    this.currentHp = Math.min(this.currentHp, hp); this.currentResource = Math.min(this.currentResource, resource);
+  }
+  restoreResource(amount: number): number {
+    if (!this.isAlive || !Number.isFinite(amount) || amount <= 0) return 0;
+    const applied = Math.min(amount, this.resourceLimit - this.currentResource);
+    this.currentResource += applied; return applied;
+  }
+
   /** reduction é a fração absorvida (escudo). Morto ou dano inválido não altera nada. */
   takeDamage(amount: number, reduction = 0): DamageResult {
     const requested = Number.isFinite(amount) ? Math.max(0, amount) : 0;

@@ -14,6 +14,14 @@ Abra o endereço exibido pelo Vite. O painel oficial é a UI React/MUI, com menu
 
 A aplicação instancia o Player real. Durante a partida, a câmera é em primeira pessoa: clique na cena para capturar o mouse, use WASD/setas para mover, Shift para correr, botão esquerdo para atacar e botão direito para usar o escudo do Guerreiro. A HUD recebe vida, recurso e equipamento do Player. Os ataques são resolvidos pelo `CombatManager` (`src/combat/`): a espada do Guerreiro causa dano em todos os inimigos no arco e o projétil do Mago (esfera brilhante com halo) acerta o primeiro alvo ou parede e mostra um breve impacto. Detalhes em [docs/PLAYER.md](docs/PLAYER.md).
 
+Na vista elevada, `PlayerAvatar` mostra o corpo da classe selecionada: Guerreiro
+com elmo, peitoral, calça, botas, espada e escudo; Mago com túnica, chapéu,
+botas, cajado e colar. Os modelos em `src/player/models/` usam geometria simples
+e texturas existentes, com peças separadas e marcador de direção acima do corpo.
+As peças acompanham equipamento, alcance das armas e estado de quebra.
+Inventário, atributos, durabilidade, reparo, críticos e loot estão integrados.
+As regras estão na seção 21 de `ARCHITECTURE.md`.
+
 O cenário é uma dungeon procedural gerada por algoritmo genético, com salas, corredores, spawn, saída e colisões exatas, implementada em `src/world/DungeonWorld.ts`. A geração é reproduzível por seed: o Core cria a seed da partida, deriva a seed de cada andar e a publica em `game:floor-changed`; a HUD mostra a seed atual. O andar contém inimigos escalados pelo número do andar (12 no andar 1, 20 no andar 3, até 24; distribuídos em salas fora da sala inicial, longe do Player e da saída; até 6 reforços por andar surgem fora da visão do Player; ficam mais rápidos e fortes a cada andar) e poções de cura posicionadas em células válidas. Ao alcançar o marcador de saída, o Core solicita automaticamente a troca de andar. A sala fixa de `src/world/FixedWorld.ts` permanece apenas como cenário previsível de testes. Pressione **C** para observar a dungeon em uma segunda câmera perspectiva oblíqua elevada. Nesse modo, movimento, olhar e ataques ficam bloqueados, a arma é ocultada e o mouse fica livre para usar o painel de luzes. Pressione **C** ou o botão do painel para voltar; se necessário, clique na cena para recapturar o mouse.
 
 ## Etapas entregues
@@ -97,7 +105,7 @@ npm run test:browser
 
 Os testes usam `node:test` e a leitura nativa de TypeScript pelo Node; foram executados com Node **26.13.1** (npm 11.20.0). A infraestrutura de testes não adiciona dependências próprias; a aplicação usa as dependências declaradas em `package.json`. O teste de navegador procura o Chrome em `CHROME_PATH`, nos caminhos padrão do Windows e do macOS e, por fim, em `google-chrome` no PATH: inicia Vite em `127.0.0.1:5174`, usa Chrome headless/DevTools e encerra ambos no final. A porta precisa estar disponível. Alternativamente, com `npm run dev`, abra `/tests/browser.html` (apresentação) e `/tests/combat-browser.html` (combate real), conferindo `PASS` em ambas. Para texturas, abra também `/tests/textures-browser.html` e `/tests/textures-browser.html?uv-checker`.
 
-Os testes automatizados cobrem EventBus, loop, estados, entrada, sessão, entidades, combate, navegação, texturas e o World procedural e fixo. O comando de navegador executa cinco verificações: `browser.html` verifica apresentação/injeção; `combat-browser.html` usa Player, CombatManager, IA, World e UI reais para testar espada, magia, ataques inimigos, derrota, HUD, pausa, transição, reinício e descarte. `progression-browser.html?fast-reinforcements` verifica seeds de conteúdo, coleta/cura, reforço registrado no Combat, pontuação, saída até o quinto andar, resumo/retomada, vitória e descarte do marcador/céu. Essas duas páginas de gameplay usam um relógio controlado no GameLoop para independer do FPS. `textures-browser.html` verifica texturas de personagens/cenário por HTTP, com e sem `?uv-checker`.
+Os testes automatizados cobrem EventBus, loop, estados, entrada, sessão, entidades, combate, navegação, texturas e o World procedural e fixo. O comando de navegador executa seis verificações: `browser.html` verifica apresentação/injeção; `combat-browser.html` usa Player, CombatManager, IA, World e UI reais para testar espada, magia, ataques inimigos, derrota, HUD, pausa, transição, reinício e descarte. `inventory-browser.html` verifica inventário, coleta por mira, troca, pilhas, reparo, crítico, desgaste, persistência, mana e colar. `progression-browser.html?fast-reinforcements` verifica seeds de conteúdo, coleta/cura, reforço registrado no Combat, pontuação, saída até o quinto andar, resumo/retomada, vitória e descarte do marcador/céu. Essas duas páginas de gameplay usam um relógio controlado no GameLoop para independer do FPS. `textures-browser.html` verifica texturas de personagens/cenário por HTTP, com e sem `?uv-checker`.
 
 Para executar somente a progressão: `npm run test:browser -- --page=progression-browser.html`. Com o Vite aberto, a página equivalente é `/tests/progression-browser.html?fast-reinforcements`.
 
@@ -123,18 +131,57 @@ Registro histórico da adoção da UI: o bundle de produção foi de ~547 kB (an
 
 Botões/cards importantes mantêm atributos `data-action`/`data-select-class` (ex.: `data-action="play"`), seguindo uma convenção compartilhada de seletores — ajuda tanto em testes automatizados quanto em debug manual pelo DevTools.
 
-Vida, recurso e equipamento vêm do Player integrado. Poções são coletadas por proximidade e curam 25 HP, limitado ao máximo; com HP cheio, permanecem no chão. A UI observa `item:collected`, `enemy:blocked`, `enemy:reinforcement` e `enemies:floor-cleared` e mostra avisos por 3 segundos de simulação. Avisos são suspensos na pausa e limpos na troca de andar, reinício, telas finais e descarte. Não há áudio implementado.
+Vida, recurso e equipamento vêm do Player integrado. O inventário tem somente
+os equipamentos em uso e dois espaços livres de consumíveis, com até cinco por
+pilha. Guerreiro começa com duas curas e um kit; Mago, com duas curas e duas
+poções de mana. Não há mochila para peças extras.
 
-"Inimigos derrotados" é contado por `enemy:defeated`, sem incluir a morte do jogador. O Core soma os pontos desse evento somente quando o autor é o Player; a UI observa `game:score-changed` e exibe a pontuação na HUD e nas telas finais. Pontos e eliminações zeram em nova partida/reinício.
+O painel usa ícones SVG de cada peça, organizados pela posição no corpo, e
+mostra os atributos em tooltips ao passar o mouse ou focar com Tab (no toque,
+manter pressionado). Barras indicam durabilidade; consumíveis exibem a quantidade.
+Os mesmos ícones aparecem nos atalhos da HUD, na comparação e no reparo.
+
+| Comando | Ação |
+|---|---|
+| I | Inventário pausado; fechar preserva pausa anterior |
+| E | Coletar/comparar item na mira, até 2 unidades, sem atravessar parede |
+| 1 / 2 | Usar o respectivo consumível; kit abre seleção de reparo |
+| F | Ativar habilidade do colar equipado no Mago |
+
+Comparação de equipamento exige confirmação e deixa a peça anterior no chão com
+sua durabilidade/recarga. Pilhas podem ser deixadas inteiras no chão pelo painel.
+Consumíveis são guardados ao coletar. Cura restaura até 25 HP; mana até 40; kit
+repara um equipamento a 100%. Sem efeito ou alvo válido, não há consumo.
+
+Armaduras/acessórios combinam proteção multiplicativamente, até 75%; escudo age
+sobre o restante. Precisão é a chance de crítico, limitada a 50%, com dano 2× e
+um sorteio por ataque. A arma quebrada conserva metade do dano, velocidade e
+Precisão, com o custo original. Recargas e efeitos são atualizados pelo loop e
+congelam na pausa. Troca de andar preserva inventário; nova partida restaura o
+conjunto inicial e remove o loot anterior. Anéis não sofrem desgaste.
+
+O catálogo tipado em `src/items/catalog.ts` inclui alternativas de armas,
+armaduras reforçadas, anéis, dois colares e consumíveis. Cada andar jogável tem
+suprimentos e equipamento garantidos, mais drops extras limitados de inimigos.
+Os modelos em `src/shared/models/` são usados pelos itens no chão, pelas armas
+em primeira pessoa e pelos equipamentos do corpo. Malhas, UVs, texturas,
+proporções das variantes e aparência de quebra são compartilhados; o chão
+apenas reposiciona a peça e a mão aplica o tratamento de sobreposição da câmera.
+Regras e valores completos em [docs/modules/items-design.md](docs/modules/items-design.md).
+Guia do módulo em [docs/modules/items.md](docs/modules/items.md).
+
+A UI exibe score, durabilidade, consumíveis, recarga e avisos. Score soma pontos
+somente por inimigos derrotados pelo Player, preserva entre andares e zera em
+reinício. Não há áudio implementado.
 
 ## Pendências dos módulos
 
-- **World:** geração procedural integrada, com seeds reproduzíveis, colisões exatas, spawn/saída e gatilho automático da saída; restam ajustes de balanceamento e conteúdo.
-- **Combat & Entities:** chefe e balanceamento definitivo. CombatSystem, IA, texturas, spawn por salas, reforços, reações de combate e sinais de pontuação/andar limpo já estão integrados.
-- **Items & Progression:** cura, coleta e progressão até a vitória no quinto andar implementadas; restam inventário, armas e balanceamento das poções.
-- **UI:** andar, seed, vida, recurso, pontuação, resumo e avisos integrados; conectar dados de inventário e chefe quando disponíveis. Áudio continua pendente.
-
-O tamanho de célula padrão é 2 tanto em `DungeonWorld` quanto em `FixedWorld`; os atributos locais do Player estão em [docs/PLAYER.md](docs/PLAYER.md). Valores definitivos de balanceamento e regras exatas de persistência entre andares ainda exigem alinhamento da equipe. Detalhes do World em [docs/modules/world.md](docs/modules/world.md) e dos itens em [docs/modules/items.md](docs/modules/items.md).
+- **World / Combat & Entities:** chefe e conteúdo adicional; balanceamento com
+  partidas reais. Procedural, navegação, IA, reforços e combate já estão integrados.
+- **Items / Player / UI:** validar os valores iniciais e a economia do catálogo
+  em partidas completas. Inventário, coleta, equipamento, crítico, reparo,
+  proteção e habilidades já estão implementados.
+- **Acabamento:** áudio e tochas interativas.
 
 ## Preparação da integração de Combat
 
@@ -154,6 +201,7 @@ Entities recebe o mesmo Combat e o Player (como leitura `Damageable`) para a IA.
 
 - **C** alterna entre primeira pessoa (FOV 60°) e vista oblíqua elevada (FOV 50°), ambas em perspectiva.
 - A vista elevada é apenas para observação. Inimigos continuam ativos e podem atacar/matar o Player; seus controles de movimento, olhar e ataque ficam desativados.
+- Salas ainda não exploradas ficam encobertas por fumaça volumétrica animada na vista elevada. Entrar numa sala a revela até o fim do andar; cada novo andar reinicia a exploração.
 - O painel da vista elevada liga/desliga as luzes hemisférica, direcional e pontual individualmente; **Restaurar iluminação** liga todas.
 - Pausa/retomada preserva a vista; nova partida/reinício restaura primeira pessoa e luzes ligadas.
 - No cenário fixo de testes (`FixedWorld`), dois caixotes iguais em `(9, 0.45, 9)` e `(9, 0.45, 3)` permitem comparar tamanho aparente com distância.
@@ -166,7 +214,7 @@ cd dungeon-crawler
 npm run test:browser -- --screenshots
 ```
 
-Na entrega 03, combate e IA ainda não estavam integrados; passaram a funcionar na entrega 04. Tochas interativas e mapa de exploração continuam pendentes.
+Na entrega 03, combate e IA ainda não estavam integrados; passaram a funcionar na entrega 04. Tochas interativas continuam pendentes; a vista elevada já registra as salas exploradas no andar atual.
 
 ## Entrega 04 — IA dos inimigos e texturas (Combat & Entities)
 

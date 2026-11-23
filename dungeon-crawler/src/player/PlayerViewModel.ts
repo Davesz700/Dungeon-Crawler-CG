@@ -1,8 +1,9 @@
-import {
-  BoxGeometry, Camera, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, Texture, type BufferGeometry,
-} from "three";
+import type { InventorySnapshot } from "../contracts/equipment";
+import { Camera, Group, Mesh, MeshStandardMaterial } from "three";
 import type { PlayerClass } from "../contracts/game";
-import { loadTexture } from "../shared/loadTexture.ts";
+import { createShieldModel, createStaffModel, createSwordModel } from "../shared/models/EquipmentModels.ts";
+import { createItemModel } from "../shared/models/ItemModel.ts";
+import { disposeModel } from "../shared/models/ModelBuilder.ts";
 
 const SWING_TIME = 0.3; // duração da animação de ataque, em segundos
 const BOB_SPEED = 10;
@@ -22,8 +23,7 @@ export class PlayerViewModel {
   readonly root = new Group();
   private readonly hand = new Group();
   private readonly offHand = new Group();
-  private readonly geometries: BufferGeometry[] = [];
-  private readonly materials: MeshStandardMaterial[] = [];
+  private signature = "";
   private playerClass: PlayerClass = "warrior";
   private orb: MeshStandardMaterial | null = null;
   private swing = 0;
@@ -31,14 +31,32 @@ export class PlayerViewModel {
 
   constructor() {
     this.root.name = "player-view-model";
+    this.hand.name = "held-weapon";
+    this.offHand.name = "held-shield";
     this.root.add(this.hand, this.offHand);
   }
 
   build(playerClass: PlayerClass): void {
     this.clearMeshes();
     this.playerClass = playerClass;
-    if (playerClass === "warrior") this.buildWarrior();
-    else this.buildMage();
+    this.swing = 0;
+    this.bob = 0;
+    this.hand.visible = true;
+    this.install(this.hand, playerClass === "warrior" ? createSwordModel() : createStaffModel());
+    this.offHand.visible = playerClass === "warrior";
+    if (playerClass === "warrior") this.install(this.offHand, createShieldModel());
+  }
+
+  equip(snapshot: InventorySnapshot): void {
+    const weapon = snapshot.equipment.weapon, shield = snapshot.equipment.shield;
+    const signature = [weapon, shield].map(item => item ? `${item.definitionId}:${item.durability === 0}` : 'empty').join('|');
+    if (signature === this.signature) return;
+    this.clearMeshes();
+    this.signature = signature;
+    this.hand.visible = !!weapon;
+    this.offHand.visible = !!shield;
+    if (weapon) this.install(this.hand, createItemModel(weapon));
+    if (shield) this.install(this.offHand, createItemModel(shield));
   }
 
   playAttack(): void {
@@ -66,33 +84,19 @@ export class PlayerViewModel {
     this.root.removeFromParent();
   }
 
-  private buildWarrior(): void {
-    // Espada: pivô na mão; lâmina para cima.
-    const blade = this.material("#e6ebf0", 0.3, 0.8, loadTexture("weapons/metal.jpg", 0.12, 1.8));
-    const guard = this.material("#d4a73a", 0.4, 0.7, loadTexture("weapons/metal.jpg", 0.6, 0.1));
-    const grip = this.material("#ffffff", 0.9, 0, loadTexture("weapons/leather.avif", 0.33, 0.33));
-    this.mesh(this.hand, new BoxGeometry(0.035, 0.55, 0.012), blade, 0, 0.33, 0);
-    this.mesh(this.hand, new BoxGeometry(0.17, 0.025, 0.04), guard, 0, 0.05, 0);
-    this.mesh(this.hand, new CylinderGeometry(0.016, 0.016, 0.1, 8), grip, 0, -0.01, 0);
-    // Escudo redondo virado para a câmera.
-    const rim = this.material("#ffffff", 0.8, 0, loadTexture("weapons/wood.jpg", 4.2, 0.12));
-    const face = this.material("#ffffff", 0.8, 0, loadTexture("weapons/wood.jpg", 1.33, 1.33));
-    const shield = this.mesh(this.offHand, new CylinderGeometry(0.2, 0.2, 0.035, 20), [rim, face, face], 0, 0, 0);
-    shield.rotation.x = Math.PI / 2;
-    const knob = this.material("#e6ebf0", 0.35, 0.4, loadTexture("weapons/metal.jpg", 0.4, 0.4));
-
-    const boss = this.mesh(this.offHand, new CylinderGeometry(0.06, 0.06, 0.05, 12), knob, 0, 0, 0.01);
-    boss.rotation.x = Math.PI / 2;
-  }
-
-  private buildMage(): void {
-    const wood = this.material("#ffffff", 0.85, 0, loadTexture("weapons/wood.jpg", 0.42, 3));
-    const orb = this.material("#7fc8ff", 0.2, 0);
-    orb.emissive = new Color("#3aa0ff");
-    orb.emissiveIntensity = 1;
-    this.orb = orb;
-    this.mesh(this.hand, new CylinderGeometry(0.018, 0.022, 0.9, 8), wood, 0, 0.2, 0);
-    this.mesh(this.hand, new SphereGeometry(0.055, 16, 12), orb, 0, 0.68, 0);
+  private install(parent: Group, model: Group): void {
+    let order = parent === this.hand ? 1000 : 1100;
+    model.traverse(object => {
+      if (!(object instanceof Mesh)) return;
+      object.renderOrder = order++;
+      for (const material of Array.isArray(object.material) ? object.material : [object.material]) {
+        material.depthTest = false;
+        material.depthWrite = false;
+        material.transparent = true;
+        if (material instanceof MeshStandardMaterial && material.name === 'item-crystal') this.orb = material;
+      }
+    });
+    parent.add(model);
   }
 
   private poseWarrior(t: number, bobY: number, blocking: boolean): void {
@@ -113,33 +117,11 @@ export class PlayerViewModel {
     if (this.orb) this.orb.emissiveIntensity = 1 + 3 * t;
   }
 
-  private material(color: string, roughness: number, metalness: number, map: Texture | null = null): MeshStandardMaterial {
-    const material = new MeshStandardMaterial({ color: new Color(color), roughness, metalness, map });
-    material.depthTest = false;
-    material.depthWrite = false;
-    material.transparent = true;
-    this.materials.push(material);
-    return material;
-  }
-
-  private mesh(
- parent: Group, geometry: BufferGeometry, material: MeshStandardMaterial | MeshStandardMaterial[], x: number, y: number, z: number,  ): Mesh {
-    const mesh = new Mesh(geometry, material);
-    mesh.position.set(x, y, z);
-    mesh.renderOrder = 1000 + this.geometries.length; // desenhada por cima do cenário
-    this.geometries.push(geometry);
-    parent.add(mesh);
-    return mesh;
-  }
-
   private clearMeshes(): void {
-    for (const geometry of this.geometries) geometry.dispose();
-    for (const material of this.materials) material.dispose();
-    this.geometries.length = 0;
-    this.materials.length = 0;
+    for (const parent of [this.hand, this.offHand]) {
+      for (const child of [...parent.children]) if (child instanceof Group) disposeModel(child);
+    }
+    this.signature = "";
     this.orb = null;
-    this.hand.clear();
-    this.offHand.clear();
   }
-
 }

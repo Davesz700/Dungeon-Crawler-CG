@@ -1,3 +1,4 @@
+import type { InventoryModule } from "../contracts/equipment";
 import type { CombatSystem } from "../contracts/combat";
 import type { EntitiesModule } from "../contracts/entities";
 import type { EventBus } from "../contracts/event-bus";
@@ -11,6 +12,7 @@ import type { LightingControls } from "../contracts/presentation";
 
 /** Todos são opcionais para permitir integração incremental e demonstrações. */
 export interface GameModules {
+  inventory?: InventoryModule;
   world?: WorldModule;
   player?: PlayerModule;
   enemies?: EntitiesModule;

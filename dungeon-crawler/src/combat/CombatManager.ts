@@ -15,6 +15,7 @@ export interface CombatManagerOptions {
 
 /** Projétil ativo. Guarda a facção do disparo: o atacante pode morrer durante o voo. */
 interface Projectile {
+  readonly critical?: boolean;
   readonly id: string;
   readonly attackerId: string;
   readonly faction: Faction;
@@ -28,8 +29,8 @@ interface Projectile {
 }
 
 type QueuedEvent =
-  | { name: "combat:hit"; payload: GameEvents["combat:hit"] }
-  | { name: "combat:projectile-ended"; payload: GameEvents["combat:projectile-ended"] };
+  | { name: "combat:hit"; payload: GameEvents["combat:hit"]; }
+  | { name: "combat:projectile-ended"; payload: GameEvents["combat:projectile-ended"]; };
 
 const isFinitePositive = (value: number) => Number.isFinite(value) && value > 0;
 const isFiniteVector = (v: Vector3) => Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z);
@@ -60,7 +61,7 @@ export class CombatManager implements CombatSystem {
   }
 
   /** Projéteis e impactos desenhados (testes e depuração); null sem cena. */
-  get visualCounts(): { projectiles: number; impacts: number } | null {
+  get visualCounts(): { projectiles: number; impacts: number; } | null {
     return this.visuals?.counts ?? null;
   }
 
@@ -97,6 +98,7 @@ export class CombatManager implements CombatSystem {
       speed: request.speed,
       radius: request.radius,
       damage: request.damage,
+      critical: request.critical,
       travelled: 0,
       maxDistance: request.maxDistance,
     });
@@ -182,7 +184,7 @@ export class CombatManager implements CombatSystem {
       if (this.world.sweepSphere(from, to, 0.01)) continue;
       const result = target.takeDamage(request.damage);
       if (result.applied <= 0) continue;
-      const hit = { targetId: target.id, damageDealt: result.applied, killed: result.killed };
+      const hit = { targetId: target.id, damageDealt: result.applied, killed: result.killed, ...(result.blocked ? { blocked: true } : {}), ...(request.critical ? { critical: true } : {}) };
       hits.push(hit);
       this.queue.push({ name: "combat:hit", payload: { attackerId: attacker.id, hit, position: position.clone() } });
     }
@@ -195,7 +197,7 @@ export class CombatManager implements CombatSystem {
     const from = projectile.position;
     const to = this.segmentEnd.copy(projectile.direction).multiplyScalar(step).add(from);
     const wall = this.world.sweepSphere(from, to, projectile.radius);
-    let closest: { target: Damageable; distance: number } | null = null;
+    let closest: { target: Damageable; distance: number; } | null = null;
     for (const target of this.targets.values()) {
       if (!this.isOpponent(target, projectile.attackerId, projectile.faction)) continue;
       const distance = segmentCylinderDistance(from, projectile.direction, step, projectile.radius, target);
@@ -204,7 +206,7 @@ export class CombatManager implements CombatSystem {
     if (closest && (!wall || closest.distance <= wall.distance)) {
       const position = projectile.direction.clone().multiplyScalar(closest.distance).add(from);
       const result = closest.target.takeDamage(projectile.damage);
-      const hit = { targetId: closest.target.id, damageDealt: result.applied, killed: result.killed };
+      const hit = { targetId: closest.target.id, damageDealt: result.applied, killed: result.killed, ...(result.blocked ? { blocked: true } : {}), ...(projectile.critical ? { critical: true } : {}) };
       this.queue.push({
         name: "combat:hit",
         payload: { attackerId: projectile.attackerId, projectileId: projectile.id, hit, position: position.clone() },

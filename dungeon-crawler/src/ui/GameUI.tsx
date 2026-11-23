@@ -18,6 +18,7 @@ export class GameUI implements UIModule {
   private notificationRemaining = 0;
 
   private readonly actions: UIActions = {
+    inventory: action => this.events.emit("ui:inventory-action", action),
     startGame: (playerClass) => {
       this.store.update({ playerClass });
       this.events.emit("ui:start-game", { playerClass });
@@ -49,6 +50,11 @@ export class GameUI implements UIModule {
       </ThemeProvider>,
     );
     this.subscriptions.push(
+      this.events.on("inventory:changed", inventory => this.store.update({ inventory })),
+      this.events.on("inventory:overlay", overlay => this.store.update({ overlay })),
+      this.events.on("item:focus", ({ name }) => this.store.update({ focus: name })),
+      this.events.on("game:notice", ({ message }) => this.notify(message)),
+      this.events.on("combat:hit", ({ hit, attackerId }) => { if (hit.critical && attackerId === "player") this.notify("Acerto crítico!"); }),
       this.events.on("game:state-changed", ({ state }) => this.setGameState(state)),
       this.events.on("game:floor-changed", ({ floor, seed }) => {
         this.clearNotification();
@@ -74,7 +80,7 @@ export class GameUI implements UIModule {
     const previous = this.store.get().screen;
     const isFreshRun = state === "playing" && previous !== "paused";
     if (isFreshRun || state === "menu" || state === "game-over" || state === "victory") this.clearNotification();
-   this.store.update({
+    this.store.update({
       screen: state,
       ...(state === "playing" ? { floorBanner: null } : {}),
       ...(isFreshRun ? { kills: 0, score: 0, hud: null } : {}),
@@ -92,7 +98,7 @@ export class GameUI implements UIModule {
   }
 
   private notify(message: string): void {
-    if (this.store.get().screen !== "playing") return;
+    if (!["playing", "paused"].includes(this.store.get().screen)) return;
     this.notificationRemaining = 3;
     this.store.update({ notification: message });
   }

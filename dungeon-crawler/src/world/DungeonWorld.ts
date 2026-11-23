@@ -1,4 +1,4 @@
-import { DirectionalLight, Group, HemisphereLight, PointLight, type Light } from "three";
+import { DirectionalLight, Group, HemisphereLight, PointLight, type Vector3, type Light } from "three";
 import type { WorldMap, WorldModule } from "../contracts/world.ts";
 import type { LightId, LightingControls, LightingState } from "../contracts/presentation.ts";
 import type { WorldConfig } from "./config.ts";
@@ -7,6 +7,7 @@ import { DungeonMap } from "./DungeonMap.ts";
 import { buildDungeonGeometry, type BuiltLevel } from "./DungeonGeometry.ts";
 import { GeneticDungeonGenerator, type GenerationStats } from "./GeneticDungeonGenerator.ts";
 import { WorldTextureLibrary, type WorldTextureOptions } from "./WorldTextures.ts";
+import { RoomFog } from "./RoomFog.ts";
 
 export interface DungeonWorldOptions extends Partial<WorldConfig>, WorldTextureOptions {}
 
@@ -33,6 +34,7 @@ export class DungeonWorld implements WorldModule, LightingControls {
   private stats: GenerationStats | null = null;
   private lastSeed: number | null = null;
   private initialized = false;
+  private roomFog: RoomFog | null = null;
 
   constructor(options: DungeonWorldOptions = {}) {
     const { uvChecker, load, ...config } = options;
@@ -89,6 +91,8 @@ export class DungeonWorld implements WorldModule, LightingControls {
     this.level = buildDungeonGeometry(result.layout, this.config.wallHeight, this.textures, result.stats.seed);
     this.root.add(this.level.group);
     this.map = new DungeonMap(result.layout, this.config.wallHeight);
+    this.roomFog = new RoomFog(result.layout.rooms, this.config.cellSize, this.config.wallHeight);
+    this.root.add(this.roomFog.root);
     this.stats = result.stats;
     this.lastSeed = result.stats.seed;
   }
@@ -96,6 +100,10 @@ export class DungeonWorld implements WorldModule, LightingControls {
   getMap(): WorldMap {
     if (!this.map) throw new Error("DungeonWorld precisa de generate() antes de getMap().");
     return this.map;
+  }
+
+  updateExploration(position: Vector3, deltaTime = 0): void {
+    this.roomFog?.update(position, deltaTime);
   }
 
   getRoot(): Group {
@@ -117,6 +125,8 @@ export class DungeonWorld implements WorldModule, LightingControls {
   }
 
   reset(): void {
+    this.roomFog?.dispose();
+    this.roomFog = null;
     this.level?.dispose();
     this.level = null;
     this.map = null;

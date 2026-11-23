@@ -32,8 +32,8 @@ export interface AITargetSnapshot {
 
 /** Avisos do cérebro para o gerenciador (sons e feedback); não alteram regras. */
 export type EnemySignal =
-  | { readonly type: "windup" | "strike"; readonly entityId: string }
-  | { readonly type: "blocked"; readonly entityId: string; readonly targetId: string };
+  | { readonly type: "windup" | "strike"; readonly entityId: string; }
+  | { readonly type: "blocked"; readonly entityId: string; readonly targetId: string; };
 
 /** Serviços do andar atual, compartilhados entre todos os inimigos. */
 export interface AIContext {
@@ -315,10 +315,10 @@ export class EnemyBrain {
           range: ai.attackRange,
           arcRadians: ai.attackArc,
         });
-        // Escudo: o alvo recebeu menos que o dano pedido sem morrer → golpe defendido.
+        // O Combat distingue bloqueio ativo de redução passiva por armadura.
         const hit = result?.accepted && result.kind === "melee"
           ? result.hits.find((h) => h.targetId === target.id) : undefined;
-        if (hit && !hit.killed && hit.damageDealt < ai.damage - 1e-9) {
+        if (hit && !hit.killed && hit.blocked === true) {
           this.onBlocked(target);
           context.notify?.({ type: "blocked", entityId: this.body.id, targetId: target.id });
         }

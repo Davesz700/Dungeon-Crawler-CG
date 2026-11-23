@@ -82,14 +82,18 @@ try {
   assert(potion, "andar tem poção");
   modules.player.setPosition(potion.position.clone().setY(0));
   step();
-  assert(potion.parent === items, "HP cheio recusa coleta");
-  modules.player.takeDamage(30);
+  assert(potion.parent === items, "proximidade sozinha não coleta");
+  const ray={origin:potion.position.clone().add(new Vector3(0,1.5,.5)),direction:new Vector3(0,-1.1,-.5).normalize()};
+  const collected=modules.items.interact(ray);
+  assert(collected && potion.parent === null, "coleta manual guarda poção mesmo com HP cheio");
+  assert(modules.inventory.snapshot().consumables[0].quantity===3,"coleta entra na pilha");
+  modules.player.takeDamage(40);
   const injuredHp = modules.player.hp;
+  services.events.emit('ui:inventory-action',{kind:'use',index:0});
   step(); await frame();
-  assert(modules.player.hp === injuredHp + 25 && potion.parent === null, "coleta cura e remove a poção");
-  assert(document.querySelector("[data-game-notification]")?.textContent.includes("Poção de cura"), "coleta tem feedback visual");
-  step();
-  assert(modules.player.hp === injuredHp + 25, "coleta não se repete");
+  assert(Math.abs(modules.player.hp-Math.min(120,injuredHp+25))<1e-6,"atalho aplica cura de até 25 HP");
+  const healed=modules.player.hp;step();
+  assert(modules.player.hp===healed,"poção coletada não aplica efeito duplicado");
   modules.player.setPosition(spawn);
 
   // O runner usa ?fast-reinforcements (5 segundos de simulação).

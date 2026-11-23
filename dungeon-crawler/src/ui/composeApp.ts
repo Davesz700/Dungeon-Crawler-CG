@@ -1,10 +1,11 @@
+import { Inventory } from "../items/Inventory.ts";
 import { EquirectangularReflectionMapping, SRGBColorSpace, TextureLoader } from "three";
 import type { ComposeModules, GameServices } from "../core/GameModules";
 import type { CombatSystem } from "../contracts/combat";
 import { DungeonWorld } from "../world/DungeonWorld";
 import { CombatManager } from "../combat/CombatManager";
 import { EntitiesManager } from "../entities/EntitiesManager";
-import { ItemsManager, DEFAULT_POTION_HEAL } from "../items/ItemsManager";
+import { ItemsManager } from "../items/ItemsManager";
 import { Player } from "../player/Player";
 import type { CombatWorldQuery, WorldCollision } from "../contracts/world";
 import { GameUI } from "./GameUI";
@@ -51,7 +52,9 @@ export function composeApp(
         new CombatManager(received.events, query, { scene: received.scene }));
     const combat = createCombat(services, worldQuery);
     let floor = 1;
+    const inventory = new Inventory(events);
     const player = new Player({
+      inventory,
       camera,
       scene,
       input,
@@ -64,16 +67,13 @@ export function composeApp(
       scene,
       events,
       seedForFloor: () => deriveContentSeed(world.getSeed(), "items"),
-      collector: {
-        collect: (item) => {
-          if (item.type !== "potion") return false;
-          // Sem efeito (HP cheio), a poção permanece no chão.
-          return player.heal(DEFAULT_POTION_HEAL) > 0;
-        },
-      },
+      inventory,
+      playerId: player.id,
+      getRay: () => player.getInteractionRay(),
       getCollectorPosition: () => player.getPosition(),
     });
     return {
+      inventory,
       world,
       lighting: world,
       combat,

@@ -682,8 +682,10 @@ Com o layout atual do `DemoWorld`, os andares 1 a 3 foram conferidos: nenhum ini
 src/entities/
 ├── EntitiesManager.ts      EntitiesModule: spawn, update, mortes, limpeza
 ├── Enemy.ts                Base abstrata: Damageable + Updatable + Disposable
-├── Slime.ts                Stats do slime + modelo
-├── Zombie.ts               Stats do zumbi + modelo
+├── catalog.ts              Definições imutáveis e validadas de cada inimigo (ENEMY_CATALOG)
+├── EnemyFactory.ts         createEnemy(kind, id, textures, floor)
+├── Slime.ts                Liga ENEMY_CATALOG.slime ao modelo
+├── Zombie.ts               Liga ENEMY_CATALOG.zombie ao modelo
 └── models/
     ├── EnemyModel.ts       Interface do modelo, flash de dano, dispose recursivo
     ├── createZombieModel.ts
@@ -698,14 +700,25 @@ Separação de responsabilidades:
 
 Assim, trocar um modelo procedural por um GLTF no futuro mexe só em `models/`.
 
-### Stats provisórios
+### Catálogo de inimigos (`catalog.ts`)
 
-| Inimigo | HP | Collider (raio × altura) |
-|---|---|---|
-| Slime | 30 | 0,45 × 0,7 |
-| Zumbi | 60 | 0,35 × 1,9 |
+Mesmo padrão do catálogo de itens: os números de cada inimigo ficam em dados, e o código só implementa comportamentos.
 
-Os valores de dano e balanceamento seguem em aberto (ARCHITECTURE §14).
+- `EnemyDefinition`: `kind`, `name`, `points`, `baseHp`, `collider` e `ai` (perfil completo de IA), sempre com valores do andar 1.
+- `ENEMY_CATALOG` é um `Record<EnemyKind, EnemyDefinition>`: um tipo novo em `contracts/entities.ts` sem entrada no catálogo (e em `EnemyFactory`) não compila.
+- Cada definição é validada ao carregar o módulo (HP e pontos inteiros, colisor e tempos positivos, empurrões não negativos, `loseRadius > perceptionRadius`, arco em (0, 2π]) e congelada com `Object.freeze`.
+- `enemyStats(definição, andar)` aplica a dificuldade por andar (`difficulty.ts`) e devolve os stats que o `Enemy` recebe.
+- `Zombie`/`Slime` continuam existindo, só ligando a definição ao modelo 3D. `ZOMBIE_AI`, `SLIME_POINTS` etc. são atalhos para o catálogo.
+- O `EntitiesManager` cria inimigos com `createEnemy` e lê o raio de spawn do catálogo.
+
+**Como adicionar um inimigo:** incluir o tipo em `EnemyKind` (contrato do Core), a definição em `catalog.ts`, o modelo em `models/`, uma classe de uma linha como `Slime.ts` e a entrada em `EnemyFactory.ts`.
+
+| Inimigo | HP | Collider (raio × altura) | Pontos |
+|---|---|---|---|
+| Slime | 30 | 0,45 × 0,7 | 10 |
+| Zumbi | 60 | 0,35 × 1,9 | 25 |
+
+Valores provisórios de balanceamento (ARCHITECTURE §14), ajustáveis no catálogo. Testes: `tests/enemy-catalog.test.mjs` (6 casos: valores preservados, atalhos, imutabilidade, dificuldade por andar, fábrica e validação).
 
 ### `takeDamage(amount)`
 

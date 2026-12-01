@@ -9,9 +9,10 @@ import {
   type AIContext, type AITargetSnapshot, EnemyBrain, type EnemyAIState, type EnemySignal,
 } from "./ai/EnemyBrain.ts";
 import { GridPathfinder } from "./ai/GridPathfinder.ts";
+import { ENEMY_CATALOG } from "./catalog.ts";
 import type { Enemy } from "./Enemy.ts";
+import { createEnemy } from "./EnemyFactory.ts";
 import { EnemyTextureLibrary } from "./models/EnemyTextures.ts";
-import { Slime, SLIME_COLLIDER } from "./Slime.ts";
 import {
   DEFAULT_SPAWN_RULES, type EnemyKind, floorComposition, planSpawns, seededRandom, type SpawnRequest,
   type SpawnRules, spawnSeed,
@@ -21,7 +22,6 @@ import {
   type ReinforcementRules,
 } from "./spawn/Reinforcements.ts";
 import { SpawnGrid } from "./spawn/SpawnGrid.ts";
-import { Zombie, ZOMBIE_COLLIDER } from "./Zombie.ts";
 
 /** Leitura do alvo da IA. O Player satisfaz esta forma; Entities não importa sua classe. */
 export type AITarget = Pick<Damageable, "id" | "isAlive" | "collider" | "getPosition">;
@@ -66,7 +66,6 @@ const DEBUG_DAMAGE = 20;
 const ALERT_RADIUS = 7;
 /** Folga entre colisores de inimigos vizinhos. */
 const SEPARATION_GAP = 0.1;
-const COLLIDERS: Readonly<Record<EnemyKind, { radius: number }>> = { zombie: ZOMBIE_COLLIDER, slime: SLIME_COLLIDER };
 
 /**
  * Cria, atualiza e remove os inimigos de um andar. Cada inimigo tem um EnemyBrain;
@@ -151,8 +150,8 @@ export class EntitiesManager implements EntitiesModule {
     this.floor = floor;
     const { zombies, slimes } = this.counts ?? floorComposition(floor, this.spawnRules.maxEnemies);
     const requests: SpawnRequest[] = [
-      ...Array.from({ length: zombies }, () => ({ kind: "zombie" as const, radius: COLLIDERS.zombie.radius })),
-      ...Array.from({ length: slimes }, () => ({ kind: "slime" as const, radius: COLLIDERS.slime.radius })),
+      ...Array.from({ length: zombies }, () => ({ kind: "zombie" as const, radius: ENEMY_CATALOG.zombie.collider.radius })),
+      ...Array.from({ length: slimes }, () => ({ kind: "slime" as const, radius: ENEMY_CATALOG.slime.collider.radius })),
     ];
     const seed = this.seedForFloor?.(floor) ?? spawnSeed(this.spawnGrid, floor);
     const random = seededRandom(seed);
@@ -355,7 +354,7 @@ export class EntitiesManager implements EntitiesModule {
     );
     const position = pickReinforcementCell(
       this.spawnGrid, this.map, playerPosition, alive.map(({ enemy }) => enemy.worldPosition),
-      COLLIDERS[kind].radius, rules, random,
+      ENEMY_CATALOG[kind].collider.radius, rules, random,
     );
     if (!position) {
       director.retryLater();
@@ -374,8 +373,6 @@ export class EntitiesManager implements EntitiesModule {
   }
 
   private createEnemy(kind: EnemyKind): Enemy {
-    return kind === "zombie"
-      ? new Zombie(`zombie-${this.nextId++}`, this.textures, this.floor)
-      : new Slime(`slime-${this.nextId++}`, this.textures, this.floor);
+    return createEnemy(kind, `${kind}-${this.nextId++}`, this.textures, this.floor);
   }
 }

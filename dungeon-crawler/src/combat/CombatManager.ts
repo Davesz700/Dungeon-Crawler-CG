@@ -231,7 +231,9 @@ export class CombatManager implements CombatSystem {
   private end(projectile: Projectile, reason: GameEvents["combat:projectile-ended"]["reason"], position: Vector3, targetId?: string): void {
     const payload: GameEvents["combat:projectile-ended"] = { projectileId: projectile.id, reason, position };
     if (targetId) payload.targetId = targetId;
-    this.visuals?.end(projectile.id, projectile.faction, position, projectile.radius, reason !== "max-distance");
+    // Impacto dourado só quando o crítico de fato atinge uma entidade.
+    const critical = projectile.critical === true && reason === "entity-hit";
+    this.visuals?.end(projectile.id, projectile.faction, position, projectile.radius, reason !== "max-distance", critical);
     this.queue.push({ name: "combat:projectile-ended", payload });
   }
 

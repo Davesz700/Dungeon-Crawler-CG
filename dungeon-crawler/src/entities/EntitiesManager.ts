@@ -135,6 +135,11 @@ export class EntitiesManager implements EntitiesModule {
     this.scene.add(this.root);
     this.unsubscribeHits ??= this.events.on("combat:hit", ({ attackerId, hit }) => {
       if (hit.killed) this.killers.set(hit.targetId, attackerId);
+      if (!hit.critical) return;
+      // Crítico: brilho dourado imediato e empurrão cheio (aplicado no próximo update do cérebro).
+      const slot = this.slots.find((s) => s.enemy.id === hit.targetId);
+      slot?.enemy.markCriticalHit();
+      slot?.brain.markCriticalHit();
     });
   }
 

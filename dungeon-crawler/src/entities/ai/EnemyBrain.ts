@@ -51,6 +51,8 @@ const SIGHT_INTERVAL = 0.25; // frequência da checagem de linha de visão
 const WAYPOINT_EPSILON = 0.12;
 const RECOVER_TIME = 0.25; // pausa após o golpe, antes de voltar a perseguir
 const SIGHT_RADIUS = 0.05;
+/** Golpe comum empurra metade do `knockback` do perfil; só o crítico empurra a distância cheia. */
+export const NORMAL_HIT_KNOCKBACK_SCALE = 0.5;
 const EYE_HEIGHT = 0.5;
 
 /** Diferença angular normalizada para (−π, π]. */
@@ -94,6 +96,8 @@ export class EnemyBrain {
   private knockZ = 0;
   private knockSpeed = 0;
   private alertSignal = false;
+  /** Algum golpe recebido desde o último update foi crítico (avisado pelo gerenciador). */
+  private criticalPending = false;
   private readonly scratch = new Vector3();
   private readonly probe = new Vector3();
 
@@ -129,6 +133,14 @@ export class EnemyBrain {
     if (this.body.isAlive && this.current === "idle") this.enter("chase");
   }
 
+  /**
+   * O gerenciador avisa (via combat:hit) que o dano deste frame veio de um crítico:
+   * o próximo empurrão usa a distância cheia do perfil. Consumido no próximo update.
+   */
+  markCriticalHit(): void {
+    this.criticalPending = true;
+  }
+
   /** Waypoints restantes (cópias), para depuração e testes. */
   get remainingPath(): Vector3[] {
     return this.path.slice(this.pathIndex).map((p) => p.clone());
@@ -151,7 +163,9 @@ export class EnemyBrain {
     const damaged = body.hp < this.lastHp;
     this.lastHp = body.hp;
     const target = context.target;
-    if (damaged) this.onDamaged(target);
+    const critical = this.criticalPending;
+    this.criticalPending = false;
+    if (damaged) this.onDamaged(target, critical);
 
     let moving = false;
     if (!target || !target.alive) {
@@ -184,9 +198,10 @@ export class EnemyBrain {
 
   /**
    * Golpe recebido: atordoa, cancela uma preparação ainda não desferida (o golpe do
-   * Player interrompe o ataque) e empurra para longe do Player.
+   * Player interrompe o ataque) e empurra para longe do Player. O empurrão cheio
+   * (`ai.knockback`) é reservado ao crítico; golpes comuns empurram metade.
    */
-  private onDamaged(target: AITargetSnapshot | null): void {
+  private onDamaged(target: AITargetSnapshot | null, critical: boolean): void {
     const ai = this.body.ai;
     if (ai.staggerDuration <= 0) return;
     this.staggerLeft = ai.staggerDuration;
@@ -202,7 +217,8 @@ export class EnemyBrain {
       dx /= length;
       dz /= length;
     }
-    this.setKnockback(dx, dz, ai.knockback, ai.staggerDuration);
+    const distance = critical ? ai.knockback : ai.knockback * NORMAL_HIT_KNOCKBACK_SCALE;
+    this.setKnockback(dx, dz, distance, ai.staggerDuration);
   }
 
   /**

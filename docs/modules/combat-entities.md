@@ -610,6 +610,14 @@ Testes: 3 casos novos em `tests/combat.test.mjs` (visibilidade após sair da câ
 - **Morte:** animação de queda do zumbi e poça que some no slime, em vez do encolhimento provisório.
 - **Ferramentas:** página de pré-visualização dos inimigos (luzes, xadrez UV, poses) para capturas do relatório.
 
+## Sinais usados por Items (testes de integração)
+
+Items depende de três sinais produzidos por Combat & Entities (`docs/modules/items-design.md` §3, §7 e §8). `tests/combat-items-integration.test.mjs` (7 casos) garante:
+
+- **Crítico:** o Combat não sorteia; repassa o `critical` da requisição a todos os alvos de um mesmo golpe em área, no resultado e em `combat:hit`.
+- **Bloqueio:** o `blocked` devolvido por `takeDamage` chega ao acerto no melee e no projétil; redução passiva (armadura) não marca bloqueio. É o que separa desgaste de escudo e de armadura.
+- **`enemy:defeated`:** uma vez por inimigo, inclusive reforços, com `killerId` do golpe fatal, `floor` do andar e cópia da `position`; morte fora do Combat publica `killerId: null`; o morto sai do Combat e não gera nova derrota.
+
 ## Estado da integração atual
 
 A aplicação oficial usa `src/ui/composeApp.ts`, UI React/MUI, Player em primeira pessoa e `DungeonWorld` (dungeon procedural). Entities está integrado sem quantidades fixas: `spawn(map, floor)` escala zumbis e slimes com o andar, recriados no reinício e na troca de andar. A tecla K não está habilitada na composição oficial. Desde a Entrega 04, CombatManager, IA e texturas estão integrados (ver acima). Os arquivos `composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. `FixedWorld` permanece apenas como cenário previsível de testes (`tests/fixed-world.test.mjs`); o teste de navegador cobre o fluxo oficial com Player real e React.

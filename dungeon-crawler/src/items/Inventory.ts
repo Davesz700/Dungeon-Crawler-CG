@@ -15,6 +15,7 @@ export class Inventory implements InventoryModule {
     bonus: number;
     remaining: number;
   }>> = {};
+  private speedRemaining = 0;
   private publishElapsed = 0;
   private readonly events: EventBus;
   constructor(events: EventBus) { this.events = events; this.start('warrior', 0); }
@@ -31,6 +32,7 @@ export class Inventory implements InventoryModule {
     this.nextId = 1;
     this.armorCursor = 0;
     this.active = {};
+    this.speedRemaining = 0;
     this.abilityLocks = {};
     this.random = seededRandom(seed ^ 0x4b1d9ab7);
     for (const slot of CLASS_SLOTS[playerClass]) {
@@ -49,7 +51,7 @@ export class Inventory implements InventoryModule {
         equipment[slot] = this.view(item);
     }
     const necklace = this.equipment.necklace;
-    return { stats: this.bonuses(), playerClass: this.playerClass, equipment, consumables: this.consumables.map(i => i ? this.view(i) : null), abilityRemaining: Math.max(0, ...Object.values(this.active).map(e => e.remaining)), abilityCooldown: Math.max(necklace?.cooldown ?? 0, necklace ? this.abilityLocks[necklace.definitionId] ?? 0 : 0) };
+    return { stats: this.bonuses(), playerClass: this.playerClass, equipment, consumables: this.consumables.map(i => i ? this.view(i) : null), abilityRemaining: Math.max(0, ...Object.values(this.active).map(e => e.remaining)), abilityCooldown: Math.max(necklace?.cooldown ?? 0, necklace ? this.abilityLocks[necklace.definitionId] ?? 0 : 0), speedRemaining: this.speedRemaining };
   }
   private view(i: ItemInstance): ItemView { return { ...i, definition: definition(i.definitionId) }; }
   private factor(i: ItemInstance): number { return i.durability === 0 ? .5 : 1; }
@@ -72,6 +74,8 @@ export class Inventory implements InventoryModule {
     for (const stat of ['damage', 'movement'] as const)
       if (this.active[stat])
         sums[stat] += this.active[stat].bonus;
+    if (this.speedRemaining > 0)
+      sums.movement += .5;
     const f = this.factor(weapon);
     return { weapon: { ...w }, weaponId: weapon.id, damage: (1 + sums.damage) * f, health: 1 + sums.health, resource: 1 + sums.resource, movement: 1 + sums.movement, attackSpeed: (1 + sums.attackSpeed) * f, precision: Math.min(.5, w.precision * (1 + sums.precision) * f), protection: Math.min(.75, 1 - remaining), block };
   }
@@ -118,6 +122,13 @@ export class Inventory implements InventoryModule {
     if (!item)
       return false;
     const d = definition(item.definitionId);
+    if (d.effect === 'speed') {
+      if (this.speedRemaining > 0)
+        return false;
+      this.speedRemaining = 10;
+      this.consume(index);
+      return true;
+    }
     const applied = d.effect === 'heal' ? heal(25) : d.effect === 'mana' && this.playerClass === 'mage' ? mana(40) : 0;
     if (applied <= 0)
       return false;
@@ -208,6 +219,10 @@ export class Inventory implements InventoryModule {
         changed = true;
       }
     }
+    if (this.speedRemaining > 0) {
+      this.speedRemaining = Math.max(0, this.speedRemaining - dt);
+      changed = true;
+    }
     this.publishElapsed += dt;
     if (changed && this.publishElapsed >= .1) {
       this.publishElapsed = 0;
@@ -216,5 +231,5 @@ export class Inventory implements InventoryModule {
   }
   private notice(message: string): void { this.events.emit('game:notice', { message }); }
   private publish(): void { this.events.emit('inventory:changed', this.snapshot()); }
-  dispose(): void { this.equipment = {}; this.consumables = [null, null]; this.active = {}; this.abilityLocks = {}; }
+  dispose(): void { this.equipment = {}; this.consumables = [null, null]; this.active = {}; this.speedRemaining = 0; this.abilityLocks = {}; }
 }

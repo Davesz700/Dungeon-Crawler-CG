@@ -172,7 +172,9 @@ vigente. Passivos são removidos imediatamente ao retirar a peça.
 ## 6. Consumíveis e controles
 
 - Cura: 25 HP, limitado ao máximo. Mana: 40, somente para Mago, limitada ao
-  máximo. Com o atributo cheio, não consumir. Kit universal: um alvo a 100%.
+  máximo. Com o atributo cheio, não consumir. Velocidade: +30% de movimento
+  por 10 s para ambas as classes, sem consumir se o efeito da poção já estiver
+  ativo. Kit universal: um alvo a 100%.
 - Dois espaços livres, pilhas de cinco, uso por 1/2. Não adicionar espaço
   separado para kit. A escolha entre cura, mana e manutenção é parte do jogo.
 - Inventário em **I**; I ou Esc fecha e restaura o estado anterior. Abrir sobre
@@ -204,7 +206,7 @@ ações produzem os mesmos resultados. Decidir o resultado de cada derrota uma
 Nos andares jogáveis 1 a 4, garantir em salas alcançáveis, fora da área de spawn
 e da saída, sem exigir derrotar todos os inimigos:
 
-- **Ambas as classes:** duas poções de cura e um kit universal por andar.
+- **Ambas as classes:** duas poções de cura, uma poção de velocidade e um kit universal por andar.
 - **Mago:** também duas poções de mana por andar.
 - **Uma arma compatível por andar**, alternando entre as duas alternativas da
   classe. Colocar em sala opcional quando possível para recompensar exploração.

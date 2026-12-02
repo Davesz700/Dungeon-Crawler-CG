@@ -29,7 +29,7 @@ export interface ItemDefinition {
     modelStyle?: 'fast-staff' | 'impact-staff' | 'reinforced-armor' | 'wind-necklace' | 'power-necklace';
     ringStyle?: 'emerald-band' | 'red-bull-band' | 'purple-star-band' | 'red-scope-band' | 'green-shield-band';
   }>;
-  readonly effect?: 'heal' | 'mana' | 'repair';
+  readonly effect?: 'heal' | 'mana' | 'repair' | 'speed';
   readonly ability?: Readonly<{
     stat: 'movement' | 'damage';
     bonus: number;
@@ -54,6 +54,7 @@ export interface InventorySnapshot {
   readonly consumables: readonly (ItemView | null)[];
   readonly abilityRemaining: number;
   readonly abilityCooldown: number;
+  readonly speedRemaining?: number;
   readonly stats: EquipmentBonuses;
 }
 export interface EquipmentBonuses {

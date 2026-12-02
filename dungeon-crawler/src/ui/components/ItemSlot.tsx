@@ -56,7 +56,7 @@ function ItemDetails({ item, label, hint }: { item?: ItemView | null; label: str
     {item.durability !== null && <Stat label="Durabilidade" value={`${item.durability} / ${d.durability}`} />}
     {(d.weapon || d.ability) && <Stat label="Recarga atual" value={`${number(item.cooldown)} s`} />}
     {d.effect && <>
-      <Typography variant="body2">{d.effect === 'heal' ? 'Recupera até 25 de vida.' : d.effect === 'mana' ? 'Recupera até 40 de mana.' : 'Restaura 100% da durabilidade de um equipamento à escolha.'}</Typography>
+      <Typography variant="body2">{d.effect === 'heal' ? 'Recupera até 25 de vida.' : d.effect === 'mana' ? 'Recupera até 40 de mana.' : d.effect === 'speed' ? 'Aumenta o movimento em +50% por 10 s.' : 'Restaura 100% da durabilidade de um equipamento à escolha.'}</Typography>
       <Stat label="Quantidade" value={`${item.quantity} / 5`} />
     </>}
     {hint && <Typography variant="caption" sx={{ color: 'primary.light', pt: .5 }}>{hint}</Typography>}

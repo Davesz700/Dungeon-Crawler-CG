@@ -114,3 +114,9 @@ test('trocar variantes no mesmo corpo substitui detalhes e preserva a camada ele
   }
   avatar.dispose(); inventory.dispose();
 });
+
+test('poção de velocidade cria frasco com emblema de bota isolado', () => {
+  const model = createItemModel(view(CATALOG['potion-speed']));
+  assert.ok(model.getObjectByName('speed-boot-emblem') instanceof Mesh);
+  disposeModel(model);
+});

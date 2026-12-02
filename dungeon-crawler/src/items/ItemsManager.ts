@@ -68,7 +68,7 @@ export class ItemsManager implements ItemsModule {
       [cells[i], cells[j]] = [cells[j], cells[i]];
     }
     const inventory = this.options.inventory.snapshot(), mage = inventory.playerClass === 'mage';
-    const ids = ['potion-heal', 'potion-heal', 'repair-kit', ...(mage ? ['potion-mana', 'potion-mana'] : []), mage ? (floor % 2 ? 'staff-fast' : 'staff-impact') : (floor % 2 ? 'sword-short' : 'sword-heavy')];
+    const ids = ['potion-heal', 'potion-heal', 'potion-speed', 'repair-kit', ...(mage ? ['potion-mana', 'potion-mana'] : []), mage ? (floor % 2 ? 'staff-fast' : 'staff-impact') : (floor % 2 ? 'sword-short' : 'sword-heavy')];
     if (floor >= 2) {
       if (floor === 3 && mage)
         ids.push(positionRandom() < .5 ? 'necklace-wind' : 'necklace-power');
@@ -93,7 +93,7 @@ export class ItemsManager implements ItemsModule {
     // O modelo conserva suas proporções; só mudam o pivô e a posição no cenário.
     model.position.set(-center.x, -bounds.min.y, -center.z);
     object.add(model);
-    object.name = d.effect === 'heal' || d.effect === 'mana' ? 'potion' : d.id;
+    object.name = d.effect === 'heal' || d.effect === 'mana' || d.effect === 'speed' ? 'potion' : d.id;
     object.userData.itemId = item.id;
     const localBounds = new Box3().setFromObject(object);
     object.position.copy(position).setY(.06);

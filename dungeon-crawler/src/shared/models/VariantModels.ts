@@ -31,7 +31,7 @@ export function createVariantStaff(impact: boolean): Group {
 }
 
 export function createPotionModel(item: ItemView): Group {
-  const b = new ModelBuilder(), mana = item.definition.effect === 'mana';
+  const b = new ModelBuilder(), mana = item.definition.effect === 'mana', speed = item.definition.effect === 'speed';
   const liquid = b.material(item.definition.color, .45, 0, 'items/liquid.png');
   const neck = b.material('#a8c3bb', .35, .1), cork = b.material('#886440', .95);
   if (mana) {
@@ -40,11 +40,16 @@ export function createPotionModel(item: ItemView): Group {
   } else b.mesh(b.root, new SphereGeometry(.18, 12, 8), liquid, 0, .23, 0).scale.y = 1.1;
   b.mesh(b.root, new CylinderGeometry(.055, .065, .15, 8), neck, 0, .46, 0);
   b.mesh(b.root, new CylinderGeometry(.06, .06, .04, 8), cork, 0, .55, 0);
-  const label = b.material(mana ? '#ebd16d' : '#fff0db', .65);
+  const label = b.material(mana ? '#ebd16d' : speed ? '#ffe8a3' : '#fff0db', .65);
   if (mana) {
     const bolt = new Shape().moveTo(.015, .07).lineTo(-.04, -.005).lineTo(-.005, -.005)
       .lineTo(-.02, -.07).lineTo(.04, .015).lineTo(.005, .015).closePath();
     b.mesh(b.root, new ExtrudeGeometry(bolt, { depth: .008, bevelEnabled: false }), label, 0, .25, .15);
+  } else if (speed) {
+    const boot = new Shape().moveTo(-.045, .062).lineTo(.012, .062).lineTo(.012, -.002)
+      .lineTo(.058, -.018).lineTo(.062, -.045).lineTo(-.004, -.045)
+      .lineTo(-.010, -.034).lineTo(-.022, -.034).lineTo(-.024, -.045).lineTo(-.048, -.045).closePath();
+    b.mesh(b.root, new ExtrudeGeometry(boot, { depth: .012, bevelEnabled: false }), label, 0, .24, .175).name = 'speed-boot-emblem';
   } else {
     b.mesh(b.root, new BoxGeometry(.035, .13, .012), label, 0, .25, .177);
     b.mesh(b.root, new BoxGeometry(.11, .035, .012), label, 0, .25, .177);

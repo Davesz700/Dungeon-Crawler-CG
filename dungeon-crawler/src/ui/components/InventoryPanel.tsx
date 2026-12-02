@@ -135,5 +135,8 @@ export function InventoryHotbar({ state, actions }: { state: UIState; actions: U
         {inv.abilityRemaining > 0 ? `Ativo ${inv.abilityRemaining.toFixed(1)}s` : `${inv.abilityCooldown.toFixed(1)}s`}
       </Typography>}
     </Stack>}
+    {(inv.speedRemaining ?? 0) > 0 && <Typography variant="caption" data-speed-buff sx={{ fontSize: 11, color: 'success.main', fontWeight: 700, px: .5 }}>
+      Velocidade {inv.speedRemaining?.toFixed(1)}s
+    </Typography>}
   </Stack>;
 }

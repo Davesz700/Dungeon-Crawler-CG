@@ -97,7 +97,7 @@
         assert(viewport.querySelectorAll("canvas").length === 1, "canvas único");
         await waitFor(() => ui.textContent.includes("80 / 80") && ui.textContent.includes("Cajado"), "HUD do Player");
         assert(ui.textContent.includes("Seed"), "HUD mostra a seed do andar");
-        assert(services.scene.getObjectByName("items")?.children.length === 6, "suprimentos e arma garantidos do Mago na cena");
+        assert(services.scene.getObjectByName("items")?.children.length === 7, "suprimentos e arma garantidos do Mago na cena");
         const [zombie] = modules.enemies.getTargets();
         assert(modules.combat === combat && targets.get(modules.player.id) === modules.player && targets.get(zombie.id) === zombie, "Combat recebe Player e zumbi reais");
         assert(combatUpdates > 0, "Combat atualizado pelo loop");

@@ -55,7 +55,7 @@ export function createPotionModel(item: ItemView): Group {
 /** Adornos pertencem ao próprio modelo e seguem sua limpeza e aparência de quebra. */
 export function addItemDetails(model: Group, item: ItemView): void {
   const d = item.definition, style = d.visual?.modelStyle;
-  if (!style || style === 'fast-staff' || style === 'impact-staff') return;
+  if (!style || style === 'spear' || style === 'fast-staff' || style === 'impact-staff') return;
   const b = new ModelBuilder();
   b.root.name = 'item-details';
   const gold = b.material('#dfc371', .4, .5);

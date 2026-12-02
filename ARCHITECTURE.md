@@ -737,8 +737,9 @@ pilhas, compatibilidade de classe, colares iniciais e distribuição do loot.
 
 Direção escolhida:
 
-- Uma arma de cada classe é inicial; duas alternativas por classe oferecem
-  escolhas de alcance, ritmo, custo e durabilidade, sem afixos aleatórios.
+- Uma arma de cada classe é inicial; alternativas por classe oferecem escolhas
+  de alcance, ritmo, custo e durabilidade, sem afixos aleatórios (Guerreiro com
+  três alternativas, incluindo a lança, e Mago com duas).
 - Duas curas e um kit são garantidos em cada andar jogável; Mago também encontra
   duas poções de mana. Equipamentos e acessórios ficam em pontos de exploração.
 - Derrotas concedem pontos e podem gerar consumíveis extras: chance de 20%,

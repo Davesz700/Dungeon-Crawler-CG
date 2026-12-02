@@ -15,8 +15,9 @@ estão na seção 21 de [ARCHITECTURE.md](../../ARCHITECTURE.md).
 - `contracts/equipment.ts`: dados compartilhados, snapshots e interface do
   inventário; sem dependência de implementações de Player ou UI.
 - `shared/models/ItemModel.ts` e `EquipmentModels.ts`: malhas, UVs, materiais,
-  proporções e aparência de quebra usados no chão, na mão e no corpo. A seleção
-  por mira usa o volume da peça, incluindo o topo de cajados, com tolerância de
+  proporções e aparência de quebra usados no chão, na mão e no corpo; a lança
+  tem haste longa, empunhadura e ponta próprias. A seleção por mira usa o
+  volume da peça, incluindo o topo de cajados e da lança, com tolerância de
   0,15 unidade; o limite de duas unidades e a oclusão por paredes permanecem.
 - `shared/models/VariantModels.ts`: cajados alternativos, detalhes das sete
   armaduras reforçadas, colares e frascos distintos de cura/mana. O corpo
@@ -71,7 +72,7 @@ recarga, crítico e limpeza. `inventory-browser.html` exercita UI e módulos rea
 com teclado, mouse e relógio controlado; simula apenas Pointer Lock e fixa o
 sorteio de crítico no trecho que verifica o multiplicador.
 `item-models.test.mjs` compara as malhas/UVs/materiais das representações, verifica
-os 31 itens do catálogo e a atualização visual após quebra e reparo.
+os 32 itens do catálogo e a atualização visual após quebra e reparo.
 
 Valores do catálogo e disponibilidade de loot são iniciais: balanceamento de
 partidas reais e Pointer Lock humano continuam exigindo teste manual. Chefe,

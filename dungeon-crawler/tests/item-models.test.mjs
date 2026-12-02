@@ -64,6 +64,19 @@ test('todas as armas e escudo coincidem na mão, no corpo e no modelo do pickup'
   }
 });
 
+test('lança tem haste longa, ponta própria e empunhadura com a cor do catálogo', () => {
+  const definition = CATALOG.spear, model = createItemModel(view(definition));
+  assert.ok(model.getObjectByName('spear-blade') instanceof Mesh, 'ponta de lança nomeada');
+  assert.equal(model.getObjectByName('sword-blade'), undefined, 'não reutiliza a lâmina da espada');
+  const height = root => { const bounds = new Box3().setFromObject(root); return bounds.max.y - bounds.min.y; };
+  const sword = createItemModel(view(CATALOG['sword-basic']));
+  assert.ok(height(model) > height(sword), 'alcance maior aparece no comprimento');
+  const grips = [];
+  model.traverse(part => { if (part instanceof Mesh) [part.material].flat().forEach(material => material.name === 'spear-grip' && grips.push(material)); });
+  assert.equal(grips.length, 1); assert.equal(grips[0].color.getHexString(), '7a5230');
+  disposeModel(model); disposeModel(sword);
+});
+
 test('armaduras e colares básicos/reforçados usam as mesmas peças no corpo e no chão', () => {
   const names = { head: ['helmet', 'hat'], chest: ['chestplate', 'tunic'], legs: ['leggings', ''], boots: ['boots', 'boots'], necklace: ['', 'necklace'] };
   for (const definition of Object.values(CATALOG).filter(d => d.slot in names)) {

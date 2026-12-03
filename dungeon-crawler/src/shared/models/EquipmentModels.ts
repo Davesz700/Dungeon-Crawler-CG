@@ -33,6 +33,25 @@ export function createSwordModel(): Group {
   return b.root;
 }
 
+export function createBattleAxeModel(): Group {
+  const b = new ModelBuilder();
+  const handle = b.material('#b5773f', .9, 0, 'weapons/wood.jpg', .25, 2.8);
+  handle.name = 'axe-grip';
+  const metal = b.material('#c4d2d8', .35, .65, 'weapons/metal.jpg', .8, .8);
+  b.mesh(b.root, new CylinderGeometry(.018, .022, .56, 8), handle, 0, .18, 0);
+
+  const outline = new Shape()
+    .moveTo(-.07, -.04).lineTo(.04, -.04)
+    .lineTo(.16, .02).lineTo(.18, .12)
+    .lineTo(.13, .20).lineTo(.02, .18)
+    .lineTo(-.04, .11).closePath();
+  const blade = new ExtrudeGeometry(outline, { depth: .025, bevelEnabled: true, bevelSize: .006, bevelThickness: .004, bevelSegments: 1, steps: 1 });
+  blade.translate(0, 0, -.0125);
+  b.mesh(b.root, blade, metal, -.02, .43, 0).name = 'axe-blade';
+  b.mesh(b.root, new BoxGeometry(.09, .035, .055), metal, 0, .47, 0);
+  return b.root;
+}
+
 export function createShieldModel(): Group {
   const b = new ModelBuilder();
   const rim = b.material('#ffffff', .8, 0, 'weapons/wood.jpg', 4.2, .12);

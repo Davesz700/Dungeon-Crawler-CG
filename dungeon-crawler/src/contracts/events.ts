@@ -24,6 +24,7 @@ export interface GameEvents {
   "ui:set-light": { id: LightId; enabled: boolean; };
   "ui:reset-lights": undefined;
   "view:camera-changed": { mode: CameraMode; };
+  "player:attack": { kind: "melee" | "projectile"; };
   "world:lighting-changed": LightingState;
   "combat:hit": {
     attackerId: string;

@@ -68,7 +68,7 @@ export class ItemsManager implements ItemsModule {
       [cells[i], cells[j]] = [cells[j], cells[i]];
     }
     const inventory = this.options.inventory.snapshot(), mage = inventory.playerClass === 'mage';
-    const ids = ['potion-heal', 'potion-heal', 'potion-speed', 'repair-kit', ...(mage ? ['potion-mana', 'potion-mana'] : []), mage ? (floor % 2 ? 'staff-fast' : 'staff-impact') : (floor % 2 ? 'sword-short' : 'sword-heavy')];
+    const ids = ['potion-heal', 'potion-heal', 'potion-speed', 'repair-kit', ...(mage ? ['potion-mana', 'potion-mana'] : []), mage ? (floor % 2 ? 'staff-fast' : 'staff-impact') : (floor % 3 === 0 ? 'axe-battle' : floor % 2 ? 'sword-short' : 'sword-heavy')];
     if (floor >= 2) {
       if (floor === 3 && mage)
         ids.push(positionRandom() < .5 ? 'necklace-wind' : 'necklace-power');

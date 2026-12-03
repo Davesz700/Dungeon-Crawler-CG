@@ -115,6 +115,19 @@ test('trocar variantes no mesmo corpo substitui detalhes e preserva a camada ele
   avatar.dispose(); inventory.dispose();
 });
 
+test('machado de batalha usa lâmina metálica e cabo próprio em todas as representações', () => {
+  const model = createItemModel(view(CATALOG['axe-battle']));
+  assert.ok(model.getObjectByName('axe-blade') instanceof Mesh);
+  let hasWoodGrip = false;
+  model.traverse(part => {
+    if (!(part instanceof Mesh)) return;
+    for (const material of [part.material].flat())
+      if (material.name === 'axe-grip') hasWoodGrip = true;
+  });
+  assert.ok(hasWoodGrip, 'o cabo usa sua identidade visual própria');
+  disposeModel(model);
+});
+
 test('poção de velocidade cria frasco com emblema de bota isolado', () => {
   const model = createItemModel(view(CATALOG['potion-speed']));
   assert.ok(model.getObjectByName('speed-boot-emblem') instanceof Mesh);

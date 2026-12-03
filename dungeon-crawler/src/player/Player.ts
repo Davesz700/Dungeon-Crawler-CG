@@ -227,6 +227,7 @@ export class Player implements PlayerModule {
         if (result.kind === 'projectile' || result.hits.length > 0) this.inventory?.wearWeapon(equipment.weaponId);
       }
     })) return;
+    this.events.emit("player:attack", { kind: profile.kind });
     this.vitals.spend(profile.cost);
     this.viewModel.playAttack();
   }

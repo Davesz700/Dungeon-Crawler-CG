@@ -91,8 +91,8 @@ try {
  const manaAfter=modules.player.getHUDData().resource;assert(manaAfter<manaBefore,'Mago gasta mana');await key('Digit2');assert(modules.player.getHUDData().resource>manaAfter&&inv.snapshot().consumables[1].quantity===1,'2 usa poção de mana');
  inv.takeStack(1);inv.collect(inv.create('potion-speed',1));await frame();
  assert(document.querySelector('[data-quick-slot="1"] [data-item-icon="speed"]'),'ícone de poção de velocidade na barra');
- await inspectSlot('[data-quick-slot="1"]','potion-speed',['Poção de velocidade','+50%','10 s']);
- await key('Digit2');assert(inv.snapshot().abilityRemaining>0&&Math.abs(inv.bonuses().movement-2)<1e-6&&inv.snapshot().speedRemaining>9,'2 ativa poção de velocidade');
+ await inspectSlot('[data-quick-slot="1"]','potion-speed',['Poção de velocidade','+30%','10 s']);
+ await key('Digit2');assert(inv.snapshot().abilityRemaining>0&&Math.abs(inv.bonuses().movement-1.8)<1e-6&&inv.snapshot().speedRemaining>9,'2 ativa poção de velocidade');
  await wait(()=>document.querySelector('[data-speed-buff]'),'indicador de bônus de velocidade na barra');
  game.dispose();assert(!callback,'dispose encerra loop');result.textContent='PASS: ícones de Guerreiro/Mago, tooltips acessíveis, inventário pausado, E/1/2/F, coleta, troca, pilhas, reparo/cancelamento, críticos, desgaste, persistência, reinício, mana, velocidade e colar';result.dataset.status='passed';
 }catch(error){game?.dispose();result.textContent=`FAIL: ${error.stack}`;result.dataset.status='failed';console.error(error);}

@@ -1,7 +1,7 @@
 import type { BonusStat, EquipmentBonuses, EquipmentSlot, InventoryModule, InventorySnapshot, ItemInstance, ItemView } from '../contracts/equipment';
 import type { EventBus } from '../contracts/event-bus';
 import type { PlayerClass } from '../contracts/game';
-import { CLASS_SLOTS, definition } from './catalog.ts';
+import { CLASS_SLOTS, definition, SPEED_POTION_EFFECT } from './catalog.ts';
 import { seededRandom } from '../shared/random.ts';
 export class Inventory implements InventoryModule {
   private equipment: Partial<Record<EquipmentSlot, ItemInstance>> = {};
@@ -75,7 +75,7 @@ export class Inventory implements InventoryModule {
       if (this.active[stat])
         sums[stat] += this.active[stat].bonus;
     if (this.speedRemaining > 0)
-      sums.movement += .5;
+      sums.movement += SPEED_POTION_EFFECT.bonus;
     const f = this.factor(weapon);
     return { weapon: { ...w }, weaponId: weapon.id, damage: (1 + sums.damage) * f, health: 1 + sums.health, resource: 1 + sums.resource, movement: 1 + sums.movement, attackSpeed: (1 + sums.attackSpeed) * f, precision: Math.min(.5, w.precision * (1 + sums.precision) * f), protection: Math.min(.75, 1 - remaining), block };
   }
@@ -125,7 +125,7 @@ export class Inventory implements InventoryModule {
     if (d.effect === 'speed') {
       if (this.speedRemaining > 0)
         return false;
-      this.speedRemaining = 10;
+      this.speedRemaining = SPEED_POTION_EFFECT.duration;
       this.consume(index);
       return true;
     }

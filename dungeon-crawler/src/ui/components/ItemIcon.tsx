@@ -1,7 +1,7 @@
 import type { EquipmentSlot, ItemView } from '../../contracts/equipment';
 import type { PlayerClass } from '../../contracts/game';
 
-type IconKind = EquipmentSlot | 'hat' | 'robe' | 'staff' | 'heal' | 'mana' | 'speed' | 'repair' | 'consumable';
+type IconKind = EquipmentSlot | 'spear' | 'hat' | 'robe' | 'staff' | 'heal' | 'mana' | 'speed' | 'repair' | 'consumable';
 
 function iconKind(slot: EquipmentSlot | undefined, item: ItemView | null | undefined, playerClass: PlayerClass): IconKind {
   const definition = item?.definition;

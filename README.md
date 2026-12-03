@@ -151,7 +151,9 @@ Os mesmos ícones aparecem nos atalhos da HUD, na comparação e no reparo.
 Comparação de equipamento exige confirmação e deixa a peça anterior no chão com
 sua durabilidade/recarga. Pilhas podem ser deixadas inteiras no chão pelo painel.
 Consumíveis são guardados ao coletar. Cura restaura até 25 HP; mana até 40; kit
-repara um equipamento a 100%. Sem efeito ou alvo válido, não há consumo.
+repara um equipamento a 100%. A poção de velocidade concede +30% de movimento
+por 10 s, sem consumir outra enquanto o efeito estiver ativo. Sem efeito ou alvo
+válido, não há consumo.
 
 Armaduras/acessórios combinam proteção multiplicativamente, até 75%; escudo age
 sobre o restante. Precisão é a chance de crítico, limitada a 50%, com dano 2× e
@@ -163,6 +165,8 @@ conjunto inicial e remove o loot anterior. Anéis não sofrem desgaste.
 O catálogo tipado em `src/items/catalog.ts` inclui alternativas de armas,
 armaduras reforçadas, anéis, dois colares e consumíveis. Cada andar jogável tem
 suprimentos e equipamento garantidos, mais drops extras limitados de inimigos.
+O Guerreiro encontra espada curta, espada pesada, lança e machado de batalha
+nos andares 1, 2, 3 e 4, respectivamente.
 Os modelos em `src/shared/models/` são usados pelos itens no chão, pelas armas
 em primeira pessoa e pelos equipamentos do corpo. Malhas, UVs, texturas,
 proporções das variantes e aparência de quebra são compartilhados; o chão
@@ -172,7 +176,9 @@ Guia do módulo em [docs/modules/items.md](docs/modules/items.md).
 
 A UI exibe score, durabilidade, consumíveis, recarga e avisos. Score soma pontos
 somente por inimigos derrotados pelo Player, preserva entre andares e zera em
-reinício. Não há áudio implementado.
+reinício. Há sons sintéticos para ataques do Player, impactos, derrotas, coleta e
+transições de interface. O áudio é ativado após interação e falhas de dispositivo
+não interrompem o jogo; os nós sonoros são liberados ao terminar cada nota.
 
 ## Pendências dos módulos
 
@@ -181,7 +187,7 @@ reinício. Não há áudio implementado.
 - **Items / Player / UI:** validar os valores iniciais e a economia do catálogo
   em partidas completas. Inventário, coleta, equipamento, crítico, reparo,
   proteção e habilidades já estão implementados.
-- **Acabamento:** áudio e tochas interativas.
+- **Acabamento:** expandir o áudio e implementar tochas interativas.
 
 ## Preparação da integração de Combat
 
@@ -273,7 +279,8 @@ Foco pedido pelo PM: spawn dos inimigos, dentro da entrega "Jogabilidade, intera
   - `enemies:floor-cleared { floor, defeated }`.
   - Core soma os pontos das derrotas causadas pelo Player; UI exibe os totais e as eliminações. Alcançar o quinto andar dispara a vitória. Limpar o andar interrompe reforços e publica um aviso, sem bloquear a saída.
 - **Escudo:** golpe inimigo que bate no escudo erguido deixa o inimigo atordoado por mais tempo (zumbi 0,9 s, slime 1,1 s) e o empurra para trás (0,9 u e 1,6 u), abrindo espaço para o contra-ataque.
-- **Sinais para sons:** `enemy:attack` (preparação e golpe), `enemy:blocked` e `enemy:reinforcement`, além de `enemy:defeated` e `combat:hit`. Ainda não existe módulo de áudio; ver pendências no doc do módulo.
+- **Sinais para sons:** `enemy:attack` (preparação e golpe), `enemy:blocked` e `enemy:reinforcement`, além de `enemy:defeated` e `combat:hit`. O `SoundManager` já observa ataques do Player, impactos e coleta; os sinais
+  específicos de preparação, bloqueio e reforço permitem expandir os sons depois.
 - **Ferramenta:** `node --experimental-strip-types scripts/spawn/export-spawn-maps.mjs` gera mapas do spawn antes/depois em `docs/entrega-05/spawn/` (local).
 
 Na verificação desta entrega, `npm test` passou com 121 testes; `npm run typecheck`, `npm run build` e `npm run test:browser` também passaram.

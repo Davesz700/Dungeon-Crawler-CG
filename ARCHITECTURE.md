@@ -487,7 +487,7 @@ Os testes de infraestrutura, combate, navegação e IA são complementados pelo 
 - GameSession mantém Player → Entities → Combat → Items; fora de `playing` não atualiza gameplay. Morte do Player via Combat publica `entity:died` e aciona `game-over` pelo Core.
 - Antes de trocar/reiniciar, Core limpa Combat (registros, projéteis e impactos), depois inimigos, itens e cenário. Novo andar recebe os novos registros e preserva HP do Player. Reinício restaura atributos/classe, andar e apresentação. Texturas são reutilizadas entre andares e liberadas no descarte do gerenciador.
 - Player remove e descarta a geometria/material do marcador de inspeção no descarte. `GameModules.dispose`, callback opcional e aditivo, libera recursos exclusivos da composição após os módulos; `composeApp` o usa para desconectar e descartar a textura de fundo do céu.
-- UI observa eventos de coleta, bloqueio, reforço e andar limpo e apresenta avisos breves. A duração de 3 segundos usa `UIModule.update(deltaTime)` e para na pausa. Troca de andar, reinício, menu, telas finais e descarte limpam o aviso. Não há módulo de áudio.
+- UI observa eventos de coleta, bloqueio, reforço e andar limpo e apresenta avisos breves. A duração de 3 segundos usa `UIModule.update(deltaTime)` e para na pausa. Troca de andar, reinício, menu, telas finais e descarte limpam o aviso. `SoundManager`, no Core, já implementa áudio sintético por eventos; detalhes na seção 22.
 - A vista elevada desativa somente os controles do Player. Inimigos continuam percebendo, perseguindo e atacando, inclusive podendo causar derrota. A UI comunica esse comportamento; inspeção não equivale a pausa.
 
 ### 19.2 Colisões e limitações
@@ -802,3 +802,28 @@ A verificação desta alteração passou em TypeScript/build, 29 arquivos de tes
 de lógica e nas seis verificações de navegador. Os testes de modelos comparam
 malhas, UVs e materiais, verificam quebra/reparo e descarte de recursos; a coleta
 também é verificada mirando o topo do cajado e com obstrução por parede.
+
+
+## 22. Integração dos merges de conteúdo e áudio — 03/12/2026
+
+- Os PRs #11–#18 acrescentaram feedback de críticos, catálogo/fábrica de inimigos,
+  testes de combate com itens, skill de criação de inimigos, lança, poção de
+  velocidade e sons sintéticos, além de ajustes de interface. O machado de batalha
+  também está no catálogo integrado.
+- A rotação de armas do Guerreiro cobre os quatro andares jogáveis: curta,
+  pesada, lança e machado. A poção segue o design de +30% de movimento por 10 s;
+  efeito e tooltip usam `SPEED_POTION_EFFECT`, com duração por tempo simulado.
+- `SoundManager` pertence ao `Game`, observa o EventBus e não cria outro loop.
+  Interações da UI desbloqueiam o AudioContext; transições aceitas de estado
+  produzem feedback tanto para teclado quanto para botões. Dano nulo não toca
+  som de ferimento. Notas encerradas são desconectadas; mudanças de estado
+  interrompem notas anteriores. `dispose` remove inscrições, encerra notas e
+  fecha o contexto uma única vez. Falha de criação, retomada ou fechamento do
+  dispositivo de áudio não deve interromper o jogo.
+- Na revisão foram corrigidos o fechamento ausente do construtor do machado,
+  o tipo de ícone da lança, sua ausência no loot e a divergência do bônus de
+  velocidade. Os catálogos e a lógica de críticos dos inimigos foram preservados.
+- Verificação: TypeScript, build, 187 testes de lógica e oito cenários de
+  navegador aprovados. O cenário de áudio usa nós Web Audio reais em
+  OfflineAudioContext para verificar o sinal gerado, sua duração e o descarte,
+  sem depender de alto-falantes ou da política de autoplay.

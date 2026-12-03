@@ -65,23 +65,23 @@ test('trocar colar preserva efeitos distintos já iniciados até sua duração o
  inv.update(1);assert.equal(inv.bonuses().movement,1);
 });
 
-test('poção de velocidade aplica +50% por 10 s, evita consumo redundante e soma com colar',()=>{
+test('poção de velocidade aplica +30% por 10 s, evita consumo redundante e soma com colar',()=>{
  for(const kind of ['warrior','mage']){
   const {inv}=setup(kind);
   inv.takeStack(1);
   assert.equal(inv.collect(inv.create('potion-speed',2)),2);
   assert.equal(inv.use(1,()=>0,()=>0),true);
   assert.equal(inv.snapshot().consumables[1].quantity,1);
-  assert.ok(Math.abs(inv.bonuses().movement-1.5)<1e-9);
+  assert.ok(Math.abs(inv.bonuses().movement-1.3)<1e-9);
   assert.ok(inv.snapshot().speedRemaining>9.9);
   assert.equal(inv.use(1,()=>0,()=>0),false,'não consome enquanto o efeito da poção está ativo');
   assert.equal(inv.snapshot().consumables[1].quantity,1);
   if(kind==='mage'){
    inv.equip(inv.create('necklace-wind'));
    assert.equal(inv.activate(),true);
-   assert.ok(Math.abs(inv.bonuses().movement-2)<1e-9);
+   assert.ok(Math.abs(inv.bonuses().movement-1.8)<1e-9);
    inv.update(5);
-   assert.ok(Math.abs(inv.bonuses().movement-1.5)<1e-9);
+   assert.ok(Math.abs(inv.bonuses().movement-1.3)<1e-9);
   }
   inv.update(10);
   assert.equal(inv.bonuses().movement,1);

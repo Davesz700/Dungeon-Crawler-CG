@@ -216,8 +216,9 @@ e da saída, sem exigir derrotar todos os inimigos:
 - **Ambas as classes:** duas poções de cura, uma poção de velocidade e um kit universal por andar.
 - **Mago:** também duas poções de mana por andar.
 - **Uma arma compatível por andar**, alternando entre as alternativas da classe
-  (Guerreiro: espada curta, espada pesada e lança; Mago: cajado ágil e cajado de
-  impacto). Colocar em sala opcional quando possível para recompensar exploração.
+  (Guerreiro: andar 1, espada curta; andar 2, espada pesada; andar 3, lança;
+  andar 4, machado de batalha. Mago: alternar cajado ágil e cajado de impacto).
+  Colocar em sala opcional quando possível para recompensar exploração.
 - Andar 2: um anel; andar 3: um colar para Mago ou um anel para Guerreiro;
   andar 4: um anel. Escolher a definição por seed, sem repetir o acessório
   equipado quando houver outra opção válida.

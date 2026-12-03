@@ -2,6 +2,8 @@ import type { EquipmentSlot, ItemDefinition, WeaponData } from '../contracts/equ
 import type { PlayerClass } from '../contracts/game';
 const warrior = ['warrior'] as const, mage = ['mage'] as const, both = ['warrior', 'mage'] as const;
 const entries: ItemDefinition[] = [];
+/** Parâmetros compartilhados pelo efeito e pela apresentação da poção. */
+export const SPEED_POTION_EFFECT = Object.freeze({ bonus: .3, duration: 10 });
 function weapon(id: string, name: string, classes: readonly PlayerClass[], durability: number, data: WeaponData, visual?: ItemDefinition['visual']) {
   entries.push({ id, name, classes, durability, weapon: data, visual, slot: 'weapon', category: 'equipment', color: classes[0] === 'warrior' ? '#9da9ae' : '#7fc8ff' });
 }

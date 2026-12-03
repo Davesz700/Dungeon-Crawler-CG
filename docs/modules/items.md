@@ -7,7 +7,9 @@ estão na seção 21 de [ARCHITECTURE.md](../../ARCHITECTURE.md).
 ## Componentes
 
 - `catalog.ts`: definições imutáveis e tipadas de armas, proteção, anéis, colares,
-  cura, mana e kit universal, com validações na inicialização.
+  poções de cura, mana e velocidade, kit universal e quatro armas alternativas
+  do Guerreiro (espada curta, espada pesada, lança e machado de batalha), com
+  validações na inicialização.
 - `Inventory.ts`: exemplares, equipamento por classe, dois espaços de cinco
   consumíveis, atributos, RNG de crítico, desgaste, reparo, recargas e ativos.
 - `ItemsManager.ts`: objetos no chão, garantias por andar, loot por derrota,
@@ -20,7 +22,7 @@ estão na seção 21 de [ARCHITECTURE.md](../../ARCHITECTURE.md).
   volume da peça, incluindo o topo de cajados e da lança, com tolerância de
   0,15 unidade; o limite de duas unidades e a oclusão por paredes permanecem.
 - `shared/models/VariantModels.ts`: cajados alternativos, detalhes das sete
-  armaduras reforçadas, colares e frascos distintos de cura/mana. O corpo
+  armaduras reforçadas, colares e frascos distintos de cura, mana e velocidade. O corpo
   substitui a peça ao mudar sua definição e preserva a camada de câmera elevada.
 
 ## Fluxo jogável
@@ -31,7 +33,9 @@ com HP cheio; excedentes ficam no chão. Troca de equipamentos abre comparação
 pausada, exige confirmação e devolve o exemplar anterior preservando seu estado.
 
 1 e 2 usam os consumíveis correspondentes. Cura restaura até 25 HP; mana até 40,
-somente no Mago; ausência de efeito não consome. Kit abre seleção pausada,
+somente no Mago; a poção de velocidade concede +30% de movimento por 10 s e não
+consome outra unidade enquanto o efeito estiver ativo. Ausência de efeito não
+consome. Kit abre seleção pausada,
 restaura um equipamento a 100% e só é consumido após reparo válido. É possível
 reparar antes da quebra e deixar uma pilha inteira no chão, com confirmação.
 
@@ -72,7 +76,7 @@ recarga, crítico e limpeza. `inventory-browser.html` exercita UI e módulos rea
 com teclado, mouse e relógio controlado; simula apenas Pointer Lock e fixa o
 sorteio de crítico no trecho que verifica o multiplicador.
 `item-models.test.mjs` compara as malhas/UVs/materiais das representações, verifica
-os 32 itens do catálogo e a atualização visual após quebra e reparo.
+os 34 itens do catálogo e a atualização visual após quebra e reparo.
 
 Valores do catálogo e disponibilidade de loot são iniciais: balanceamento de
 partidas reais e Pointer Lock humano continuam exigindo teste manual. Chefe,

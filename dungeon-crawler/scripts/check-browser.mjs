@@ -80,7 +80,7 @@ try {
   await call("Page.enable", {}, sessionId);
   await call("Emulation.setFocusEmulationEnabled", { enabled: true }, sessionId);
   const pageFilter = process.argv.find((argument) => argument.startsWith("--page="))?.slice(7);
-  const pages = ["browser.html", "inventory-browser.html", "combat-browser.html", "progression-browser.html?fast-reinforcements", "textures-browser.html", "textures-browser.html?uv-checker", "room-fog-browser.html"]
+  const pages = ["browser.html", "inventory-browser.html", "combat-browser.html", "progression-browser.html?fast-reinforcements", "textures-browser.html", "textures-browser.html?uv-checker", "room-fog-browser.html", "sound-browser.html"]
     .filter((page) => !pageFilter || page.split("?")[0] === pageFilter);
   assert.ok(pages.length > 0, `Página de teste desconhecida: ${pageFilter}`);
   for (const page of pages) {

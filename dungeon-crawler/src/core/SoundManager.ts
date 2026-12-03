@@ -21,19 +21,25 @@ export class SoundManager {
   private context: SynthContext | null;
   private readonly subscriptions: (() => void)[] = [];
   private readonly masterVolume: number;
+  private disposed = false;
+  private readonly voices = new Set<{ oscillator: OscillatorNode; gain: GainNode }>();
 
   constructor(events: EventBusContract, options: SoundManagerOptions = {}) {
     this.context = options.context ?? null;
-    this.masterVolume = options.masterVolume ?? .12;
+    const volume = options.masterVolume ?? .12;
+    this.masterVolume = Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : .12;
     this.subscriptions.push(
-      events.on("ui:start-game", () => { this.unlock(); this.play("ui"); }),
-      events.on("ui:inventory-action", () => { this.unlock(); this.play("ui"); }),
+      events.on("ui:start-game", () => { this.unlock(); }),
+      events.on("ui:inventory-action", () => { this.unlock(); }),
       events.on("ui:pause", () => { this.unlock(); }),
-      events.on("ui:resume", () => { this.unlock(); this.play("ui"); }),
-      events.on("ui:restart", () => { this.unlock(); this.play("ui"); }),
-      events.on("ui:main-menu", () => { this.unlock(); this.play("ui"); }),
+      events.on("ui:resume", () => { this.unlock(); }),
+      events.on("ui:restart", () => { this.unlock(); }),
+      events.on("ui:main-menu", () => { this.unlock(); }),
+      // Observa a transição aceita: funciona tanto com teclado quanto com botões.
+      events.on("game:state-changed", () => { this.stopVoices(); this.play("ui"); }),
       events.on("player:attack", ({ kind }) => this.play(kind)),
       events.on("combat:hit", ({ hit }) => {
+        if (hit.damageDealt <= 0) return;
         if (hit.targetId === "player") this.play("player-damage");
         else this.play(hit.killed ? "enemy-died" : "enemy-damage");
       }),
@@ -42,26 +48,51 @@ export class SoundManager {
   }
 
   unlock(): void {
-    if (!this.context) {
-      const AudioContextConstructor = globalThis as typeof globalThis & {
-        AudioContext?: new () => SynthContext;
-        webkitAudioContext?: new () => SynthContext;
-      };
-      const Constructor = AudioContextConstructor.AudioContext ?? AudioContextConstructor.webkitAudioContext;
-      if (Constructor) this.context = new Constructor();
+    if (this.disposed) return;
+    try {
+      if (!this.context) {
+        const AudioContextConstructor = globalThis as typeof globalThis & {
+          AudioContext?: new () => SynthContext;
+          webkitAudioContext?: new () => SynthContext;
+        };
+        const Constructor = AudioContextConstructor.AudioContext ?? AudioContextConstructor.webkitAudioContext;
+        if (Constructor) this.context = new Constructor();
+      }
+      if (this.context?.state !== "closed" && this.context?.state !== "running") {
+        void this.context?.resume?.().catch(() => {});
+      }
+    } catch {
+      // Falha/indisponibilidade de áudio não interrompe a partida.
     }
-    void this.context?.resume?.();
   }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     for (const unsubscribe of this.subscriptions) unsubscribe();
     this.subscriptions.length = 0;
-    void this.context?.close?.();
+    this.stopVoices();
+    try { void this.context?.close?.().catch(() => {}); } catch { /* Contexto já encerrado. */ }
+    this.context = null;
+  }
+
+  private stopVoices(): void {
+    for (const voice of [...this.voices]) {
+      try { voice.oscillator.stop(); } catch { /* Oscilador já encerrado. */ }
+      this.release(voice);
+    }
+  }
+
+  private release(voice: { oscillator: OscillatorNode; gain: GainNode }): void {
+    if (!this.voices.delete(voice)) return;
+    voice.oscillator.onended = null;
+    voice.oscillator.disconnect();
+    voice.gain.disconnect();
   }
 
   private play(name: SoundName): void {
-    this.unlock();
-    if (!this.context || this.context.state === "closed") return;
+    if (this.disposed || !this.context || this.masterVolume === 0) return;
+    if (this.context.state && this.context.state !== "running") return;
     const preset = {
       melee: [110, 55, .09, "square"],
       projectile: [420, 720, .12, "sine"],
@@ -74,6 +105,9 @@ export class SoundManager {
     const [start, end, duration, type] = preset[name];
     const oscillator = this.context.createOscillator();
     const gain = this.context.createGain();
+    const voice = { oscillator, gain };
+    this.voices.add(voice);
+    oscillator.onended = () => this.release(voice);
     const now = this.context.currentTime;
     oscillator.type = type;
     oscillator.frequency.setValueAtTime(start, now);

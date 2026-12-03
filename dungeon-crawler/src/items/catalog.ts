@@ -8,6 +8,7 @@ function weapon(id: string, name: string, classes: readonly PlayerClass[], durab
 weapon('sword-basic', 'Espada básica', warrior, 40, { kind: 'melee', damage: 25, interval: .6, cost: 15, precision: .1, range: 2 }, { gripColor: '#ffe04b' });
 weapon('sword-short', 'Espada curta', warrior, 32, { kind: 'melee', damage: 18, interval: .4, cost: 10, precision: .12, range: 1.4 }, { bladeScale: .7, gripColor: '#65d878' });
 weapon('sword-heavy', 'Espada pesada', warrior, 50, { kind: 'melee', damage: 36, interval: .95, cost: 24, precision: .08, range: 2.4 }, { gripColor: '#f04f49' });
+weapon('spear', 'Lança', warrior, 34, { kind: 'melee', damage: 30, interval: .9, cost: 18, precision: .12, range: 3 }, { modelStyle: 'spear', gripColor: '#7a5230' });
 weapon('staff-basic', 'Cajado básico', mage, 32, { kind: 'projectile', damage: 30, interval: .5, cost: 20, precision: .1, range: 25, speed: 15 });
 weapon('staff-fast', 'Cajado ágil', mage, 28, { kind: 'projectile', damage: 22, interval: .38, cost: 12, precision: .1, range: 25, speed: 18 }, { modelStyle: 'fast-staff' });
 weapon('staff-impact', 'Cajado de impacto', mage, 40, { kind: 'projectile', damage: 42, interval: .8, cost: 28, precision: .08, range: 25, speed: 12 }, { modelStyle: 'impact-staff' });

@@ -26,6 +26,7 @@ export class PlayerViewModel {
   private signature = "";
   private playerClass: PlayerClass = "warrior";
   private orb: MeshStandardMaterial | null = null;
+  private spear = false;
   private swing = 0;
   private bob = 0;
 
@@ -41,6 +42,7 @@ export class PlayerViewModel {
     this.playerClass = playerClass;
     this.swing = 0;
     this.bob = 0;
+    this.spear = false;
     this.hand.visible = true;
     this.install(this.hand, playerClass === "warrior" ? createSwordModel() : createStaffModel());
     this.offHand.visible = playerClass === "warrior";
@@ -53,6 +55,7 @@ export class PlayerViewModel {
     if (signature === this.signature) return;
     this.clearMeshes();
     this.signature = signature;
+    this.spear = weapon?.definition.visual?.modelStyle === 'spear';
     this.hand.visible = !!weapon;
     this.offHand.visible = !!shield;
     if (weapon) this.install(this.hand, createItemModel(weapon));
@@ -100,9 +103,15 @@ export class PlayerViewModel {
   }
 
   private poseWarrior(t: number, bobY: number, blocking: boolean): void {
-    // Golpe: a espada desce da direita para o centro.
-    this.hand.position.set(0.28 - 0.12 * t, -0.3 + bobY + 0.05 * t, -0.45);
-    this.hand.rotation.set(-0.35 - 1.2 * t, 0, -0.2 + 0.9 * t);
+    if (this.spear) {
+      // Estocada: a lança já aponta à frente e avança no golpe.
+      this.hand.position.set(0.2 - 0.04 * t, -0.34 + bobY + 0.02 * t, -0.55 - 0.4 * t);
+      this.hand.rotation.set(-1.12 + 0.06 * t, 0, -0.06);
+    } else {
+      // Golpe: a espada desce da direita para o centro.
+      this.hand.position.set(0.28 - 0.12 * t, -0.3 + bobY + 0.05 * t, -0.45);
+      this.hand.rotation.set(-0.35 - 1.2 * t, 0, -0.2 + 0.9 * t);
+    }
     // Bloqueio: o escudo vem para o centro da tela.
     const shieldX = blocking ? -0.12 : -0.32;
     const shieldY = blocking ? -0.17 : -0.3;

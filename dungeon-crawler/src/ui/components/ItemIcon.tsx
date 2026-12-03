@@ -10,6 +10,7 @@ function iconKind(slot: EquipmentSlot | undefined, item: ItemView | null | undef
   const mage = definition ? definition.classes.includes('mage') && !definition.classes.includes('warrior') : playerClass === 'mage';
   if (equipmentSlot === 'head' && mage) return 'hat';
   if (equipmentSlot === 'chest' && mage) return 'robe';
+  if (equipmentSlot === 'weapon' && definition?.visual?.modelStyle === 'spear') return 'spear';
   if (equipmentSlot === 'weapon' && mage) return 'staff';
   return equipmentSlot ?? 'consumable';
 }
@@ -72,6 +73,12 @@ export function ItemIcon({ item, slot, playerClass, size = 52 }: {
         <path d="m8 23 17 17 4-4-17-17Z" fill="#c59b54" />
         <path d="m5 36 7 7-5 3-5-5Z" fill="#d8b66e" />
       </>}
+      {kind === 'spear' && <g transform="rotate(45 24 24)">
+        <path d="M24 44V14" stroke="#8b633e" strokeWidth="3.5" strokeLinecap="round" />
+        <path d="M24 40V30" stroke={item?.definition.visual?.gripColor ?? '#7a5230'} strokeWidth="5.5" strokeLinecap="round" />
+        <path d="M24 2 30 14 24 19 18 14Z" fill="currentColor" />
+        <path d="M24 5v12" stroke="#e0e7e4" strokeOpacity=".55" />
+      </g>}
       {kind === 'staff' && <>
         <path d="m30 15 5 4-23 26-5-4Z" fill="#8b633e" />
         <path d="m9 40 22-24" stroke="#dfc08e" strokeWidth="2" />

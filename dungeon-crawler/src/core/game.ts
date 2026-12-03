@@ -9,6 +9,7 @@ import { GameStateManager } from "./GameState.ts";
 import { InputManager } from "./InputManager.ts";
 import { CameraViews } from "./CameraViews.ts";
 import type { CameraMode } from "../contracts/presentation";
+import { SoundManager } from "./SoundManager.ts";
 
 export class Game {
   private readonly scene = new Scene();
@@ -16,6 +17,7 @@ export class Game {
   private readonly cameras = new CameraViews(this.camera);
   private readonly renderer = new WebGLRenderer({ antialias: true });
   private readonly events = new EventBus();
+  private readonly sound = new SoundManager(this.events);
   private readonly states = new GameStateManager(this.events);
   private readonly input = new InputManager();
   private readonly loop: GameLoop;
@@ -175,6 +177,7 @@ export class Game {
     this.subscriptions.length = 0;
     this.session?.dispose();
     this.input.dispose();
+    this.sound.dispose();
     this.events.dispose();
     this.scene.clear();
     this.renderer.dispose();

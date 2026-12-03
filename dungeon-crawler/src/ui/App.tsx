@@ -20,11 +20,32 @@ export function App({ store, actions }: { store: Store<UIState>; actions: UIActi
       )}
       {state.screen === "playing" && <InventoryHotbar state={state} actions={actions} />}
       {state.screen === "paused" && state.overlay.mode && <InventoryPanel state={state} actions={actions} />}
-      {state.screen === "playing" && state.cameraMode === "first-person" && <Box aria-hidden sx={{ position: "absolute", left: "50%", top: "50%", width: 5, height: 5, borderRadius: "50%", border: "1px solid white", pointerEvents: "none" }} />}
-      {state.screen === "playing" && state.cameraMode === "first-person" && state.focus && <Box sx={{ position: "absolute", top: "56%", left: "50%", transform: "translateX(-50%)", bgcolor: "rgba(0,0,0,.8)", p: 1, pointerEvents: "none" }}>E · {state.focus}</Box>}
+      {state.screen === "playing" && state.cameraMode === "first-person" && <Box aria-hidden sx={{
+        position: "absolute", left: "50%", top: "50%", width: 16, height: 16,
+        transform: "translate(-50%, -50%)", borderRadius: "50%",
+        border: "1px solid rgba(255,255,255,.78)", boxShadow: "0 0 8px rgba(227,173,99,.28)",
+        pointerEvents: "none",
+      }}>
+        <Box sx={{ position: "absolute", width: 2, height: 2, left: "50%", top: "50%", transform: "translate(-50%,-50%)", bgcolor: "primary.main", borderRadius: "50%" }} />
+      </Box>}
+      {state.screen === "playing" && state.cameraMode === "first-person" && state.focus && <Box sx={{
+        position: "absolute", top: "56%", left: "50%", transform: "translateX(-50%)",
+        bgcolor: "rgba(12,22,19,.92)", border: "1px solid", borderColor: "primary.main",
+        borderRadius: 1.5, px: 1.25, py: .75, boxShadow: "0 8px 24px #0008",
+        pointerEvents: "none", animation: "ui-slide-in .18s ease-out",
+      }}><Box component="kbd" sx={{ mr: 1, px: .75, py: .25, bgcolor: "primary.main", color: "primary.contrastText", borderRadius: .5 }}>E</Box>{state.focus}</Box>}
       {state.screen === "playing" && <SceneControls state={state} actions={actions} />}
       {(state.screen === "playing" || state.screen === "paused") && state.notification && (
-        <Box role="status" data-game-notification sx={{ zIndex: 1500, position: "absolute", top: 24, left: "50%", transform: "translateX(-50%)", maxWidth: "60vw", px: 2, py: 1, bgcolor: "rgba(19, 30, 38, 0.9)", color: "text.primary", borderRadius: 1.5, pointerEvents: "none", textAlign: "center" }}>
+        <Box role="status" data-game-notification sx={{
+          zIndex: 1500, position: "absolute", top: 24, left: "50%",
+          maxWidth: "60vw", px: 2, py: 1,
+          bgcolor: "rgba(12,22,19,.94)", color: "text.primary", borderRadius: 1.5,
+          border: "1px solid", borderColor: "primary.main",
+          boxShadow: "0 10px 30px #0008",
+          pointerEvents: "none", textAlign: "center",
+          animation: "ui-notice-in .22s ease-out",
+          backdropFilter: "blur(10px)",
+        }}>
           {state.notification}
         </Box>
       )}

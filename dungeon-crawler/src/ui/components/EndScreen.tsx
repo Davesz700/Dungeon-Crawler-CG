@@ -35,7 +35,7 @@ export function EndScreen({ outcome, floor, enemiesDefeated, score, playerClass,
   return (
     <Dialog
       open
-      slotProps={{ paper: { sx: { p: 4, width: 420, maxWidth: "90vw", textAlign: "center" } } }}
+      slotProps={{ paper: { sx: { p: 4, width: 420, maxWidth: "90vw", textAlign: "center", borderTop: "3px solid", borderColor: accent } } }}
     >
       <Box sx={{ color: accent, display: "flex", justifyContent: "center", mb: 0.5 }}>
         {isVictory ? <TrophyIcon width={32} height={32} /> : <SkullIcon width={32} height={32} />}

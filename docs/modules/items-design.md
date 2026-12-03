@@ -89,6 +89,7 @@ crítico. As armas básicas preservam o dano, custo e ritmo do gameplay atual.
 | Espada básica | 25 | 0,60 s | 15 stamina | 10% | 40 | Alcance 2,0; arma inicial |
 | Espada curta | 18 | 0,40 s | 10 stamina | 12% | 32 | Alcance 1,4; rápida, menor alcance e vida útil |
 | Espada pesada | 36 | 0,95 s | 24 stamina | 8% | 50 | Alcance 2,4; golpe forte e recuperação longa |
+| Machado de batalha | 32 | 0,75 s | 20 stamina | 9% | 44 | Alcance 2,2; dano alto com recuperação intermediária |
 | Lança | 30 | 0,90 s | 18 stamina | 12% | 34 | Alcance 3,0; estocada longa, mais lenta que a espada básica |
 | Cajado básico | 30 | 0,50 s | 20 mana | 10% | 32 | Projétil a 15 u/s; arma inicial |
 | Cajado ágil | 22 | 0,38 s | 12 mana | 10% | 28 | Projétil a 18 u/s; dano menor e desgaste frequente |

@@ -11,7 +11,7 @@ export function FloorSummary({ floor, score, kills, onContinue }: {
   onContinue: () => void;
 }) {
   return (
-    <Dialog open slotProps={{ paper: { sx: { p: 4, width: 360, maxWidth: "88vw", textAlign: "center" } } }}>
+    <Dialog open slotProps={{ paper: { sx: { p: 4, width: 360, maxWidth: "88vw", textAlign: "center", borderTop: "3px solid", borderColor: "primary.main" } } }}>
       <Typography color="text.secondary">Você chegou ao</Typography>
       <Typography variant="h1" color="primary.main" sx={{ fontSize: 36, mb: 2 }}>
         Andar {floor}

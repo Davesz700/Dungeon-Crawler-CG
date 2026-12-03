@@ -14,7 +14,7 @@ export function PauseOverlay({ onResume, onRestart, onMainMenu }: {
     <Dialog
       open
       onClose={onResume}
-      slotProps={{ paper: { sx: { p: 4, width: 360, maxWidth: "88vw", textAlign: "center" } } }}
+      slotProps={{ paper: { sx: { p: 4, width: 360, maxWidth: "88vw", textAlign: "center", borderTop: "3px solid", borderColor: "primary.main" } } }}
     >
       <Box sx={{ color: "primary.main", display: "flex", justifyContent: "center", mb: 0.5 }}>
         <PauseIcon width={28} height={28} />

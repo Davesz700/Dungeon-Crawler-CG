@@ -113,7 +113,15 @@ export function MainMenu({ onStart }: { onStart: (playerClass: PlayerClass) => v
     return (
       <Box sx={screenSx}>
         <Embers />
-        <Typography variant="h1" sx={{ fontSize: { xs: 30, sm: 40 } }}>Dungeon Crawler 3D</Typography>
+        <Box sx={{ position: "relative", px: { xs: 2, sm: 4 }, py: 1.5 }}>
+          <Box sx={{ position: "absolute", left: "12%", right: "12%", top: 0, height: "1px", background: "linear-gradient(90deg, transparent, #e3ad63, transparent)" }} />
+          <Typography variant="h1" sx={{
+            fontSize: { xs: 34, sm: 48, md: 56 }, letterSpacing: { xs: 1, sm: 2 },
+            textShadow: "0 4px 24px rgba(227,173,99,.25)",
+          }}>Dungeon Crawler</Typography>
+          <Typography variant="overline" sx={{ display: "block", color: "primary.light", letterSpacing: 5, mt: .5 }}>A Maldição dos Andares</Typography>
+          <Box sx={{ position: "absolute", left: "12%", right: "12%", bottom: 0, height: "1px", background: "linear-gradient(90deg, transparent, #e3ad63, transparent)" }} />
+        </Box>
         <Stack spacing={1.5} sx={{ width: { xs: "80vw", sm: 300 } }}>
           <Button variant="contained" color="primary" size="large" data-action="play" onClick={() => setView("class-select")}>Jogar</Button>
           <Button variant="outlined" size="large" data-action="view-controls" onClick={() => setView("controls")}>Controles</Button>
@@ -187,14 +195,36 @@ export function MainMenu({ onStart }: { onStart: (playerClass: PlayerClass) => v
         <Typography variant="h2" sx={{ fontSize: 26 }}>{title}</Typography>
       </Stack>
       {view === "controls" ? (
-        <List sx={{ width: { xs: "90vw", sm: 480 }, display: "flex", flexDirection: "column", gap: 1.25, p: 0 }}>
+        <List sx={{
+          width: { xs: "90vw", sm: "min(760px, 90vw)" },
+          display: "grid",
+          gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+          gap: { xs: 0.75, sm: 1.25 },
+          p: 0,
+          alignSelf: "center",
+        }}>
           {CONTROLS.map((item) => (
             <ListItem
               key={item.key}
-              sx={{ bgcolor: "background.paper", border: "1px solid", borderColor: "divider", borderRadius: 2, justifyContent: "space-between" }}
+              sx={{
+                minWidth: 0,
+                minHeight: { xs: 58, sm: 54 },
+                px: { xs: 1, sm: 1.5 },
+                py: 0.75,
+                bgcolor: "rgba(22,34,28,.88)",
+                border: "1px solid",
+                borderColor: "divider",
+                borderRadius: 2,
+                display: "flex",
+                flexDirection: { xs: "column", sm: "row" },
+                alignItems: { xs: "flex-start", sm: "center" },
+                justifyContent: { xs: "center", sm: "space-between" },
+                gap: { xs: 0.25, sm: 1 },
+                textAlign: "left",
+              }}
             >
-              <Typography color="primary.main" sx={{ fontWeight: 700 }}>{item.key}</Typography>
-              <Typography variant="body2">{item.action}</Typography>
+              <Typography color="primary.main" sx={{ fontWeight: 700, fontSize: { xs: 12, sm: 14 }, lineHeight: 1.2 }}>{item.key}</Typography>
+              <Typography variant="body2" sx={{ fontSize: { xs: 11, sm: 13 }, lineHeight: 1.25, color: "text.secondary" }}>{item.action}</Typography>
             </ListItem>
           ))}
         </List>

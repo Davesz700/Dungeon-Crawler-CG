@@ -1,6 +1,6 @@
 import { BoxGeometry, Color, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Mesh, MeshStandardMaterial, Shape, SphereGeometry, TorusGeometry, Vector2, type Group } from 'three';
 import type { ItemView } from '../../contracts/equipment';
-import { createArmorModel, createNecklaceModel, createShieldModel, createSpearModel, createStaffModel, createSwordModel } from './EquipmentModels.ts';
+import { createArmorModel, createBattleAxeModel, createNecklaceModel, createShieldModel, createSpearModel, createStaffModel, createSwordModel } from './EquipmentModels.ts';
 import { ModelBuilder } from './ModelBuilder.ts';
 import { addItemDetails, createPotionModel, createVariantStaff } from './VariantModels.ts';
 
@@ -139,6 +139,7 @@ export function createItemModel(item: ItemView): Group {
   let model: Group;
   if (d.category === 'consumable') model = createConsumableModel(item);
   else if (d.visual?.modelStyle === 'fast-staff' || d.visual?.modelStyle === 'impact-staff') model = createVariantStaff(d.visual.modelStyle === 'impact-staff');
+  else if (d.visual?.modelStyle === 'battle-axe') model = createBattleAxeModel();
   else if (d.visual?.modelStyle === 'spear') model = createSpearModel();
   else if (d.weapon) model = d.weapon.kind === 'melee' ? createSwordModel() : createStaffModel();
   else if (d.slot === 'shield') model = createShieldModel();

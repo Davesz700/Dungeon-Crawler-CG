@@ -123,14 +123,6 @@ Implementação oficial em `src/ui/`, a partir dos wireframes do grupo: menu ini
 
 O `Dialog` do MUI (usado em `PauseOverlay`/`EndScreen`) intercepta a tecla Esc e interrompe a propagação do evento, então o `InputManager` do Core (que escuta Esc em `window`) não a recebe enquanto o modal estiver aberto. Como esta versão do MUI não tem mais o prop `disableEscapeKeyDown`, o Esc é tratado pelo próprio `onClose` do `Dialog` em `PauseOverlay.tsx`, chamando a mesma ação de "Continuar".
 
-Essa versão do MUI (`@mui/material` 9.x) também tirou os atalhos de estilo direto do `Box`/`Typography`/`Stack` (`mb`, `fontSize`, `color="primary.main"` como prop solta, etc.) — só sobrou `sx`. Quem for adicionar uma tela nova: não existem mais esses atalhos, tudo que não é prop "própria" do componente (`variant`, `color` restrito, `direction`/`spacing` do Stack) vai dentro de `sx={{ ... }}`.
-
-Não foi adicionado `@vitejs/plugin-react` — o Vite já transforma `.tsx` via esbuild lendo o `"jsx": "react-jsx"` do `tsconfig.json`, então não precisou de mais nada no `vite.config`. Isso abre mão do Fast Refresh (hot-reload troca a tela toda em vez de preservar estado), mas evita mais uma dependência.
-
-Registro histórico da adoção da UI: o bundle de produção foi de ~547 kB (antes de qualquer UI nova) para ~946 kB (gzip ~137 kB → ~263 kB) por causa de React+ReactDOM+MUI+Emotion — o aviso de chunk grande do Vite já existia antes por causa do Three.js, mas cresceu mais.
-
-Botões/cards importantes mantêm atributos `data-action`/`data-select-class` (ex.: `data-action="play"`), seguindo uma convenção compartilhada de seletores — ajuda tanto em testes automatizados quanto em debug manual pelo DevTools.
-
 Vida, recurso e equipamento vêm do Player integrado. O inventário tem somente
 os equipamentos em uso e dois espaços livres de consumíveis, com até cinco por
 pilha. Guerreiro começa com duas curas e um kit; Mago, com duas curas e duas

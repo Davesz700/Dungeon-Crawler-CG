@@ -35,11 +35,15 @@ export interface EnemyModel {
   readonly strideLength: number;
   /** Aplica a pose. Altera só grupos internos, nunca `root.position` (que é da entidade). */
   animate(state: AnimationState): void;
-  /** 0 = cor original, 1 = brilho máximo de dano. */
-  setHitFlash(intensity: number): void;
+  /** 0 = cor original, 1 = brilho máximo de dano. `critical` usa o brilho dourado, mais forte. */
+  setHitFlash(intensity: number, critical?: boolean): void;
 }
 
 const HIT_COLOR = new Color("#ff3b2f");
+const HIT_PEAK = 1.5;
+/** Crítico: dourado e mais intenso, distinguível do vermelho do golpe comum. */
+export const CRITICAL_HIT_COLOR = new Color("#ffd34d");
+const CRITICAL_HIT_PEAK = 2.4;
 
 export interface TextureOptions {
   /** Cor que multiplica a textura (permite reaproveitar uma imagem em peças diferentes). */
@@ -78,7 +82,7 @@ export function prepareUVs(geometry: BufferGeometry, material: Material): Buffer
 }
 
 /** Guarda o emissive original de cada material para interpolar o brilho de dano. */
-export function createHitFlash(root: Object3D): (intensity: number) => void {
+export function createHitFlash(root: Object3D): (intensity: number, critical?: boolean) => void {
   const entries: { material: MeshStandardMaterial; color: Color; intensity: number }[] = [];
   root.traverse((object) => {
     if (!(object instanceof Mesh)) return;
@@ -89,11 +93,13 @@ export function createHitFlash(root: Object3D): (intensity: number) => void {
       }
     }
   });
-  return (intensity) => {
+  return (intensity, critical = false) => {
     const k = Math.min(Math.max(intensity, 0), 1);
+    const flashColor = critical ? CRITICAL_HIT_COLOR : HIT_COLOR;
+    const peak = critical ? CRITICAL_HIT_PEAK : HIT_PEAK;
     for (const { material, color, intensity: base } of entries) {
-      material.emissive.copy(color).lerp(HIT_COLOR, k);
-      material.emissiveIntensity = base + (1.5 - base) * k;
+      material.emissive.copy(color).lerp(flashColor, k);
+      material.emissiveIntensity = base + (peak - base) * k;
     }
   };
 }

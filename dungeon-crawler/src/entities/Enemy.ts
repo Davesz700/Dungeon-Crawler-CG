@@ -16,6 +16,8 @@ export interface EnemyStats {
 }
 
 const HIT_FLASH_DURATION = 0.18;
+/** Crítico: brilho dourado que dura quase o dobro do golpe comum. */
+export const CRITICAL_FLASH_DURATION = 0.32;
 /** Duração da animação de morte (queda/derretimento) antes da remoção; o teste de combate real exige ≤ 0,7 s. */
 export const DEATH_DURATION = 0.65;
 /** Velocidade da suavização dos canais de ataque (1/s): ~0,1 s para trocar de pose. */
@@ -52,6 +54,8 @@ export abstract class Enemy implements Damageable, EnemyBody, Updatable, Disposa
   private readonly model: EnemyModel;
   private currentHp: number;
   private flash = 0;
+  private flashDuration = HIT_FLASH_DURATION;
+  private criticalFlash = false;
   private deathTime = 0;
   private pose: EnemyPose = REST_POSE;
   private emergeTotal = 0;
@@ -148,9 +152,20 @@ export abstract class Enemy implements Damageable, EnemyBody, Updatable, Disposa
     }
     const applied = Math.min(amount, this.currentHp);
     this.currentHp -= applied;
-    this.flash = HIT_FLASH_DURATION;
+    this.flash = this.flashDuration = HIT_FLASH_DURATION;
+    this.criticalFlash = false;
     this.animation.hurt = 1;
     return { requested, applied, remainingHp: this.currentHp, killed: this.currentHp === 0 };
+  }
+
+  /**
+   * O dano recém-recebido foi crítico (avisado pelo gerenciador via combat:hit):
+   * troca o brilho de dano pelo dourado, mais longo. Sem dano recente, não faz nada.
+   */
+  markCriticalHit(): void {
+    if (this.flash <= 0) return;
+    this.flash = this.flashDuration = CRITICAL_FLASH_DURATION;
+    this.criticalFlash = true;
   }
 
   update(deltaTime: number): void {
@@ -188,7 +203,7 @@ export abstract class Enemy implements Damageable, EnemyBody, Updatable, Disposa
     this.lastZ = root.position.z;
     this.model.animate(state);
     this.flash = Math.max(0, this.flash - deltaTime);
-    this.model.setHitFlash(this.flash / HIT_FLASH_DURATION);
+    this.model.setHitFlash(this.flash / this.flashDuration, this.criticalFlash);
   }
 
   dispose(): void {

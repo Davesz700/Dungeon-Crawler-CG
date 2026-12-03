@@ -179,8 +179,10 @@ Dão consequência às ações do Player ("atacar", "desviar") e às interaçõe
 **Atordoamento e empurrão** (`EnemyBrain.onDamaged`/`updateStagger`):
 - Todo golpe recebido atordoa o inimigo por `staggerDuration`: ele não anda nem ataca.
 - **Uma preparação ainda não desferida é cancelada:** acertar o inimigo durante o aviso interrompe o ataque dele. O golpe já desferido não é desfeito.
-- O empurrão leva o inimigo `knockback` u para longe do Player, na primeira metade do atordoamento, deslizando nas paredes com `canOccupy` e parando ao encostar.
-- Valores: zumbi 0,3 s / 0,5 u; slime 0,45 s / 1 u (o slime é mais leve).
+- O empurrão leva o inimigo para longe do Player, na primeira metade do atordoamento, deslizando nas paredes com `canOccupy` e parando ao encostar.
+- **Só o golpe crítico empurra a distância cheia (`knockback`)**; golpes comuns empurram metade (`NORMAL_HIT_KNOCKBACK_SCALE = 0.5`). O `EntitiesManager` lê `hit.critical` em `combat:hit` e avisa o cérebro (`markCriticalHit`), sem alterar contratos. O atordoamento tem a mesma duração nos dois casos.
+- Valores: zumbi 0,3 s / 0,95 u comum / 1,9 u crítico; slime 0,45 s / 1,6 u comum / 3,2 u crítico (o slime é mais leve).
+- **Destaque visual do crítico:** o brilho de dano do inimigo fica dourado (`CRITICAL_HIT_COLOR`), mais intenso e dura 0,32 s em vez de 0,18 s (`Enemy.markCriticalHit`, chamado pelo `EntitiesManager` junto do cérebro). No Combat, um projétil crítico que acerta uma entidade gera impacto dourado, maior e de 0,4 s (`CRITICAL_IMPACT` em `ProjectileVisuals`); crítico que bate na parede usa o impacto comum.
 
 **Separação entre inimigos** (`EntitiesManager.separateEnemies`):
 - Pares de inimigos vivos sobrepostos são afastados metade da invasão para cada lado, com folga de 0,1 u, só onde `canOccupy` permite.
@@ -203,9 +205,11 @@ Dão consequência às ações do Player ("atacar", "desviar") e às interaçõe
 
 - `Zombie`/`Slime` recebem o andar no construtor; o `EntitiesManager` repassa o andar atual, inclusive para reforços.
 
-Testes: `tests/combat-rules.test.mjs` (5 casos):
+Testes: `tests/combat-rules.test.mjs`:
 - Golpe na preparação cancela o ataque e atordoa.
-- Empurrão para longe, com a distância do perfil e sem entrar na parede.
+- Golpe comum empurra metade do perfil; crítico empurra a distância cheia; o aviso de crítico vale só para o golpe seguinte; o `EntitiesManager` repassa `hit.critical` de `combat:hit`.
+- Flash crítico dourado e mais longo; aviso sem dano recente não acende nada. Impacto crítico do projétil em `tests/combat.test.mjs`.
+- Empurrão sem entrar na parede.
 - Separação entre vivos, morto ignorado.
 - Alerta com raio, linha de visão e sem cascata.
 - Escala por andar: andar 1 idêntico, tetos e construtores.

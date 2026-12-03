@@ -24,7 +24,10 @@ export interface EnemyAIProfile {
   readonly cooldown: number;
   /** Atordoamento ao levar dano: cancela a preparação, sem andar nem atacar. */
   readonly staggerDuration: number;
-  /** Distância do empurrão ao levar dano, para longe do Player. */
+  /**
+   * Distância do empurrão ao levar um golpe crítico, para longe do Player.
+   * Golpes comuns empurram metade (NORMAL_HIT_KNOCKBACK_SCALE em EnemyBrain).
+   */
   readonly knockback: number;
   /** Atordoamento quando o golpe bate no escudo do Player (recompensa por defender). */
   readonly blockedStagger: number;

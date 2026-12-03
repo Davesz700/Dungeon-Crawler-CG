@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Group, Vector3 } from "three";
+import { Color, Group, Vector3 } from "three";
 import { CombatManager, segmentCylinderDistance } from "../src/combat/CombatManager.ts";
+import { CRITICAL_IMPACT } from "../src/combat/ProjectileVisuals.ts";
 import { EventBus } from "../src/core/EventBus.ts";
 import { FixedWorld } from "../src/world/FixedWorld.ts";
 
@@ -215,6 +216,40 @@ test("visuais reaproveitam malhas, somem no reset e liberam recursos no dispose"
   combat.dispose();
   assert.ok(disposed.includes("geometry") && disposed.includes("material"));
   assert.equal(scene.children.length, 0, "grupo removido da cena");
+});
+
+test("projétil crítico que acerta uma entidade gera impacto dourado, maior e mais longo", () => {
+  const fireAt = (critical, world = noWalls) => {
+    const scene = new Group();
+    const combat = new CombatManager(new EventBus(), world, { scene });
+    combat.registerTarget(target("player", "player", 0, 0));
+    combat.registerTarget(target("enemy", "enemy", 0, 3, { hp: 100 }));
+    combat.attack(projectile("player", new Vector3(0, 1, 0), new Vector3(0, 0, 1), { critical }));
+    combat.update(0.4); // acerta o alvo em z ≈ 2,4
+    return { scene, combat };
+  };
+  const normal = fireAt(false);
+  assert.ok(normal.scene.getObjectByName("impact"));
+  assert.equal(normal.scene.getObjectByName("critical-impact"), undefined);
+  const critical = fireAt(true);
+  const impact = critical.scene.getObjectByName("critical-impact");
+  assert.ok(impact, "impacto crítico na cena");
+  assert.equal(impact.material.color.getHexString(), new Color(CRITICAL_IMPACT.color).getHexString());
+  normal.combat.update(0.3);
+  critical.combat.update(0.3);
+  assert.equal(normal.combat.visualCounts.impacts, 0, "impacto comum some em 0,25 s");
+  assert.equal(critical.combat.visualCounts.impacts, 1, "impacto crítico ainda visível");
+  critical.combat.update(0.2);
+  assert.equal(critical.combat.visualCounts.impacts, 0);
+  // Crítico que bate na parede não acertou ninguém: impacto comum.
+  const scene = new Group();
+  const combat = new CombatManager(new EventBus(), wallAt(2), { scene });
+  combat.registerTarget(target("player", "player", 0, 0));
+  combat.attack(projectile("player", new Vector3(0, 1.6, 0), new Vector3(1, 0, 0), { critical: true }));
+  combat.update(1);
+  assert.ok(scene.getObjectByName("impact"));
+  assert.equal(scene.getObjectByName("critical-impact"), undefined);
+  for (const c of [normal.combat, critical.combat, combat]) c.dispose();
 });
 
 test("sem cena, o Combat continua apenas lógico", () => {

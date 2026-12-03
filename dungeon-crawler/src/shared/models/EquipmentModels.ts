@@ -49,6 +49,34 @@ export function createBattleAxeModel(): Group {
   blade.translate(0, 0, -.0125);
   b.mesh(b.root, blade, metal, -.02, .43, 0).name = 'axe-blade';
   b.mesh(b.root, new BoxGeometry(.09, .035, .055), metal, 0, .47, 0);
+/** Pivô na empunhadura; haste longa e ponta de folha distinguem a lança da espada. */
+export function createSpearModel(): Group {
+  const b = new ModelBuilder();
+  const wood = b.material('#ffffff', .85, 0, 'weapons/wood.jpg', .35, 2.6);
+  const metal = b.material('#e6ebf0', .32, .75, 'weapons/metal.jpg', .25, 1.1);
+  const grip = b.material('#67503b', .9, 0, 'weapons/leather.avif');
+  grip.name = 'spear-grip';
+  b.mesh(b.root, new CylinderGeometry(.014, .017, .56, 8), wood, 0, .13, 0);
+  b.mesh(b.root, new CylinderGeometry(.019, .019, .11, 8), grip, 0, .02, 0);
+  b.mesh(b.root, new CylinderGeometry(.021, .018, .035, 8), metal, 0, -.155, 0);
+  b.mesh(b.root, new CylinderGeometry(.023, .019, .045, 8), metal, 0, .395, 0);
+  const width = .05, length = .15, thickness = .014;
+  const outline = new Shape()
+    .moveTo(0, 0).lineTo(width / 2, .05).lineTo(width / 2, .09)
+    .lineTo(0, length).lineTo(-width / 2, .09).lineTo(-width / 2, .05).closePath();
+  const geometry = new ExtrudeGeometry(outline, { depth: thickness, bevelEnabled: false, steps: 1 });
+  geometry.translate(0, 0, -thickness / 2);
+  // UVs normalizadas nas faces largas, na base e nas laterais da ponta.
+  const positions = geometry.getAttribute('position'), normals = geometry.getAttribute('normal'), uvs = geometry.getAttribute('uv');
+  for (let i = 0; i < positions.count; i++) {
+    const x = (positions.getX(i) + width / 2) / width;
+    const y = positions.getY(i) / length;
+    const z = (positions.getZ(i) + thickness / 2) / thickness;
+    if (Math.abs(normals.getZ(i)) > .5) uvs.setXY(i, x, y);
+    else if (Math.abs(normals.getY(i)) > .99) uvs.setXY(i, x, z);
+    else uvs.setXY(i, z, y);
+  }
+  b.mesh(b.root, geometry, metal, 0, .42, 0).name = 'spear-blade';
   return b.root;
 }
 

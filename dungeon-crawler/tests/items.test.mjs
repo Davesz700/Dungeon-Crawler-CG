@@ -33,6 +33,11 @@ test('loot não duplica por evento e respeita autoria, teto e reinício do andar
  for(let n=0;n<200;n++){defeat('enemy'+n);defeat('enemy'+n);}
  assert.equal(s.root.children.length,11);const count=s.root.children.length;defeat('foreign','other');assert.equal(s.root.children.length,count);s.manager.dispose();
 });
+test('andar 3 do Guerreiro oferece a lança entre as alternativas de arma',()=>{
+ const s=setup();s.manager.populate(s.world,3);
+ assert.ok(s.root.children.some(p=>p.name==='spear'));
+ s.manager.dispose();
+});
 test('mira considera o topo visível do cajado e mantém o bloqueio por parede',()=>{
  const s=setup('mage');s.manager.populate(s.world,2);
  const staff=s.root.children.find(p=>p.name==='staff-impact');

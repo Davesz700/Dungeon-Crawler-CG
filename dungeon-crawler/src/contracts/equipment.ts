@@ -26,7 +26,7 @@ export interface ItemDefinition {
     /** Escala somente a lâmina; cabo e guarda conservam suas dimensões. */
     bladeScale?: number;
     gripColor?: string;
-    modelStyle?: 'battle-axe' | 'fast-staff' | 'impact-staff' | 'reinforced-armor' | 'wind-necklace' | 'power-necklace';
+    modelStyle?: 'battle-axe' | 'spear' | 'fast-staff' | 'impact-staff' | 'reinforced-armor' | 'wind-necklace' | 'power-necklace';
     ringStyle?: 'emerald-band' | 'red-bull-band' | 'purple-star-band' | 'red-scope-band' | 'green-shield-band';
   }>;
   readonly effect?: 'heal' | 'mana' | 'repair' | 'speed';

@@ -52,6 +52,7 @@ balanceamento já comprovado em partidas.
 | Categoria | Gatilho | Desgaste por evento | Durabilidade inicial |
 |---|---|---|---|
 | Espada | Ataque aceito que acerta ao menos um adversário | 1, mesmo atingindo vários alvos | Conforme tabela de armas |
+| Lança | Ataque aceito que acerta ao menos um adversário | 1, mesmo atingindo vários alvos | Conforme tabela de armas |
 | Cajado | Disparo aceito | 1, mesmo errando ou atingindo parede | Conforme tabela de armas |
 | Escudo | Golpe realmente bloqueado | 1 | 30 |
 | Armadura | Golpe sem bloqueio que causa dano ao jogador | 1 em uma peça | 12 por peça |
@@ -89,11 +90,13 @@ crítico. As armas básicas preservam o dano, custo e ritmo do gameplay atual.
 | Espada curta | 18 | 0,40 s | 10 stamina | 12% | 32 | Alcance 1,4; rápida, menor alcance e vida útil |
 | Espada pesada | 36 | 0,95 s | 24 stamina | 8% | 50 | Alcance 2,4; golpe forte e recuperação longa |
 | Machado de batalha | 32 | 0,75 s | 20 stamina | 9% | 44 | Alcance 2,2; dano alto com recuperação intermediária |
+| Lança | 30 | 0,90 s | 18 stamina | 12% | 34 | Alcance 3,0; estocada longa, mais lenta que a espada básica |
 | Cajado básico | 30 | 0,50 s | 20 mana | 10% | 32 | Projétil a 15 u/s; arma inicial |
 | Cajado ágil | 22 | 0,38 s | 12 mana | 10% | 28 | Projétil a 18 u/s; dano menor e desgaste frequente |
 | Cajado de impacto | 42 | 0,80 s | 28 mana | 8% | 40 | Projétil a 12 u/s; forte, caro e mais fácil de errar |
 
-Espadas mantêm arco de 90°; cajados mantêm raio de projétil 0,25 e distância
+Espadas mantêm arco de 90°; a lança usa o mesmo arco com alcance 3,0 e animação
+de estocada em primeira pessoa; cajados mantêm raio de projétil 0,25 e distância
 máxima 25. Ataque pesado/carregado como ação separada não faz parte desta etapa:
 as diferenças acima usam os ataques já existentes.
 
@@ -103,6 +106,9 @@ original do cabo e da guarda. Esses detalhes ficam em `visual` no catálogo e
 são aplicados no chão, na mão, no corpo e na cor do cabo do ícone. A espada
 pesada conserva o restante do visual atual até ser detalhada separadamente.
 Os cabos identificam as versões: básica amarelo, curta verde e pesada vermelho.
+A lança tem haste de madeira longa com empunhadura de couro, conto metálico e
+ponta de folha, selecionada por `visual.modelStyle: 'spear'`; o comprimento
+acompanha o alcance e é compartilhado entre chão, mão e corpo.
 O kit universal de reparo é uma caixa de ferramentas com alça, fecho, martelo e
 serrote cruzados, incluindo cabeça metálica e dentes na lâmina do serrote.
 O Anel de Vitalidade possui aro dourado com uma faixa verde-esmeralda contínua
@@ -209,8 +215,9 @@ e da saída, sem exigir derrotar todos os inimigos:
 
 - **Ambas as classes:** duas poções de cura, uma poção de velocidade e um kit universal por andar.
 - **Mago:** também duas poções de mana por andar.
-- **Uma arma compatível por andar**, alternando entre as duas alternativas da
-  classe. Colocar em sala opcional quando possível para recompensar exploração.
+- **Uma arma compatível por andar**, alternando entre as alternativas da classe
+  (Guerreiro: espada curta, espada pesada e lança; Mago: cajado ágil e cajado de
+  impacto). Colocar em sala opcional quando possível para recompensar exploração.
 - Andar 2: um anel; andar 3: um colar para Mago ou um anel para Guerreiro;
   andar 4: um anel. Escolher a definição por seed, sem repetir o acessório
   equipado quando houver outra opção válida.

@@ -11,3 +11,28 @@ body { margin: 0; }
 #app { position: relative; width: 100%; height: 100dvh; overflow: hidden; }
 .viewport { width: 100%; height: 100%; min-width: 0; }
 canvas { display: block; width: 100%; height: 100%; }
+
+@keyframes ui-slide-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ui-notice-in {
+  0% { opacity: 0; transform: translate(-50%, -8px) scale(.98); }
+  100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+@keyframes ui-pulse-soft {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+
+.game-ui button,
+.game-ui [role="button"] {
+  transition: border-color .16s ease, background-color .16s ease, transform .16s ease, box-shadow .16s ease;
+}
+
+.game-ui button:hover,
+.game-ui [role="button"]:hover {
+  transform: translateY(-1px);
+}

@@ -25,13 +25,15 @@ function hpBarColor(percent: number): string {
 }
 
 const panelSx: SxProps<Theme> = {
-  bgcolor: "rgba(19, 30, 38, 0.78)",
+  bgcolor: "rgba(12, 22, 19, 0.82)",
   border: "1px solid",
-  borderColor: "divider",
+  borderColor: "rgba(157, 177, 158, 0.26)",
   borderRadius: 1.5,
   px: 1.75,
   py: 0.75,
   width: "fit-content",
+  boxShadow: "0 8px 24px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.025)",
+  backdropFilter: "blur(8px)",
 };
 
 export function Hud({ floor, seed, score, hud, playerClass, onPause }: {

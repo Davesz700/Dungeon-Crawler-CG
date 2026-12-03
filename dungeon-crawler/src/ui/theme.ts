@@ -48,9 +48,11 @@ export const theme = createTheme({
     MuiDialog: {
       styleOverrides: {
         paper: {
-          backgroundImage: "linear-gradient(180deg, #1c2d25, #16221c)",
-          border: "1px solid #3a4d44",
-          boxShadow: "0 20px 60px rgba(0, 0, 0, 0.5)",
+          backgroundImage:
+            "linear-gradient(135deg, rgba(227,173,99,.055), transparent 35%), linear-gradient(180deg, #1c2d25, #111b18)",
+          border: "1px solid #536d5d",
+          boxShadow: "0 24px 80px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255,255,255,.035)",
+          backdropFilter: "blur(14px)",
         },
       },
     },

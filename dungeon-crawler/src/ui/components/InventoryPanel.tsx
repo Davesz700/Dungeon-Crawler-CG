@@ -43,7 +43,7 @@ export function InventoryPanel({ state, actions }: { state: UIState; actions: UI
   const droppedItem = inv.consumables[overlay.dropIndex ?? -1];
 
   return <Dialog open onClose={() => emit({ kind: 'cancel' })} maxWidth="sm" fullWidth aria-labelledby="inventory-title"
-    slotProps={{ paper: { sx: { p: { xs: 2, sm: 3 }, m: { xs: 1.5, sm: 4 }, width: { xs: 'calc(100% - 24px)', sm: 'calc(100% - 64px)' }, maxHeight: '92vh', overflowY: 'auto' } } }}>
+    slotProps={{ paper: { sx: { p: { xs: 2, sm: 3 }, m: { xs: 1.5, sm: 4 }, width: { xs: 'calc(100% - 24px)', sm: 'calc(100% - 64px)' }, maxHeight: '92vh', overflowY: 'auto', borderTop: '3px solid', borderColor: 'primary.main', backgroundImage: 'radial-gradient(circle at 50% 0%, rgba(227,173,99,.06), transparent 32%), linear-gradient(180deg, #1c2d25, #111b18)' } } }}>
     <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', gap: 1, mb: .5 }}>
       <Typography id="inventory-title" variant="h2" sx={{ fontSize: { xs: 23, sm: 27 } }}>{title}</Typography>
       <Button size="small" data-action="inventory-close" onClick={() => emit({ kind: 'cancel' })} sx={{ whiteSpace: 'nowrap', px: 1 }}>

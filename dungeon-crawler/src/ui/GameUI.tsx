@@ -30,6 +30,7 @@ export class GameUI implements UIModule {
     toggleCamera: () => this.events.emit("ui:toggle-camera", undefined),
     setLight: (id, enabled) => this.events.emit("ui:set-light", { id, enabled }),
     resetLights: () => this.events.emit("ui:reset-lights", undefined),
+    setMusicVolume: volume => this.events.emit("ui:set-music-volume", { volume }),
   };
 
   constructor(host: HTMLElement, events: EventBus) {
@@ -68,6 +69,7 @@ export class GameUI implements UIModule {
       this.events.on("game:score-changed", ({ score }) => this.store.update({ score })),
       this.events.on("view:camera-changed", ({ mode }) => this.store.update({ cameraMode: mode })),
       this.events.on("world:lighting-changed", (lighting) => this.store.update({ lighting })),
+      this.events.on("audio:music-volume-changed", ({ volume }) => this.store.update({ musicVolume: volume })),
     );
     this.showMenu();
   }

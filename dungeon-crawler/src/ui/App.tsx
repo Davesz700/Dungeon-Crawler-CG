@@ -14,7 +14,13 @@ export function App({ store, actions }: { store: Store<UIState>; actions: UIActi
 
   return (
     <>
-      {state.screen === "menu" && <MainMenu onStart={actions.startGame} />}
+      {state.screen === "menu" && (
+        <MainMenu
+          onStart={actions.startGame}
+          musicVolume={state.musicVolume}
+          onMusicVolumeChange={actions.setMusicVolume}
+        />
+      )}
       {(state.screen === "playing" || state.screen === "paused") && (
         <Hud floor={state.floor} seed={state.seed} score={state.score} hud={state.hud} playerClass={state.playerClass} onPause={actions.pause} />
       )}
@@ -53,7 +59,13 @@ export function App({ store, actions }: { store: Store<UIState>; actions: UIActi
         <FloorSummary floor={state.floorBanner} score={state.score} kills={state.kills} onContinue={actions.resume} />
       )}
       {state.screen === "paused" && !state.overlay.mode && state.floorBanner === null && (
-        <PauseOverlay onResume={actions.resume} onRestart={actions.restart} onMainMenu={actions.mainMenu} />
+        <PauseOverlay
+          onResume={actions.resume}
+          onRestart={actions.restart}
+          onMainMenu={actions.mainMenu}
+          musicVolume={state.musicVolume}
+          onMusicVolumeChange={actions.setMusicVolume}
+        />
       )}
       {(state.screen === "game-over" || state.screen === "victory") && (
         <EndScreen

@@ -723,7 +723,7 @@ Mesmo padrão do catálogo de itens: os números de cada inimigo ficam em dados,
 - `Zombie`/`Slime` continuam existindo, só ligando a definição ao modelo 3D. `ZOMBIE_AI`, `SLIME_POINTS` etc. são atalhos para o catálogo.
 - O `EntitiesManager` cria inimigos com `createEnemy` e lê o raio de spawn do catálogo.
 
-**Como adicionar um inimigo:** incluir o tipo em `EnemyKind` (contrato do Core), a definição em `catalog.ts`, o modelo em `models/`, uma classe de uma linha como `Slime.ts` e a entrada em `EnemyFactory.ts`.
+**Como adicionar um inimigo:** incluir o tipo em `EnemyKind` (contrato do Core), a definição em `catalog.ts`, o modelo em `models/`, uma classe de uma linha como `Slime.ts` e a entrada em `EnemyFactory.ts`. O spawn comum e os reforços ainda são fixos em zumbi/slime. O roteiro completo para agentes, com modelos, animação, texturas e testes, está em `.agents/skills/dungeon-enemy-creation/SKILL.md`.
 
 | Inimigo | HP | Collider (raio × altura) | Pontos |
 |---|---|---|---|

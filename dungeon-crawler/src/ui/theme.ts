@@ -37,7 +37,11 @@ export const theme = createTheme({
       variants: [
         {
           props: { variant: "contained", color: "primary" },
-          style: { backgroundImage: "linear-gradient(180deg, #f3c583, #e3ad63)" },
+          style: {
+            backgroundImage: "linear-gradient(180deg, #f3c583, #e3ad63)",
+            transition: "box-shadow 160ms ease",
+            "&:hover": { boxShadow: "0 0 14px rgba(243, 197, 131, 0.45)" },
+          },
         },
         {
           props: { variant: "contained", color: "secondary" },
@@ -65,7 +69,10 @@ export const theme = createTheme({
           border: "1px solid rgba(255, 255, 255, 0.08)",
           boxShadow: "inset 0 1px 3px rgba(0, 0, 0, 0.6)",
         },
-        bar: { borderRadius: 999 },
+        bar: {
+          borderRadius: 999,
+          boxShadow: "inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -2px 3px rgba(0, 0, 0, 0.25)",
+        },
       },
     },
     MuiCard: {

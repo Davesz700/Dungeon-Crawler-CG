@@ -149,6 +149,8 @@ export function MainMenu({ onStart }: { onStart: (playerClass: PlayerClass) => v
                 sx={{
                   borderColor: isSelected ? "primary.main" : "divider",
                   boxShadow: isSelected ? "0 0 0 1px rgba(227, 173, 99, 0.35), 0 8px 24px rgba(227, 173, 99, 0.12)" : "none",
+                  transition: "transform 180ms ease, border-color 180ms ease",
+                  "&:hover": { transform: "translateY(-3px)", borderColor: isSelected ? "primary.main" : "primary.dark" },
                 }}
               >
                 <CardActionArea

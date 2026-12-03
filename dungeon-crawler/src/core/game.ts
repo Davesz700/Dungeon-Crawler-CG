@@ -89,6 +89,7 @@ export class Game {
         this.events.on("ui:start-game", ({ playerClass }) => {
           if (this.states.state === "menu") this.startRun(playerClass);
         }),
+        this.events.on("ui:set-music-volume", ({ volume }) => this.sound.setMusicVolume(volume)),
         this.events.on("ui:inventory-action", action => this.inventoryAction(action)),
         this.events.on("ui:pause", () => { this.states.transition("paused"); }),
         this.events.on("ui:resume", () => {
@@ -141,6 +142,7 @@ export class Game {
         pauseForFloor: () => this.pause(),
       });
       this.session.initialize();
+      this.events.emit("audio:music-volume-changed", { volume: this.sound.getMusicVolume() });
       const root = this.modules.world?.getRoot();
       if (root) this.scene.add(root);
       this.resizeObserver.observe(container);

@@ -16,6 +16,8 @@ export interface GameEvents {
   "item:focus": { name: string | null; };
   "game:notice": { message: string; };
   "ui:start-game": { playerClass: PlayerClass; };
+  "ui:set-music-volume": { volume: number; };
+  "audio:music-volume-changed": { volume: number; };
   "ui:pause": undefined;
   "ui:resume": undefined;
   "ui:restart": undefined;

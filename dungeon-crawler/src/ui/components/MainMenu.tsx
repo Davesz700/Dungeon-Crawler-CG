@@ -12,8 +12,9 @@ import Typography from "@mui/material/Typography";
 import type { SxProps, Theme } from "@mui/material/styles";
 import type { PlayerClass } from "../../contracts/game";
 import { emberDriftA, emberDriftB, fadeIn } from "../motion.ts";
+import { MusicVolumeControl } from "./MusicVolumeControl.tsx";
 
-type View = "home" | "class-select" | "controls" | "credits";
+type View = "home" | "class-select" | "controls" | "credits" | "settings";
 
 interface ClassInfo {
   label: string;
@@ -105,7 +106,11 @@ function Embers() {
   );
 }
 
-export function MainMenu({ onStart }: { onStart: (playerClass: PlayerClass) => void; }) {
+export function MainMenu({ onStart, musicVolume, onMusicVolumeChange }: {
+  onStart: (playerClass: PlayerClass) => void;
+  musicVolume: number;
+  onMusicVolumeChange: (volume: number) => void;
+}) {
   const [view, setView] = useState<View>("home");
   const [selected, setSelected] = useState<PlayerClass>("warrior");
 
@@ -125,6 +130,7 @@ export function MainMenu({ onStart }: { onStart: (playerClass: PlayerClass) => v
         <Stack spacing={1.5} sx={{ width: { xs: "80vw", sm: 300 } }}>
           <Button variant="contained" color="primary" size="large" data-action="play" onClick={() => setView("class-select")}>Jogar</Button>
           <Button variant="outlined" size="large" data-action="view-controls" onClick={() => setView("controls")}>Controles</Button>
+          <Button variant="outlined" size="large" data-action="view-settings" onClick={() => setView("settings")}>Configurações</Button>
           <Button variant="outlined" size="large" data-action="view-credits" onClick={() => setView("credits")}>Créditos</Button>
         </Stack>
       </Box>
@@ -188,7 +194,7 @@ export function MainMenu({ onStart }: { onStart: (playerClass: PlayerClass) => v
     );
   }
 
-  const title = view === "controls" ? "Controles" : "Créditos";
+  const title = view === "controls" ? "Controles" : view === "settings" ? "Configurações" : "Créditos";
   return (
     <Box sx={screenWithHeaderSx}>
       <Embers />
@@ -230,6 +236,8 @@ export function MainMenu({ onStart }: { onStart: (playerClass: PlayerClass) => v
             </ListItem>
           ))}
         </List>
+      ) : view === "settings" ? (
+        <MusicVolumeControl volume={musicVolume} onChange={onMusicVolumeChange} />
       ) : (
         <Typography color="text.secondary" sx={{ maxWidth: 440 }}>
           Dungeon Crawler 3D é um projeto acadêmico desenvolvido em equipe, com TypeScript, Three.js, React, MUI e Vite.

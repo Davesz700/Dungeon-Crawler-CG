@@ -2,6 +2,7 @@ import type { InventoryAction, InventorySnapshot, InventoryOverlay } from "../co
 import type { GameState, PlayerClass } from "../contracts/game";
 import type { HUDData } from "../contracts/ui";
 import type { CameraMode, LightId, LightingState } from "../contracts/presentation";
+import { DEFAULT_MUSIC_VOLUME } from "../contracts/audio";
 
 export interface UIState {
   inventory: InventorySnapshot | null;
@@ -19,6 +20,7 @@ export interface UIState {
   lighting: LightingState;
   floorBanner: number | null;
   notification: string | null;
+  musicVolume: number;
 }
 
 export const initialUIState: UIState = {
@@ -34,6 +36,7 @@ export const initialUIState: UIState = {
   lighting: { hemisphere: true, directional: true, point: true },
   floorBanner: null,
   notification: null,
+  musicVolume: DEFAULT_MUSIC_VOLUME,
 };
 
 export interface UIActions {
@@ -46,4 +49,5 @@ export interface UIActions {
   toggleCamera(): void;
   setLight(id: LightId, enabled: boolean): void;
   resetLights(): void;
+  setMusicVolume(volume: number): void;
 }

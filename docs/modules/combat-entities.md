@@ -179,8 +179,10 @@ Dão consequência às ações do Player ("atacar", "desviar") e às interaçõe
 **Atordoamento e empurrão** (`EnemyBrain.onDamaged`/`updateStagger`):
 - Todo golpe recebido atordoa o inimigo por `staggerDuration`: ele não anda nem ataca.
 - **Uma preparação ainda não desferida é cancelada:** acertar o inimigo durante o aviso interrompe o ataque dele. O golpe já desferido não é desfeito.
-- O empurrão leva o inimigo `knockback` u para longe do Player, na primeira metade do atordoamento, deslizando nas paredes com `canOccupy` e parando ao encostar.
-- Valores: zumbi 0,3 s / 0,5 u; slime 0,45 s / 1 u (o slime é mais leve).
+- O empurrão leva o inimigo para longe do Player, na primeira metade do atordoamento, deslizando nas paredes com `canOccupy` e parando ao encostar.
+- **Só o golpe crítico empurra a distância cheia (`knockback`)**; golpes comuns empurram metade (`NORMAL_HIT_KNOCKBACK_SCALE = 0.5`). O `EntitiesManager` lê `hit.critical` em `combat:hit` e avisa o cérebro (`markCriticalHit`), sem alterar contratos. O atordoamento tem a mesma duração nos dois casos.
+- Valores: zumbi 0,3 s / 0,95 u comum / 1,9 u crítico; slime 0,45 s / 1,6 u comum / 3,2 u crítico (o slime é mais leve).
+- **Destaque visual do crítico:** o brilho de dano do inimigo fica dourado (`CRITICAL_HIT_COLOR`), mais intenso e dura 0,32 s em vez de 0,18 s (`Enemy.markCriticalHit`, chamado pelo `EntitiesManager` junto do cérebro). No Combat, um projétil crítico que acerta uma entidade gera impacto dourado, maior e de 0,4 s (`CRITICAL_IMPACT` em `ProjectileVisuals`); crítico que bate na parede usa o impacto comum.
 
 **Separação entre inimigos** (`EntitiesManager.separateEnemies`):
 - Pares de inimigos vivos sobrepostos são afastados metade da invasão para cada lado, com folga de 0,1 u, só onde `canOccupy` permite.
@@ -203,9 +205,11 @@ Dão consequência às ações do Player ("atacar", "desviar") e às interaçõe
 
 - `Zombie`/`Slime` recebem o andar no construtor; o `EntitiesManager` repassa o andar atual, inclusive para reforços.
 
-Testes: `tests/combat-rules.test.mjs` (5 casos):
+Testes: `tests/combat-rules.test.mjs`:
 - Golpe na preparação cancela o ataque e atordoa.
-- Empurrão para longe, com a distância do perfil e sem entrar na parede.
+- Golpe comum empurra metade do perfil; crítico empurra a distância cheia; o aviso de crítico vale só para o golpe seguinte; o `EntitiesManager` repassa `hit.critical` de `combat:hit`.
+- Flash crítico dourado e mais longo; aviso sem dano recente não acende nada. Impacto crítico do projétil em `tests/combat.test.mjs`.
+- Empurrão sem entrar na parede.
 - Separação entre vivos, morto ignorado.
 - Alerta com raio, linha de visão e sem cascata.
 - Escala por andar: andar 1 idêntico, tetos e construtores.
@@ -610,6 +614,14 @@ Testes: 3 casos novos em `tests/combat.test.mjs` (visibilidade após sair da câ
 - **Morte:** animação de queda do zumbi e poça que some no slime, em vez do encolhimento provisório.
 - **Ferramentas:** página de pré-visualização dos inimigos (luzes, xadrez UV, poses) para capturas do relatório.
 
+## Sinais usados por Items (testes de integração)
+
+Items depende de três sinais produzidos por Combat & Entities (`docs/modules/items-design.md` §3, §7 e §8). `tests/combat-items-integration.test.mjs` (7 casos) garante:
+
+- **Crítico:** o Combat não sorteia; repassa o `critical` da requisição a todos os alvos de um mesmo golpe em área, no resultado e em `combat:hit`.
+- **Bloqueio:** o `blocked` devolvido por `takeDamage` chega ao acerto no melee e no projétil; redução passiva (armadura) não marca bloqueio. É o que separa desgaste de escudo e de armadura.
+- **`enemy:defeated`:** uma vez por inimigo, inclusive reforços, com `killerId` do golpe fatal, `floor` do andar e cópia da `position`; morte fora do Combat publica `killerId: null`; o morto sai do Combat e não gera nova derrota.
+
 ## Estado da integração atual
 
 A aplicação oficial usa `src/ui/composeApp.ts`, UI React/MUI, Player em primeira pessoa e `DungeonWorld` (dungeon procedural). Entities está integrado sem quantidades fixas: `spawn(map, floor)` escala zumbis e slimes com o andar, recriados no reinício e na troca de andar. A tecla K não está habilitada na composição oficial. Desde a Entrega 04, CombatManager, IA e texturas estão integrados (ver acima). Os arquivos `composeDemo.ts`, `DemoWorld.ts` e `DemoUI.ts` foram removidos. `FixedWorld` permanece apenas como cenário previsível de testes (`tests/fixed-world.test.mjs`); o teste de navegador cobre o fluxo oficial com Player real e React.
@@ -682,8 +694,10 @@ Com o layout atual do `DemoWorld`, os andares 1 a 3 foram conferidos: nenhum ini
 src/entities/
 ├── EntitiesManager.ts      EntitiesModule: spawn, update, mortes, limpeza
 ├── Enemy.ts                Base abstrata: Damageable + Updatable + Disposable
-├── Slime.ts                Stats do slime + modelo
-├── Zombie.ts               Stats do zumbi + modelo
+├── catalog.ts              Definições imutáveis e validadas de cada inimigo (ENEMY_CATALOG)
+├── EnemyFactory.ts         createEnemy(kind, id, textures, floor)
+├── Slime.ts                Liga ENEMY_CATALOG.slime ao modelo
+├── Zombie.ts               Liga ENEMY_CATALOG.zombie ao modelo
 └── models/
     ├── EnemyModel.ts       Interface do modelo, flash de dano, dispose recursivo
     ├── createZombieModel.ts
@@ -698,14 +712,25 @@ Separação de responsabilidades:
 
 Assim, trocar um modelo procedural por um GLTF no futuro mexe só em `models/`.
 
-### Stats provisórios
+### Catálogo de inimigos (`catalog.ts`)
 
-| Inimigo | HP | Collider (raio × altura) |
-|---|---|---|
-| Slime | 30 | 0,45 × 0,7 |
-| Zumbi | 60 | 0,35 × 1,9 |
+Mesmo padrão do catálogo de itens: os números de cada inimigo ficam em dados, e o código só implementa comportamentos.
 
-Os valores de dano e balanceamento seguem em aberto (ARCHITECTURE §14).
+- `EnemyDefinition`: `kind`, `name`, `points`, `baseHp`, `collider` e `ai` (perfil completo de IA), sempre com valores do andar 1.
+- `ENEMY_CATALOG` é um `Record<EnemyKind, EnemyDefinition>`: um tipo novo em `contracts/entities.ts` sem entrada no catálogo (e em `EnemyFactory`) não compila.
+- Cada definição é validada ao carregar o módulo (HP e pontos inteiros, colisor e tempos positivos, empurrões não negativos, `loseRadius > perceptionRadius`, arco em (0, 2π]) e congelada com `Object.freeze`.
+- `enemyStats(definição, andar)` aplica a dificuldade por andar (`difficulty.ts`) e devolve os stats que o `Enemy` recebe.
+- `Zombie`/`Slime` continuam existindo, só ligando a definição ao modelo 3D. `ZOMBIE_AI`, `SLIME_POINTS` etc. são atalhos para o catálogo.
+- O `EntitiesManager` cria inimigos com `createEnemy` e lê o raio de spawn do catálogo.
+
+**Como adicionar um inimigo:** incluir o tipo em `EnemyKind` (contrato do Core), a definição em `catalog.ts`, o modelo em `models/`, uma classe de uma linha como `Slime.ts` e a entrada em `EnemyFactory.ts`. O spawn comum e os reforços ainda são fixos em zumbi/slime. O roteiro completo para agentes, com modelos, animação, texturas e testes, está em `.agents/skills/dungeon-enemy-creation/SKILL.md`.
+
+| Inimigo | HP | Collider (raio × altura) | Pontos |
+|---|---|---|---|
+| Slime | 30 | 0,45 × 0,7 | 10 |
+| Zumbi | 60 | 0,35 × 1,9 | 25 |
+
+Valores provisórios de balanceamento (ARCHITECTURE §14), ajustáveis no catálogo. Testes: `tests/enemy-catalog.test.mjs` (6 casos: valores preservados, atalhos, imutabilidade, dificuldade por andar, fábrica e validação).
 
 ### `takeDamage(amount)`
 

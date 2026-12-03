@@ -1,7 +1,7 @@
 import type { EquipmentSlot, ItemView } from '../../contracts/equipment';
 import type { PlayerClass } from '../../contracts/game';
 
-type IconKind = EquipmentSlot | 'hat' | 'robe' | 'staff' | 'spear' | 'heal' | 'mana' | 'repair' | 'consumable';
+type IconKind = EquipmentSlot | 'hat' | 'robe' | 'staff' | 'heal' | 'mana' | 'speed' | 'repair' | 'consumable';
 
 function iconKind(slot: EquipmentSlot | undefined, item: ItemView | null | undefined, playerClass: PlayerClass): IconKind {
   const definition = item?.definition;
@@ -107,13 +107,14 @@ export function ItemIcon({ item, slot, playerClass, size = 52 }: {
         <path d="m24 29 6 7-6 7-6-7Z" fill="currentColor" />
         <path d="m24 29-6 7 6 7Z" fill="#e6f7ff" fillOpacity=".5" stroke="none" />
       </>}
-      {(kind === 'heal' || kind === 'mana' || kind === 'consumable') && <>
+      {(kind === 'heal' || kind === 'mana' || kind === 'speed' || kind === 'consumable') && <>
         <path d="M18 5H30V10H18Z" fill="#b59364" />
         <path d="M18 10H30V19L37 26 39 38 33 44H15L9 38 11 26 18 19Z" fill="#8eb0ad" fillOpacity=".22" stroke="#b2c9c4" />
         <path d="M12 29H36L37 37 32 42H16L11 37Z" fill="currentColor" />
         <path d="M16 25 21 20V13" stroke="#e6f4ec" strokeWidth="2" strokeLinecap="round" />
         {kind === 'heal' && <path d="M24 31V39M20 35H28" stroke="#ffe9d6" strokeWidth="2.5" />}
         {kind === 'mana' && <path d="m25 30-5 6h4l-1 4 5-6h-4Z" fill="#e3f1ff" stroke="none" />}
+        {kind === 'speed' && <path d="M20 30h4v5l5 1.5V40h-5l-1-1.5h-1V40h-2Z" fill="#ffe8a3" stroke="none" />}
       </>}
       {kind === 'repair' && <>
         <path d="M15 17V10H33V17" stroke="#ccb47d" strokeWidth="3" />

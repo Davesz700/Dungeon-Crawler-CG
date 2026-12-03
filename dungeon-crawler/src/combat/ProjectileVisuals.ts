@@ -13,6 +13,8 @@ const HIDDEN_DISTANCE = 0.6;
 const GLOW_SCALE = 1.9;
 const IMPACT_DURATION = 0.25;
 const IMPACT_GROWTH = 3.5;
+/** Impacto crítico: dourado, maior e um pouco mais longo que o comum. */
+export const CRITICAL_IMPACT = { color: "#ffd34d", duration: 0.4, growth: 6 } as const;
 
 interface Bolt {
   readonly root: Group;
@@ -23,6 +25,8 @@ interface Impact {
   readonly mesh: Mesh;
   readonly material: MeshBasicMaterial;
   readonly radius: number;
+  readonly duration: number;
+  readonly growth: number;
   age: number;
 }
 
@@ -30,7 +34,7 @@ interface Impact {
  * Representação visual dos projéteis, controlada pelo CombatManager (único dono das posições).
  * - Esfera clara + halo aditivo pulsante; materiais "basic" emissivos aparecem mesmo
  *   com todas as luzes apagadas, como uma fonte de luz mágica.
- * - Impacto: esfera que cresce e some em 0,25 s.
+ * - Impacto: esfera que cresce e some em 0,25 s; no crítico, dourada, maior e com 0,4 s.
  *
  * Desempenho: uma geometria compartilhada; materiais por facção compartilhados entre
  * projéteis; malhas de projétil reaproveitadas num pool. Tudo é liberado em dispose().
@@ -70,22 +74,30 @@ export class ProjectileVisuals {
     bolt.root.visible = travelled >= HIDDEN_DISTANCE;
   }
 
-  /** Remove o projétil e mostra o impacto, exceto ao se dissipar na distância máxima. */
-  end(id: string, faction: Faction, position: Vector3, radius: number, impact: boolean): void {
+  /**
+   * Remove o projétil e mostra o impacto, exceto ao se dissipar na distância máxima.
+   * `critical` (crítico que acertou uma entidade) usa o impacto dourado e maior.
+   */
+  end(id: string, faction: Faction, position: Vector3, radius: number, impact: boolean, critical = false): void {
     const bolt = this.active.get(id);
     if (!bolt) return;
     this.active.delete(id);
     this.release(faction, bolt);
     if (!impact) return;
-    const colors = COLORS[faction];
     const material = new MeshBasicMaterial({
-      color: colors.glow, transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false,
+      color: critical ? CRITICAL_IMPACT.color : COLORS[faction].glow,
+      transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false,
     });
     const mesh = new Mesh(this.geometry, material);
+    mesh.name = critical ? "critical-impact" : "impact";
     mesh.position.copy(position);
     mesh.scale.setScalar(radius);
     this.root.add(mesh);
-    this.impacts.push({ mesh, material, radius, age: 0 });
+    this.impacts.push({
+      mesh, material, radius, age: 0,
+      duration: critical ? CRITICAL_IMPACT.duration : IMPACT_DURATION,
+      growth: critical ? CRITICAL_IMPACT.growth : IMPACT_GROWTH,
+    });
   }
 
   update(deltaTime: number): void {
@@ -96,8 +108,8 @@ export class ProjectileVisuals {
     for (let i = this.impacts.length - 1; i >= 0; i--) {
       const impact = this.impacts[i];
       impact.age += deltaTime;
-      const k = Math.min(1, impact.age / IMPACT_DURATION);
-      impact.mesh.scale.setScalar(impact.radius * (1 + IMPACT_GROWTH * k));
+      const k = Math.min(1, impact.age / impact.duration);
+      impact.mesh.scale.setScalar(impact.radius * (1 + impact.growth * k));
       impact.material.opacity = 0.9 * (1 - k);
       if (k >= 1) this.removeImpact(i);
     }

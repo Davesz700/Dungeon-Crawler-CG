@@ -263,7 +263,7 @@ Foco pedido pelo PM: spawn dos inimigos, dentro da entrega "Jogabilidade, intera
   - Em 80 andares procedurais: corredores de 12% para 0%, sala inicial de 24% dos andares para 0, pares a menos de 3 u de 45 para 0.
 - **Reforços:** até 6 por andar, a cada 12 s de jogo, fora da visão do Player, crescendo do chão; registrados no Combat pelo Entities. `?fast-reinforcements` encurta o intervalo para 5 s (demonstração).
 - **Regras de combate:**
-  - O golpe do Player atordoa o inimigo, **cancela a preparação do ataque dele** e o empurra.
+  - O golpe do Player atordoa o inimigo, **cancela a preparação do ataque dele** e o empurra — distância cheia só no golpe crítico; golpes comuns empurram metade. O crítico também acende o inimigo em dourado e, na magia, gera um impacto dourado maior.
   - Inimigos não se sobrepõem.
   - Quem vê o Player alerta vizinhos.
   - Dano base maior (zumbi 16, slime 10). Por andar: dano +15% (teto ×2,5), velocidade, giro e frequência de ataque +10% (teto ×1,8, ainda abaixo da caminhada do Player), HP +15% e percepção +5%. A preparação do golpe não encurta.

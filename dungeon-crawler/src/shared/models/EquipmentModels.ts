@@ -49,6 +49,9 @@ export function createBattleAxeModel(): Group {
   blade.translate(0, 0, -.0125);
   b.mesh(b.root, blade, metal, -.02, .43, 0).name = 'axe-blade';
   b.mesh(b.root, new BoxGeometry(.09, .035, .055), metal, 0, .47, 0);
+  return b.root;
+}
+
 /** Pivô na empunhadura; haste longa e ponta de folha distinguem a lança da espada. */
 export function createSpearModel(): Group {
   const b = new ModelBuilder();
